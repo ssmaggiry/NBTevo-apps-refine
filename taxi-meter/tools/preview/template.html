@@ -1,0 +1,110 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TaxiMeter v__VERSION__ 미리보기</title>
+<style>
+:root{--bg:#141417;--panel:#1d1e23;--line:#34363e;--txt:#e4e4ea;--dim:#9a9aa6;--acc:#4da3ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:14px system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;padding:16px}
+h1{font-size:16px;margin:0 0 4px} .note{color:var(--dim);font-size:12px;margin-bottom:12px;max-width:1160px;line-height:1.5}
+#stage{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+#screenbox{position:relative;transform-origin:top left}
+#wrap{position:relative;background:#000;border:1px solid #444;overflow:hidden}
+#wrap img{position:absolute}
+.hit{position:absolute;cursor:pointer;border-radius:4px}
+.hit:hover{outline:1px solid rgba(77,163,255,.6)}
+.hit.focus{outline:3px solid #fff;box-shadow:0 0 12px rgba(255,255,255,.6)}
+#opt{position:absolute;inset:0;background:rgba(10,12,16,.94);display:none;padding:28px 40px}
+#opt h2{font-size:20px;font-weight:500;margin:0 0 18px;color:#cfd6e4}
+.row{display:flex;align-items:center;gap:14px;padding:14px 16px;border-bottom:1px solid #2a2d36;font-size:19px;cursor:pointer}
+.row.focus{background:#24324a}
+.box{width:24px;height:24px;border:2px solid #9aa;border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:16px}
+.box.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.status{padding:16px;color:#ffd479;font-size:17px;min-height:52px}
+.ver{position:absolute;left:56px;bottom:22px;color:#8a92a6;font-size:15px}
+#side{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;width:330px}
+#side h3{margin:0 0 8px;font-size:13px;color:var(--dim);font-weight:500}
+.grp{margin-bottom:14px}
+button.s{background:#2a2c34;color:var(--txt);border:1px solid #555;border-radius:6px;padding:6px 10px;cursor:pointer;margin:2px}
+button.s.on{background:#1b4a8a;border-color:var(--acc)}
+input[type=range]{width:100%}
+select{background:#2a2c34;color:var(--txt);border:1px solid #555;border-radius:6px;padding:4px}
+#info{font:12px ui-monospace,monospace;color:#aab;line-height:1.6}
+kbd{background:#2a2c34;border:1px solid #555;border-radius:3px;padding:0 4px;font-size:11px}
+</style></head><body>
+<h1>NBT Evo TaxiMeter v__VERSION__ 미리보기</h1>
+<div class="note">실제 설치되는 TaxiMeter.xml 배치와 이미지(차량 화면 영역에 맞춰 축소된 것)를 그대로 쓰고, 요금 계산은 C 코어를 WebAssembly로 컴파일해 차와 같은 로직으로 돌립니다.
+흰 테두리 = iDrive 노브 포커스(←/→ 또는 휠로 이동, Enter로 누름). <kbd>O</kbd> = OPTIONS 메뉴. 설정 화면의 결과 문구는 플러그인 코드의 문구를 흉내 낸 것입니다(USB/로그는 실제로 동작하지 않음).</div>
+<div id="stage">
+ <div id="screenbox"><div id="wrap"><div id="opt"></div></div></div>
+ <div id="side">
+  <div class="grp"><h3>차속</h3><input id="spd" type="range" min="0" max="250" value="60"><div><b id="spdv">60</b> km/h
+   <button class="s" data-v="0">정차</button><button class="s" data-v="30">서행 30</button><button class="s" data-v="60">시내 60</button><button class="s" data-v="120">고속 120</button></div></div>
+  <div class="grp"><h3>시간 배속</h3><button class="s on" data-x="1">1x</button><button class="s" data-x="5">5x</button><button class="s" data-x="10">10x</button><button class="s" data-x="30">30x</button> <button class="s" id="pause">일시정지</button></div>
+  <div class="grp"><h3>차속 신호</h3><button class="s on" id="valid">정상</button> <span style="color:var(--dim);font-size:12px">끄면 OBD 끊김 상황</span></div>
+  <div class="grp"><h3>설정 > USB 업데이트 결과 가정</h3><select id="updres">
+   <option value="ok">설치 완료</option><option value="nostick">USB 없음</option><option value="nf">폴더 없음</option><option value="sum">검사 실패</option><option value="wrong">다른 앱 파일</option><option value="restored">교체 실패(복구됨)</option></select></div>
+  <div class="grp"><button class="s" id="optbtn">OPTIONS 열기 (O)</button></div>
+  <div id="info"></div>
+ </div>
+</div>
+<script>
+const D=__DATA__;
+(async()=>{
+const bin=Uint8Array.from(atob(D.wasm),c=>c.charCodeAt(0));
+const w=(await WebAssembly.instantiate(bin,{})).instance.exports; window.w=w; w.w_init();
+const wrap=document.getElementById('wrap'),opt=document.getElementById('opt'),els={},cur={};
+wrap.style.width=D.W+'px';wrap.style.height=D.H+'px';
+const src=i=>'data:image/png;base64,'+D.imgs[i];
+for(const c of D.comps){const im=document.createElement('img');const[x,y,W,H]=c.box;im.style.cssText=`left:${x}px;top:${y}px;width:${W}px;height:${H}px`;wrap.insertBefore(im,opt);els[c.model]=im;
+ const i=D.init[c.model];if(D.imgs[i]){cur[c.model]=i;im.src=src(i);}}
+const hits=D.hits.map((h,k)=>{const d=document.createElement('div');d.className='hit';const[x,y,W,H]=h.box;d.style.cssText=`left:${x}px;top:${y}px;width:${W}px;height:${H}px`;
+ d.onclick=()=>{focus=k;press();};wrap.insertBefore(d,opt);return d;});
+let focus=0;
+function press(){w.w_action(D.hits[focus].action);paint();}
+function paint(){hits.forEach((d,k)=>d.classList.toggle('focus',k===focus&&!optOpen));draw();}
+function draw(){const n=w.w_slots();for(let i=0;i<n;i++){const m=w.w_model(i),img=w.w_image(i);if(cur[m]!==img&&els[m]&&D.imgs[img]){cur[m]=img;els[m].src=src(img);}}
+ info.innerHTML=`운행 ${w.w_running()?'중':'정지'} · 요금 <b>${w.w_fare().toLocaleString()}원</b><br>배율 x${w.w_mult().toFixed(2)} · 거리 ${(w.w_dist()/1000).toFixed(2)} km<br>${w.w_basephase()?'기본거리 남음':'다음 100원까지'} ${w.w_remaining()} m`;}
+// OPTIONS / 설정 (same entries as the XML)
+let optOpen=false,page='menu',ofocus=0;const chk={47:false,48:false,49:false};
+let statusText='';
+const MSG={ok:`설치 완료 (v${D.version}) · 주차 상태에서 볼륨 노브를 길게 눌러 재시작하세요`,nostick:'USB를 찾을 수 없습니다',nf:'USB에 TaxiMeter_update 폴더가 없습니다',
+ sum:'업데이트 파일 검사 실패 (변경 없음)',wrong:'TaxiMeter 업데이트 파일이 아닙니다 (변경 없음)',restored:'교체 실패 · 이전 버전 그대로 유지'};
+function rows(){return page==='menu'?D.options.map(o=>({text:o.text,act:()=>{page='settings';ofocus=0;renderOpt();}})):
+ D.settings.filter(s=>s.tag==='checkbox').map(s=>({text:s.text,box:+s.action,act:()=>toggle(+s.action)}));}
+function toggle(a){
+ if(a===47){chk[47]=!chk[47];statusText=chk[47]?'실차연동 켬 (모드 신호 연결 전: 버튼으로 동작)':'실차연동 끔 (버튼식)';}
+ if(a===48){chk[48]=true;statusText='복사 완료: 5개 (/fs/usb0)';renderOpt();setTimeout(()=>{chk[48]=false;renderOpt();},800);}
+ if(a===49){chk[49]=true;statusText='USB 업데이트 확인 중...';renderOpt();setTimeout(()=>{chk[49]=false;statusText=MSG[updres.value];renderOpt();},1500);}
+ renderOpt();}
+function renderOpt(){opt.style.display=optOpen?'block':'none';if(!optOpen)return;
+ const r=rows();opt.innerHTML=`<h2>${page==='menu'?'Taxi Meter · OPTIONS':'설정'}</h2>`+r.map((x,k)=>`<div class="row${k===ofocus?' focus':''}" data-k="${k}">${x.box?`<span class="box${chk[x.box]?' on':''}">${chk[x.box]?'✓':''}</span>`:''}${x.text}</div>`).join('')+
+ (page==='settings'?`<div class="status">${statusText}</div><div class="ver">TaxiMeter v${D.version}</div>`:'');
+ opt.querySelectorAll('.row').forEach(e=>e.onclick=()=>{ofocus=+e.dataset.k;rows()[ofocus].act();});}
+function openOpt(){optOpen=!optOpen;page='menu';ofocus=0;renderOpt();paint();}
+optbtn.onclick=openOpt;
+addEventListener('keydown',e=>{
+ if(e.key==='o'||e.key==='O'){openOpt();return;}
+ if(optOpen){const r=rows();
+  if(e.key==='ArrowDown'||e.key==='ArrowRight'){ofocus=Math.min(r.length-1,ofocus+1);renderOpt();}
+  else if(e.key==='ArrowUp'||e.key==='ArrowLeft'){ofocus=Math.max(0,ofocus-1);renderOpt();}
+  else if(e.key==='Enter'){r[ofocus].act();}
+  else if(e.key==='Escape'||e.key==='Backspace'){if(page==='settings'){page='menu';ofocus=0;renderOpt();}else{openOpt();}}
+  e.preventDefault();return;}
+ if(e.key==='ArrowRight'||e.key==='ArrowDown'){focus=(focus+1)%hits.length;paint();e.preventDefault();}
+ if(e.key==='ArrowLeft'||e.key==='ArrowUp'){focus=(focus+hits.length-1)%hits.length;paint();e.preventDefault();}
+ if(e.key==='Enter'){press();e.preventDefault();}});
+wrap.addEventListener('wheel',e=>{if(optOpen)return;focus=(focus+(e.deltaY>0?1:hits.length-1))%hits.length;paint();e.preventDefault();},{passive:false});
+// drive
+let speed=60,x=1,paused=false,valid=1;
+spd.oninput=()=>{speed=+spd.value;spdv.textContent=speed};
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{speed=+b.dataset.v;spd.value=speed;spdv.textContent=speed});
+document.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{x=+b.dataset.x;document.querySelectorAll('[data-x]').forEach(k=>k.classList.toggle('on',k===b))});
+pause.onclick=()=>{paused=!paused;pause.textContent=paused?'계속':'일시정지';};
+document.getElementById('valid').onclick=e=>{valid=valid?0:1;e.target.textContent=valid?'정상':'끊김';e.target.classList.toggle('on',!!valid);};
+let last=performance.now(),acc=0;
+setInterval(()=>{const t=performance.now();acc+=(t-last)/1000*x;last=t;if(paused){acc=0;draw();return;}
+ let n=0;while(acc>=0.1&&n<3000){w.w_tick(speed,0.1,valid);acc-=0.1;n++;} if(acc>1)acc=0;draw();},50);
+const box=document.getElementById('screenbox');
+function fit(){const avail=innerWidth-32-(innerWidth>D.W+380?346:0);const s=Math.min(1,avail/(D.W+2));box.style.transform=`scale(${s})`;box.style.width=(D.W+2)+'px';box.style.height=(D.H+2)+'px';box.style.marginBottom=((D.H+2)*s-(D.H+2))+'px';box.style.marginRight=((D.W+2)*s-(D.W+2))+'px';}
+fit();addEventListener('resize',fit);paint();
+})();
+</script></body></html>
