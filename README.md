@@ -39,7 +39,7 @@ README_ko.txt   설치·업데이트 안내
 SSH로 `/var/opt/hmi/data/ID5/Plugins/TaxiMeter` 폴더를 지우거나 옮긴 뒤 iDrive를 재시작합니다.
 
 ### 빌드
-GitHub Actions(`Taxi build`)가 공개 QNX 6.5 툴체인([luka-dev/qnx65-armv7-toolchain](https://github.com/luka-dev/qnx65-armv7-toolchain), GCC 4.9)으로 빌드합니다. PC에서 직접 빌드하는 방법과 기능 설명은 [`taxi-meter/README_ko.md`](taxi-meter/README_ko.md)를 보세요.
+공개 QNX 6.5 툴체인([luka-dev/qnx65-armv7-toolchain](https://github.com/luka-dev/qnx65-armv7-toolchain), GCC 4.9)으로 빌드합니다. Releases의 zip은 개발 저장소에서 빌드해 확인한 것입니다. PC에서 직접 빌드하는 방법과 기능 설명은 [`taxi-meter/README_ko.md`](taxi-meter/README_ko.md)를 보세요.
 
 ## 크레딧
 화면·통신 공통 코드 일부는 [iDriveDeck](https://github.com/inotbarnacle/iDriveDeck)(MIT 라이선스)에서 가져왔습니다 → [`taxi-meter/LICENSE-iDriveDeck.txt`](taxi-meter/LICENSE-iDriveDeck.txt)

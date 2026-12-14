@@ -4,7 +4,7 @@ iDriveDeck 저장소 없이 이 폴더만으로 빌드·설치합니다.
 화면·통신 공통 코드 일부는 iDriveDeck(MIT 라이선스)에서 그대로 가져왔습니다 → `LICENSE-iDriveDeck.txt`
 
 ## 빌드
-- 기본: GitHub Actions(Taxi build)가 공개 QNX 6.5 툴체인(GCC 4.9)으로 빌드. 결과물은 Artifact 하나(`TaxiMeter/`, `SHA256SUMS`, `README_ko.txt`)
+- 공개 QNX 6.5 툴체인(GCC 4.9)으로 빌드. 결과물은 `TaxiMeter/`, `SHA256SUMS`, `README_ko.txt`
 - PC에서 직접 (WSL2 + Docker, QNX·프레임워크 파일 불필요)
   1. (Ubuntu) `sudo apt install -y docker.io git unzip && sudo usermod -aG docker $USER` → Ubuntu 창 닫고 다시 열기
   2. `git clone https://github.com/luka-dev/qnx65-armv7-toolchain.git ~/qnx65 && cd ~/qnx65 && ./host-scripts/qnx-run.sh build 4.9` (처음 한 번, 30~60분)
