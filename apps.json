@@ -1,0 +1,14 @@
+{
+  "installer_tag_prefix": "installer-v",
+  "apps": [
+    {
+      "id": "taxi-meter",
+      "name": "택시 미터기 (TaxiMeter)",
+      "tag_prefix": "taxi-meter-v",
+      "plugins_dir": "/var/opt/hmi/data/ID5/Plugins",
+      "plugins": ["TaxiMeter"],
+      "keep_extra": false,
+      "note": "My Vehicle 메뉴의 택시 미터기"
+    }
+  ]
+}

@@ -7,6 +7,13 @@ BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
 |---|---|---|
 | 택시 미터기 (TaxiMeter) | [`taxi-meter/`](taxi-meter/) | [v1.7.2](../../releases/tag/taxi-meter-v1.7.2) |
 
+## 설치는 Windows 인스톨러로
+[Releases](../../releases)의 **`NBTevo-Installer.exe`** 하나로 앱 설치·업데이트·이전 버전으로 롤백·제거·헤드유닛 재시작을 할 수 있습니다.
+ENET 케이블을 연결하고 Bavarian SSH로 SSH를 연 뒤 실행하세요. 루트 비밀번호는 자동으로 입력하고, 새로 릴리즈된 버전은 자동으로 목록에 나옵니다.
+→ 사용법: [`installer/README_ko.md`](installer/README_ko.md)
+
+아래의 SSH·USB 방법도 그대로 쓸 수 있습니다.
+
 > ⚠️ 헤드유닛에 SSH 루트로 파일을 넣는 비공식 수정입니다. 문제가 생겨도 책임지지 않으며, 본인 차에서 본인 책임으로 사용하세요.
 
 ## 택시 미터기
@@ -20,7 +27,8 @@ SHA256SUMS      파일 검사 목록
 README_ko.txt   설치·업데이트 안내
 ```
 
-### 처음 설치 (SSH)
+### 처음 설치 (인스톨러 또는 SSH)
+인스톨러: [연결] → 택시 미터기 [설치] → [헤드유닛 재시작]. 직접 할 때는:
 1. 헤드유닛 SSH를 엽니다 (HMI 쪽 hu-omap에 접속).
 2. `TaxiMeter/` 폴더를 통째로 `/var/opt/hmi/data/ID5/Plugins/`에 복사합니다 (WinSCP 등).
 3. `chmod 755 /var/opt/hmi/data/ID5/Plugins/TaxiMeter/shift-deck-qnx`
@@ -36,7 +44,7 @@ README_ko.txt   설치·업데이트 안내
 - **v1.7.1 이하에서 처음 올릴 때만** 폴더 이름을 `TaxiMeter_update`로 바꿔 USB 맨 위에 넣으세요.
 
 ### 삭제
-SSH로 `/var/opt/hmi/data/ID5/Plugins/TaxiMeter` 폴더를 지우거나 옮긴 뒤 iDrive를 재시작합니다.
+인스톨러의 [제거], 또는 SSH로 `/var/opt/hmi/data/ID5/Plugins/TaxiMeter` 폴더를 지우거나 옮긴 뒤 iDrive를 재시작합니다.
 
 ### 빌드
 공개 QNX 6.5 툴체인([luka-dev/qnx65-armv7-toolchain](https://github.com/luka-dev/qnx65-armv7-toolchain), GCC 4.9)으로 빌드합니다. Releases의 zip은 개발 저장소에서 빌드해 확인한 것입니다. PC에서 직접 빌드하는 방법과 기능 설명은 [`taxi-meter/README_ko.md`](taxi-meter/README_ko.md)를 보세요.

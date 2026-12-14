@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NBTevo Apps Installer</title>
+<style>
+  :root { --bg:#0f1216; --card:#181c22; --line:#2a3039; --text:#e6e9ee; --dim:#8b94a3; --acc:#3d8bfd; --ok:#2fbf71; --err:#ef5350; --warn:#f0b429; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 "Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif; }
+  main { max-width:920px; margin:0 auto; padding:24px 20px 40px; }
+  header { display:flex; align-items:baseline; gap:12px; margin-bottom:18px; }
+  h1 { font-size:22px; margin:0; }
+  .ver { color:var(--dim); font-size:13px; }
+  header .sp { flex:1; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 20px; margin-bottom:16px; }
+  h2 { font-size:16px; margin:0 0 12px; display:flex; gap:8px; align-items:center; }
+  h2 .n { background:var(--acc); color:#fff; border-radius:50%; width:22px; height:22px; font-size:13px; display:inline-flex; align-items:center; justify-content:center; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  input[type=text], input[type=password], select { background:#0f1318; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font:inherit; }
+  button { background:var(--acc); color:#fff; border:0; border-radius:8px; padding:8px 16px; font:inherit; font-weight:600; cursor:pointer; }
+  button.sec { background:#2a3039; }
+  button.danger { background:#5a2326; color:#ffb4b4; }
+  button:disabled { opacity:.45; cursor:default; }
+  .pill { font-size:13px; padding:2px 10px; border-radius:20px; background:#2a3039; color:var(--dim); }
+  .pill.ok { background:rgba(47,191,113,.15); color:var(--ok); }
+  .pill.err { background:rgba(239,83,80,.15); color:var(--err); }
+  .hint { color:var(--dim); font-size:13px; margin-top:8px; }
+  .app { border-top:1px solid var(--line); padding:14px 0; display:grid; grid-template-columns:1fr auto; gap:6px 14px; align-items:center; }
+  .app:first-of-type { border-top:0; padding-top:4px; }
+  .app .name { font-weight:700; }
+  .app .meta { color:var(--dim); font-size:13px; }
+  .app .act { display:flex; gap:8px; align-items:center; justify-content:flex-end; flex-wrap:wrap; }
+  .tag { font-size:12px; padding:1px 8px; border-radius:10px; margin-left:6px; }
+  .tag.new { background:rgba(61,139,253,.18); color:#8db8ff; }
+  .tag.cur { background:rgba(47,191,113,.15); color:var(--ok); }
+  .banner { background:rgba(240,180,41,.12); border:1px solid rgba(240,180,41,.4); color:var(--warn); border-radius:10px; padding:10px 14px; margin-bottom:16px; display:none; }
+  #log { background:#0b0e12; border:1px solid var(--line); border-radius:8px; height:240px; overflow:auto; padding:8px 10px; font:13px/1.55 Consolas,"D2Coding",monospace; white-space:pre-wrap; }
+  #log .ok { color:var(--ok); } #log .err { color:var(--err); } #log .t { color:#5c6573; margin-right:8px; }
+  .busy { color:var(--warn); font-size:13px; }
+  label.file { display:inline-block; }
+  label.file input { display:none; }
+  label.file span { display:inline-block; background:#2a3039; border-radius:8px; padding:8px 16px; font-weight:600; cursor:pointer; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>NBTevo Apps Installer</h1><span class="ver" id="ver"></span>
+    <span class="sp"></span><span class="busy" id="busy"></span>
+    <button class="sec" id="quit">종료</button>
+  </header>
+
+  <div class="banner" id="update"></div>
+
+  <section>
+    <h2><span class="n">1</span>헤드유닛 연결 <span class="pill" id="conn">연결 안 됨</span></h2>
+    <div class="row">
+      <input type="text" id="host" value="169.254.199.99" size="16" title="헤드유닛 주소">
+      <button id="connect">연결</button>
+      <button class="sec" id="disconnect">끊기</button>
+    </div>
+    <div class="row" id="pwrow" style="display:none;margin-top:10px">
+      <input type="password" id="pw" placeholder="루트 비밀번호 직접 입력" size="24">
+      <button id="pwgo">이 비밀번호로 연결</button>
+    </div>
+    <div class="hint" id="connhint">먼저 ENET 케이블을 꽂고 시동을 켠 뒤 Bavarian SSH로 SSH를 열어 두세요. 비밀번호는 자동으로 입력합니다.</div>
+  </section>
+
+  <section>
+    <h2><span class="n">2</span>앱 설치 · 제거
+      <span class="sp" style="flex:1"></span>
+      <span class="pill" id="online"></span>
+      <button class="sec" id="refresh">새로고침</button>
+    </h2>
+    <div id="apps"></div>
+    <div class="row" style="margin-top:12px;border-top:1px solid var(--line);padding-top:12px">
+      <label class="file"><input type="file" id="zip" accept=".zip"><span>zip 파일로 설치…</span></label>
+      <span class="hint" style="margin:0">인터넷이 안 될 때: 미리 받아 둔 릴리즈 zip을 골라 설치</span>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">3</span>헤드유닛 재시작</h2>
+    <div class="row">
+      <button class="danger" id="reboot">헤드유닛 재시작</button>
+      <span class="hint" style="margin:0">설치·제거 후 적용하려면 재시작합니다. 주차 상태에서 누르세요. 재시작하면 SSH가 닫힙니다.</span>
+    </div>
+  </section>
+
+  <section>
+    <h2>진행 기록</h2>
+    <div id="log"></div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let st = null, logN = 0, picked = {};
+
+async function api(path, body, raw) {
+  const opt = { method: body === undefined ? 'GET' : 'POST', headers: { 'X-Installer': '1' } };
+  if (body !== undefined) opt.body = raw ? body : JSON.stringify(body);
+  const r = await fetch('/api/' + path, opt);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+  return j;
+}
+const run = async (p, b, raw) => { try { await api(p, b, raw); } catch (e) { alert(e.message); } poll(); };
+
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
+
+function renderApps() {
+  const box = $('apps');
+  if (!st.apps || !st.apps.length) { box.innerHTML = '<div class="hint">앱 목록이 없습니다.</div>'; return; }
+  const busy = !!st.busy, conn = st.connected;
+  box.innerHTML = st.apps.map(a => {
+    const inst = a.installed;
+    const instTxt = inst === null ? '연결하면 표시' : (inst === '' ? '설치 안 됨' : 'v' + esc(inst));
+    const vs = a.versions || [];
+    const sel = picked[a.id] && vs.some(v => v.version === picked[a.id]) ? picked[a.id] : (vs[0] ? vs[0].version : '');
+    const opts = vs.map((v, i) => `<option value="${esc(v.version)}" ${v.version === sel ? 'selected' : ''}>v${esc(v.version)}${i === 0 ? ' (최신)' : ''}${v.version === inst ? ' · 설치됨' : ''}${v.cached ? '' : (st.online ? '' : ' · 받아 둔 파일 없음')}</option>`).join('');
+    const latest = vs[0] ? vs[0].version : '';
+    let tag = '';
+    if (inst && latest && inst === latest) tag = '<span class="tag cur">최신</span>';
+    else if (inst && latest && inst !== '?') tag = '<span class="tag new">새 버전 v' + esc(latest) + '</span>';
+    let label = '설치';
+    if (inst && sel) label = sel === inst ? '다시 설치' : (cmp(sel, inst) < 0 ? '이 버전으로 롤백' : '업데이트');
+    return `<div class="app">
+      <div><div class="name">${esc(a.name)}${tag}</div>
+        <div class="meta">헤드유닛: ${instTxt}${a.note ? ' · ' + esc(a.note) : ''}</div></div>
+      <div class="act">
+        ${vs.length ? `<select data-app="${esc(a.id)}">${opts}</select>` : '<span class="hint" style="margin:0">릴리즈 없음</span>'}
+        <button data-install="${esc(a.id)}" ${(!conn || busy || !vs.length) ? 'disabled' : ''}>${label}</button>
+        <button class="danger" data-remove="${esc(a.id)}" ${(!conn || busy || !inst) ? 'disabled' : ''}>제거</button>
+      </div></div>`;
+  }).join('');
+  box.querySelectorAll('select').forEach(s => s.onchange = () => { picked[s.dataset.app] = s.value; renderApps(); });
+  box.querySelectorAll('[data-install]').forEach(b => b.onclick = () => {
+    const id = b.dataset.install, a = st.apps.find(x => x.id === id);
+    const v = box.querySelector(`select[data-app="${id}"]`).value;
+    if (confirm(`${a.name} v${v} 을(를) 설치할까요?\n지금 설치된 폴더는 헤드유닛 PluginBackups에 보관됩니다.`)) run('install', { App: id, Version: v });
+  });
+  box.querySelectorAll('[data-remove]').forEach(b => b.onclick = () => {
+    const a = st.apps.find(x => x.id === b.dataset.remove);
+    if (confirm(`${a.name} 을(를) 제거할까요?\n폴더는 지우지 않고 헤드유닛 PluginBackups로 옮깁니다.`)) run('uninstall', { App: a.id });
+  });
+}
+
+function cmp(a, b) {
+  const pa = a.split('.').map(Number), pb = b.split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) { const d = (pa[i] || 0) - (pb[i] || 0); if (d) return d; }
+  return 0;
+}
+
+let lastKey = '';
+async function poll() {
+  try { st = await api('state'); } catch (e) { $('busy').textContent = '프로그램이 종료되었습니다'; return; }
+  $('ver').textContent = 'v' + st.version;
+  $('busy').textContent = st.busy ? st.busy + ' 중…' : '';
+  const c = $('conn');
+  if (st.connected) { c.className = 'pill ok'; c.textContent = '연결됨 · ' + st.node + (st.via ? ' → hu-omap' : ''); }
+  else { c.className = 'pill'; c.textContent = '연결 안 됨'; }
+  $('pwrow').style.display = st.needPassword && !st.connected ? 'flex' : 'none';
+  $('connect').disabled = !!st.busy; $('disconnect').disabled = !st.connected || !!st.busy;
+  $('reboot').disabled = !st.connected || !!st.busy; $('refresh').disabled = !!st.busy;
+  $('zip').disabled = !st.connected || !!st.busy;
+  const o = $('online');
+  o.className = 'pill ' + (st.online ? 'ok' : 'err');
+  o.textContent = st.online ? 'GitHub 최신 목록' : (st.releaseError ? '목록 없음 (오프라인)' : '오프라인 · 저장된 목록');
+  const u = $('update');
+  if (st.update) { u.style.display = 'block'; u.innerHTML = `인스톨러 새 버전 v${esc(st.update.version)}이 있습니다. <a href="#" id="updlink" style="color:inherit">릴리즈 페이지 열기</a>`; $('updlink').onclick = e => { e.preventDefault(); api('open?url=' + encodeURIComponent(st.update.url)); }; }
+  else u.style.display = 'none';
+  const key = JSON.stringify([st.apps, st.busy, st.connected, st.online]);
+  if (key !== lastKey && document.activeElement.tagName !== 'SELECT') { lastKey = key; renderApps(); }
+  const lg = $('log');
+  const lk = st.log.length + (st.log.length ? st.log[st.log.length-1].t + st.log[st.log.length-1].msg : '');
+  if (lk !== logN) {
+    const atEnd = lg.scrollTop + lg.clientHeight >= lg.scrollHeight - 20;
+    lg.innerHTML = st.log.map(l => `<div class="${l.lvl}"><span class="t">${l.t}</span>${esc(l.msg)}</div>`).join('');
+    logN = lk;
+    if (atEnd) lg.scrollTop = lg.scrollHeight;
+  }
+}
+
+$('connect').onclick = () => run('connect', { host: $('host').value });
+$('pwgo').onclick = () => { run('connect', { host: $('host').value, password: $('pw').value }); $('pw').value = ''; };
+$('pw').onkeydown = e => { if (e.key === 'Enter') $('pwgo').click(); };
+$('disconnect').onclick = () => run('disconnect', {});
+$('refresh').onclick = () => run('refresh', {});
+$('reboot').onclick = () => { if (confirm('헤드유닛을 재시작할까요?\n주차 상태인지 확인하세요. 재시작하면 SSH가 닫힙니다.')) run('reboot', {}); };
+$('quit').onclick = async () => { if (st && st.busy) { alert('작업이 끝난 뒤 종료하세요.'); return; } await api('quit', {}).catch(() => {}); document.body.innerHTML = '<main><h1>종료했습니다. 이 탭을 닫아도 됩니다.</h1></main>'; };
+$('zip').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  if (!confirm(f.name + ' 을(를) 설치할까요?')) return;
+  run('install-zip?name=' + encodeURIComponent(f.name), await f.arrayBuffer(), true);
+};
+
+poll(); setInterval(poll, 1000);
+</script>
+</body>
+</html>

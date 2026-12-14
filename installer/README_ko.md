@@ -1,0 +1,45 @@
+# NBTevo Apps Installer (Windows)
+
+이 저장소의 앱을 Windows PC에서 헤드유닛에 설치·업데이트·롤백·제거하고, 헤드유닛을 재시작하는 프로그램입니다.
+exe 파일 하나라 설치 과정 없이 실행하면 됩니다. 화면은 브라우저에 열립니다(`http://127.0.0.1:…`, PC 안에서만 열림).
+
+## 쓰는 법
+1. ENET 케이블로 PC와 차를 연결하고 시동(점화)을 켭니다.
+2. Bavarian SSH 도구로 헤드유닛 SSH를 엽니다. (인스톨러는 SSH를 열지 않습니다.)
+3. [Releases](../../../releases)에서 `NBTevo-Installer.exe`를 받아 실행합니다.
+   - 처음 실행하면 Windows가 "PC 보호" 창을 띄울 수 있습니다: **추가 정보 → 실행**.
+4. **① 연결**: 주소는 기본값(169.254.199.99) 그대로 두고 [연결].
+   - 루트 비밀번호는 기본값(`ts&SK412`)을 자동으로 넣습니다. 맞지 않으면 입력칸이 나오고, 거기 입력한 비밀번호는 이 PC의 이 Windows 사용자만 풀 수 있게 암호화해 저장해 다음부터 자동으로 씁니다.
+   - SSH가 hu-jacinto에 접속되면 앱이 있는 hu-omap으로 명령을 넘겨 보냅니다(`on -f hu-omap`). hu-omap에 바로 접속되면 그대로 씁니다.
+5. **② 앱**: 앱마다 헤드유닛에 설치된 버전과 릴리즈 목록이 보입니다. 최신 버전이 기본으로 선택되고, 목록에서 이전 버전을 고르면 롤백입니다.
+   - [설치/업데이트/롤백]: 내려받기 → zip 검사(SHA-256, ARM 실행 파일, manifest) → 임시 폴더에 올리고 한 번 더 읽어 비교 → 기존 폴더를 `PluginBackups/<플러그인>-<날짜시간>`에 보관하고 교체. 중간에 실패하면 원래대로 되돌립니다.
+   - [제거]: 폴더를 지우지 않고 `PluginBackups/<플러그인>-<날짜시간>-removed`로 옮깁니다.
+   - 인터넷이 안 될 때는 [zip 파일로 설치…]로 미리 받아 둔 릴리즈 zip을 고릅니다. 한 번 내려받은 zip과 목록은 PC에 남아 오프라인에서도 보입니다.
+6. **③ 재시작**: 주차 상태에서 [헤드유닛 재시작]. 헤드유닛의 `OnOffDSICommander appreset`(볼륨 노브 길게 누르기와 같은 재시작)을 씁니다. 재시작하면 SSH가 닫힙니다.
+
+PC에 남는 것: `%APPDATA%\NBTevoInstaller\` (저장한 비밀번호, 목록, 내려받은 zip). 지워도 됩니다.
+
+## 새 앱·새 버전이 생겼을 때 (인스톨러는 다시 만들지 않음)
+- **새 버전**: Releases에 `<앱 id>-v<버전>` 태그로 zip을 올리면 다음 실행부터 최신으로 잡힙니다.
+- **새 앱**: 저장소 맨 위 [`apps.json`](../apps.json)에 한 줄 추가하면 됩니다. 인스톨러가 실행할 때마다 GitHub에서 읽습니다.
+
+```jsonc
+{
+  "id": "taxi-meter",                              // 앱 id
+  "name": "택시 미터기 (TaxiMeter)",                 // 화면에 보이는 이름
+  "tag_prefix": "taxi-meter-v",                    // 릴리즈 태그 = 이것 + 버전
+  "plugins_dir": "/var/opt/hmi/data/ID5/Plugins",  // 헤드유닛(hu-omap)의 설치 위치
+  "plugins": ["TaxiMeter"],                        // zip 맨 위의 폴더 = 설치되는 폴더 (여러 개 가능)
+  "keep_extra": false,                             // true: 설치된 파일 중 zip에 없는 것(예: 다른 앱의 워커)을 새 폴더로 옮김
+  "note": "My Vehicle 메뉴의 택시 미터기"
+}
+```
+- zip 안에는 `<플러그인>/`(manifest와 `VERSION` 포함)과 `SHA256SUMS`가 있어야 합니다. 이 저장소의 배포 구조 그대로입니다.
+- 인스톨러 자신의 새 버전은 `installer-v<버전>` 태그로 올립니다. 실행 중인 인스톨러보다 높으면 화면 위에 알림이 뜹니다.
+
+## 빌드
+Go 1.23 이상. 필요한 라이브러리(golang.org/x/crypto, x/sys)는 `vendor/`에 들어 있어 인터넷 없이 빌드됩니다.
+```sh
+sh installer/build.sh        # → installer/out/NBTevo-Installer.exe
+```
+버전은 `main.go`의 `Version`입니다.
