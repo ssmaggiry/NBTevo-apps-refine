@@ -40,6 +40,8 @@ type App struct {
 	BackupDir  string   `json:"backup_dir"`  // default: next to plugins_dir, PluginBackups
 	Plugins    []string `json:"plugins"`     // folders in the zip = folders in plugins_dir
 	KeepExtra  bool     `json:"keep_extra"`  // copy installed files the package does not have (e.g. MHD's iDriveDeck workers)
+	UsbRoot    bool     `json:"usb_root"`    // USB: unpack at the top of the stick (old "<plugin>_update/" packages), not in a folder
+	DevOnly    bool     `json:"dev_only"`    // listed only when the development repository is set up
 	Note       string   `json:"note"`
 }
 
@@ -82,11 +84,20 @@ func dataDir() string {
 
 var httpc = &http.Client{Timeout: 60 * time.Second}
 
-func get(url string) ([]byte, error) {
+func get(url string) ([]byte, error) { return getAuth(url, "", "") }
+
+// getAuth: token for the private repository (sent to api.github.com only; a redirect to storage drops it), accept for raw files.
+func getAuth(url, token, accept string) ([]byte, error) {
 	req, _ := http.NewRequest("GET", url, nil)
 	req.Header.Set("User-Agent", "NBTevo-installer/"+Version)
 	if strings.Contains(url, "api.github.com") {
 		req.Header.Set("Accept", "application/vnd.github+json")
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+	}
+	if accept != "" {
+		req.Header.Set("Accept", accept)
 	}
 	resp, err := httpc.Do(req)
 	if err != nil {
@@ -115,6 +126,11 @@ func fetchCached(url, name string) ([]byte, bool, error) {
 
 func loadCatalog() (Catalog, bool) {
 	var c Catalog
+	if f := os.Getenv("NBTI_CATALOG_FILE"); f != "" { // tests: use a local apps.json
+		b, _ := os.ReadFile(f)
+		json.Unmarshal(b, &c)
+		return c, true
+	}
 	b, online, err := fetchCached(catalogURL, "apps.json")
 	if err == nil && json.Unmarshal(b, &c) == nil && len(c.Apps) > 0 {
 		return c, online
@@ -164,65 +180,6 @@ func verLess(a, b string) bool {
 		}
 	}
 	return false
-}
-
-type AppVersion struct {
-	Version string `json:"version"`
-	Tag     string `json:"tag"`
-	Date    string `json:"date"`
-	Cached  bool   `json:"cached"`
-	asset   Asset
-}
-
-// versionsOf lists an app's releases, newest first.
-func versionsOf(a App, rels []Release) []AppVersion {
-	var out []AppVersion
-	for _, r := range rels {
-		if r.Draft || !strings.HasPrefix(r.Tag, a.TagPrefix) {
-			continue
-		}
-		v := strings.TrimPrefix(r.Tag, a.TagPrefix)
-		if verParts(v) == nil {
-			continue
-		}
-		for _, as := range r.Assets {
-			if strings.HasSuffix(strings.ToLower(as.Name), ".zip") {
-				av := AppVersion{Version: v, Tag: r.Tag, asset: as}
-				if len(r.Published) >= 10 {
-					av.Date = r.Published[:10]
-				}
-				if st, err := os.Stat(cachePath(r.Tag, as.Name)); err == nil && st.Size() == as.Size {
-					av.Cached = true
-				}
-				out = append(out, av)
-				break
-			}
-		}
-	}
-	sort.Slice(out, func(i, j int) bool { return verLess(out[j].Version, out[i].Version) })
-	return out
-}
-
-func cachePath(tag, name string) string {
-	return filepath.Join(dataDir(), "cache", tag+"__"+filepath.Base(name))
-}
-
-func download(av AppVersion, logf func(string, ...any)) ([]byte, error) {
-	p := cachePath(av.Tag, av.asset.Name)
-	if b, err := os.ReadFile(p); err == nil && int64(len(b)) == av.asset.Size {
-		logf("내려받아 둔 %s 사용", av.asset.Name)
-		return b, nil
-	}
-	logf("%s 내려받는 중 (%d KB)", av.asset.Name, av.asset.Size/1024)
-	b, err := get(av.asset.URL)
-	if err != nil {
-		return nil, fmt.Errorf("내려받기 실패: %v (인터넷 연결을 확인하거나 zip 파일을 직접 선택하세요)", err)
-	}
-	if int64(len(b)) != av.asset.Size {
-		return nil, errors.New("내려받은 파일 크기가 맞지 않음")
-	}
-	os.WriteFile(p, b, 0o644)
-	return b, nil
 }
 
 // Package = one app's files from a release zip, checked.

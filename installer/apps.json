@@ -6,9 +6,25 @@
       "name": "택시 미터기 (TaxiMeter)",
       "tag_prefix": "taxi-meter-v",
       "plugins_dir": "/var/opt/hmi/data/ID5/Plugins",
-      "plugins": ["TaxiMeter"],
+      "plugins": [
+        "TaxiMeter"
+      ],
       "keep_extra": false,
-      "note": "My Vehicle 메뉴의 택시 미터기"
+      "note": "My Vehicle 메뉴의 택시 미터기",
+      "usb_root": false
+    },
+    {
+      "id": "mhd-suite-refine",
+      "name": "MHD+ Suite Refine",
+      "tag_prefix": "mhd-suite-refine-v",
+      "plugins_dir": "/var/opt/hmi/data/ID5/Plugins",
+      "plugins": [
+        "MhdMaps"
+      ],
+      "keep_extra": true,
+      "usb_root": true,
+      "dev_only": true,
+      "note": "iDriveDeck MHD+ Suite(MhdMaps) 자리 교체 · iDriveDeck 워커는 그대로 유지"
     }
   ]
 }

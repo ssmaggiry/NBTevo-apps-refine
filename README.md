@@ -8,7 +8,7 @@ BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
 | 택시 미터기 (TaxiMeter) | [`taxi-meter/`](taxi-meter/) | [v1.7.2](../../releases/tag/taxi-meter-v1.7.2) |
 
 ## 설치는 Windows 인스톨러로
-[Releases](../../releases)의 **`NBTevo-Installer.exe`** 하나로 앱 설치·업데이트·이전 버전으로 롤백·제거·헤드유닛 재시작을 할 수 있습니다.
+[Releases](../../releases)의 **`NBTevo-Installer.exe`** 하나로 앱 설치·업데이트·이전 버전으로 롤백·제거·헤드유닛 재시작, 원하는 버전을 PC·USB에 저장(USB 업데이트용)까지 할 수 있습니다.
 ENET 케이블을 연결하고 Bavarian SSH로 SSH를 연 뒤 실행하세요. 루트 비밀번호는 자동으로 입력하고, 새로 릴리즈된 버전은 자동으로 목록에 나옵니다.
 → 사용법: [`installer/README_ko.md`](installer/README_ko.md)
 

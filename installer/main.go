@@ -48,6 +48,17 @@ type server struct {
 	relErr    string
 	installed map[string]string // app id -> version on the head unit ("" = not installed)
 	savedPw   map[string]string // host -> protected password, base64
+	devToken  string            // private repository token (in memory; on disk only protected)
+	devRepo   string
+	devSaved  string // protected token, base64
+	dev       devListing
+	drives    []Drive
+}
+
+type config struct {
+	Passwords map[string]string
+	DevToken  string `json:",omitempty"` // protected (DPAPI), base64
+	DevRepo   string `json:",omitempty"`
 }
 
 func (s *server) logf(lvl, format string, a ...any) {
@@ -70,11 +81,25 @@ func (s *server) loadCfg() {
 	s.savedPw = map[string]string{}
 	b, err := os.ReadFile(cfgPath())
 	if err == nil {
-		var c struct{ Passwords map[string]string }
-		if json.Unmarshal(b, &c) == nil && c.Passwords != nil {
-			s.savedPw = c.Passwords
+		var c config
+		if json.Unmarshal(b, &c) == nil {
+			if c.Passwords != nil {
+				s.savedPw = c.Passwords
+			}
+			s.devRepo, s.devSaved = c.DevRepo, c.DevToken
+			if raw, err := base64.StdEncoding.DecodeString(c.DevToken); err == nil && len(raw) > 0 {
+				if t, err := unprotect(raw); err == nil {
+					s.devToken = string(t)
+				}
+			}
 		}
 	}
+}
+
+// writeCfg: call with s.mu held
+func (s *server) writeCfg() {
+	b, _ := json.MarshalIndent(config{Passwords: s.savedPw, DevToken: s.devSaved, DevRepo: s.devRepo}, "", "  ")
+	os.WriteFile(cfgPath(), b, 0o600)
 }
 
 func (s *server) savePw(host, pw string) {
@@ -84,9 +109,8 @@ func (s *server) savePw(host, pw string) {
 	}
 	s.mu.Lock()
 	s.savedPw[host] = base64.StdEncoding.EncodeToString(enc)
-	b, _ := json.MarshalIndent(struct{ Passwords map[string]string }{s.savedPw}, "", "  ")
+	s.writeCfg()
 	s.mu.Unlock()
-	os.WriteFile(cfgPath(), b, 0o600)
 }
 
 func (s *server) savedFor(host string) string {
@@ -134,6 +158,12 @@ func (s *server) refreshReleases() {
 	c, online := loadCatalog()
 	rels, relOnline, err := loadReleases()
 	s.mu.Lock()
+	tok, repoName := s.devToken, s.devRepo
+	s.mu.Unlock()
+	dev := loadDev(repoName, tok)
+	drives := usbDrives()
+	s.mu.Lock()
+	s.dev, s.drives = dev, drives
 	s.catalog = c
 	if err == nil {
 		s.releases = rels
@@ -166,6 +196,25 @@ func (s *server) readInstalled() {
 	s.mu.Lock()
 	s.installed = m
 	s.mu.Unlock()
+}
+
+func (s *server) findVersion(a App, key string) (AppVersion, error) {
+	s.mu.Lock()
+	vs := versionsOf(a, s.releases, s.dev)
+	s.mu.Unlock()
+	for _, v := range vs {
+		if v.Key == key {
+			return v, nil
+		}
+	}
+	return AppVersion{}, errors.New("고른 버전을 목록에서 찾지 못함 — [새로고침] 후 다시 고르세요")
+}
+
+func (s *server) fetch(av AppVersion) ([]byte, error) {
+	s.mu.Lock()
+	tok := s.devToken
+	s.mu.Unlock()
+	return download(av, tok, s.info)
 }
 
 func (s *server) appByID(id string) (App, bool) {
@@ -320,8 +369,12 @@ func (s *server) state() map[string]any {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var apps []appView
+	devOn := s.devToken != "" && s.devRepo != ""
 	for _, a := range s.catalog.Apps {
-		v := appView{ID: a.ID, Name: a.Name, Note: a.Note, Versions: versionsOf(a, s.releases)}
+		if a.DevOnly && !devOn {
+			continue
+		}
+		v := appView{ID: a.ID, Name: a.Name, Note: a.Note, Versions: versionsOf(a, s.releases, s.dev)}
 		if s.installed != nil {
 			iv := s.installed[a.ID]
 			v.Installed = &iv
@@ -349,6 +402,8 @@ func (s *server) state() map[string]any {
 		"version": Version, "busy": s.busy, "log": s.log, "connected": connected, "node": node,
 		"via": strings.TrimSpace(s.hu.on), "host": s.host, "needPassword": s.needPw, "apps": apps,
 		"online": s.online, "releaseError": s.relErr, "update": upd,
+		"dev": map[string]any{"on": devOn, "repo": s.devRepo, "err": s.dev.Err, "files": len(s.dev.Files), "builds": len(s.dev.Artifacts)},
+		"drives": s.drives, "saveRoot": saveRoot(),
 	}
 }
 
@@ -451,7 +506,7 @@ func (s *server) routes() http.Handler {
 	})
 
 	mux.HandleFunc("/api/install", func(w http.ResponseWriter, r *http.Request) {
-		var req struct{ App, Version string }
+		var req struct{ App, Key string }
 		json.NewDecoder(r.Body).Decode(&req)
 		a, ok := s.appByID(req.App)
 		if !ok {
@@ -462,20 +517,12 @@ func (s *server) routes() http.Handler {
 			if !s.hu.Connected() {
 				return errors.New("먼저 헤드유닛에 연결하세요")
 			}
-			s.mu.Lock()
-			vs := versionsOf(a, s.releases)
-			s.mu.Unlock()
-			var av *AppVersion
-			for i := range vs {
-				if vs[i].Version == req.Version {
-					av = &vs[i]
-				}
+			av, err := s.findVersion(a, req.Key)
+			if err != nil {
+				return err
 			}
-			if av == nil {
-				return fmt.Errorf("v%s 릴리즈를 찾지 못함", req.Version)
-			}
-			s.info("── %s v%s 설치 시작 ──", a.Name, av.Version)
-			zb, err := download(*av, s.info)
+			s.info("── %s v%s (%s) 설치 시작 ──", a.Name, av.Version, av.Label)
+			zb, err := s.fetch(av)
 			if err != nil {
 				return err
 			}
@@ -519,6 +566,142 @@ func (s *server) routes() http.Handler {
 			httpErr(w, err)
 			return
 		}
+		writeJSON(w, map[string]bool{"ok": true})
+	})
+
+	mux.HandleFunc("/api/save", func(w http.ResponseWriter, r *http.Request) {
+		var req struct{ App, Key, Target, Drive string }
+		json.NewDecoder(r.Body).Decode(&req)
+		a, ok := s.appByID(req.App)
+		if !ok {
+			httpErr(w, errors.New("알 수 없는 앱"))
+			return
+		}
+		name := map[bool]string{true: "USB에 저장", false: "PC에 저장"}[req.Target == "usb"]
+		err := s.start(name, func() error {
+			av, err := s.findVersion(a, req.Key)
+			if err != nil {
+				return err
+			}
+			root, flat := saveRoot(), false
+			if req.Target == "usb" {
+				s.mu.Lock()
+				var d *Drive
+				for i := range s.drives {
+					if s.drives[i].Root == req.Drive {
+						d = &s.drives[i]
+					}
+				}
+				s.mu.Unlock()
+				if d == nil {
+					return errNoUSB
+				}
+				root, flat = d.Root, a.UsbRoot
+				if !d.OK {
+					s.logf("err", "주의: %s 는 %s 형식 — 차는 FAT32·exFAT만 읽습니다", d.Root, d.FS)
+				}
+			}
+			s.info("── %s v%s (%s) %s ──", a.Name, av.Version, av.Label, name)
+			zb, err := s.fetch(av)
+			if err != nil {
+				return err
+			}
+			p, err := openPackage(a, zb)
+			if err != nil {
+				return err
+			}
+			s.info("zip 검사 통과 (SHA-256, ARM 실행 파일, manifest)")
+			dir, err := saveVersion(a, av.FileName, zb, root, flat)
+			if err != nil {
+				return err
+			}
+			s.info("%d개 파일을 쓰고 다시 읽어 비교함", len(p.Files))
+			if req.Target == "usb" {
+				where := "USB 맨 위"
+				if !flat {
+					where = "USB의 " + av.FileName + " 폴더"
+				}
+				s.logf("ok", "%s에 저장 완료 (%s) — USB를 안전하게 제거한 뒤 차에 꽂고, 앱의 OPTIONS > 설정 > USB에서 업데이트 설치", where, dir)
+			} else {
+				s.logf("ok", "저장 완료: %s — 이 폴더를 그대로 USB에 복사하면 USB 업데이트용입니다", dir)
+				openBrowser(dir)
+			}
+			return nil
+		})
+		if err != nil {
+			httpErr(w, err)
+			return
+		}
+		writeJSON(w, map[string]bool{"ok": true})
+	})
+
+	mux.HandleFunc("/api/drives", func(w http.ResponseWriter, r *http.Request) {
+		d := usbDrives()
+		s.mu.Lock()
+		s.drives = d
+		s.mu.Unlock()
+		writeJSON(w, map[string]any{"drives": d})
+	})
+
+	mux.HandleFunc("/api/dev", func(w http.ResponseWriter, r *http.Request) {
+		var req struct{ Token, Repo string }
+		json.NewDecoder(r.Body).Decode(&req)
+		err := s.start("개발 저장소 설정", func() error {
+			tok, repoName := strings.TrimSpace(req.Token), strings.Trim(strings.TrimSpace(req.Repo), "/")
+			repoName = strings.TrimPrefix(repoName, "https://github.com/")
+			if tok == "" {
+				s.mu.Lock()
+				tok = s.devToken
+				s.mu.Unlock()
+			}
+			if tok == "" {
+				return errors.New("토큰을 입력하세요")
+			}
+			if repoName == "" {
+				s.info("토큰으로 개발 저장소를 찾는 중…")
+				found, err := findDevRepo(tok)
+				if err != nil {
+					return err
+				}
+				repoName = found
+			}
+			d := loadDev(repoName, tok)
+			if d.Files == nil && d.Err != "" {
+				return errors.New(d.Err)
+			}
+			enc, perr := protect([]byte(tok))
+			s.mu.Lock()
+			s.devToken, s.devRepo, s.dev = tok, repoName, d
+			if perr == nil {
+				s.devSaved = base64.StdEncoding.EncodeToString(enc)
+			}
+			s.writeCfg()
+			s.mu.Unlock()
+			if d.Err != "" {
+				s.logf("err", "%s", d.Err)
+			}
+			s.logf("ok", "개발 저장소 %s 연결됨 — 확인된 zip %d개, 빌드 %d개", repoName, len(d.Files), len(d.Artifacts))
+			return nil
+		})
+		if err != nil {
+			httpErr(w, err)
+			return
+		}
+		writeJSON(w, map[string]bool{"ok": true})
+	})
+
+	mux.HandleFunc("/api/dev-clear", func(w http.ResponseWriter, r *http.Request) {
+		s.mu.Lock()
+		s.devToken, s.devRepo, s.devSaved, s.dev = "", "", "", devListing{}
+		s.writeCfg()
+		s.mu.Unlock()
+		s.info("개발 저장소 토큰을 이 PC에서 지움")
+		writeJSON(w, map[string]bool{"ok": true})
+	})
+
+	mux.HandleFunc("/api/openfolder", func(w http.ResponseWriter, r *http.Request) {
+		os.MkdirAll(saveRoot(), 0o755)
+		openBrowser(saveRoot())
 		writeJSON(w, map[string]bool{"ok": true})
 	})
 

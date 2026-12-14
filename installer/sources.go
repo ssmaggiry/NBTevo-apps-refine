@@ -1,0 +1,220 @@
+package main
+
+// Where versions come from:
+//   release  public GitHub Releases (tag "<app>-v<version>")
+//   dev      the private development repository's releases/ folder ("<app>-v<version>.zip", checked builds)
+//   build    the private repository's GitHub Actions artifacts ("<app>-v<version>[-suffix]", not checked yet)
+// The private ones need a read-only token the user enters once.
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+)
+
+type AppVersion struct {
+	Key        string `json:"key"` // unique: "release:1.7.2", "dev:1.7.2", "build:<artifact id>"
+	Version    string `json:"version"`
+	Source     string `json:"source"` // release | dev | build
+	Label      string `json:"label"`  // shown next to the version
+	Date       string `json:"date"`
+	Cached     bool   `json:"cached"`
+	Unverified bool   `json:"unverified"`
+	FileName   string `json:"fileName"` // folder name when saved: "taxi-meter-v1.7.2"
+	url        string
+	accept     string
+	size       int64 // 0 = unknown
+	auth       bool
+	cacheName  string
+}
+
+// ---- private repository listing ----
+
+type devFile struct {
+	Name string `json:"name"`
+	Size int64  `json:"size"`
+	SHA  string `json:"sha"`
+	URL  string `json:"url"` // contents API url
+	Type string `json:"type"`
+}
+
+type artifact struct {
+	ID      int64  `json:"id"`
+	Name    string `json:"name"`
+	Size    int64  `json:"size_in_bytes"`
+	Expired bool   `json:"expired"`
+	Created string `json:"created_at"`
+	URL     string `json:"archive_download_url"`
+	Run     struct {
+		ID      int64  `json:"id"`
+		HeadSHA string `json:"head_sha"`
+	} `json:"workflow_run"`
+}
+
+type devListing struct {
+	Repo      string
+	Files     []devFile
+	Artifacts []artifact
+	Err       string
+}
+
+func loadDev(repoName, token string) devListing {
+	d := devListing{Repo: repoName}
+	if repoName == "" || token == "" {
+		return d
+	}
+	b, err := getAuth("https://api.github.com/repos/"+repoName+"/contents/releases", token, "")
+	if err != nil {
+		d.Err = "개발 저장소를 읽지 못함: " + err.Error() + " (토큰·저장소 이름·권한 확인)"
+		return d
+	}
+	json.Unmarshal(b, &d.Files)
+	b, err = getAuth("https://api.github.com/repos/"+repoName+"/actions/artifacts?per_page=100", token, "")
+	if err == nil {
+		var r struct{ Artifacts []artifact }
+		json.Unmarshal(b, &r)
+		d.Artifacts = r.Artifacts
+	} else {
+		d.Err = "빌드 목록(Actions)을 읽지 못함: " + err.Error() + " (토큰에 Actions 읽기 권한이 있는지 확인)"
+	}
+	return d
+}
+
+// findDevRepo guesses the private repository a fine-grained token was made for (the one with a releases/ folder).
+func findDevRepo(token string) (string, error) {
+	b, err := getAuth("https://api.github.com/user/repos?per_page=100&visibility=private", token, "")
+	if err != nil {
+		return "", fmt.Errorf("토큰이 맞지 않음: %v", err)
+	}
+	var repos []struct {
+		FullName string `json:"full_name"`
+	}
+	json.Unmarshal(b, &repos)
+	var found []string
+	for _, r := range repos {
+		if _, err := getAuth("https://api.github.com/repos/"+r.FullName+"/contents/releases", token, ""); err == nil {
+			found = append(found, r.FullName)
+		}
+	}
+	if len(found) == 1 {
+		return found[0], nil
+	}
+	if len(found) == 0 {
+		return "", errors.New("토큰으로 releases 폴더가 있는 비공개 저장소를 찾지 못함 — 저장소 이름을 직접 입력하세요")
+	}
+	return "", fmt.Errorf("저장소가 여러 개(%s) — 저장소 이름을 직접 입력하세요", strings.Join(found, ", "))
+}
+
+// ---- one list per app ----
+
+var leadVer = regexp.MustCompile(`^(\d+(?:\.\d+)*)(?:-(.+))?$`)
+
+func cachePath(name string) string {
+	return filepath.Join(dataDir(), "cache", filepath.Base(name))
+}
+
+func versionsOf(a App, rels []Release, dev devListing) []AppVersion {
+	var out []AppVersion
+	for _, r := range rels {
+		if r.Draft || !strings.HasPrefix(r.Tag, a.TagPrefix) {
+			continue
+		}
+		v := strings.TrimPrefix(r.Tag, a.TagPrefix)
+		if verParts(v) == nil {
+			continue
+		}
+		for _, as := range r.Assets {
+			if strings.HasSuffix(strings.ToLower(as.Name), ".zip") {
+				av := AppVersion{Key: "release:" + v, Version: v, Source: "release", Label: "공개 릴리즈",
+					FileName: strings.TrimSuffix(as.Name, ".zip"), url: as.URL, size: as.Size, cacheName: r.Tag + "__" + as.Name}
+				if len(r.Published) >= 10 {
+					av.Date = r.Published[:10]
+				}
+				out = append(out, av)
+				break
+			}
+		}
+	}
+	for _, f := range dev.Files {
+		if f.Type != "file" || !strings.HasPrefix(f.Name, a.TagPrefix) || !strings.HasSuffix(f.Name, ".zip") {
+			continue
+		}
+		v := strings.TrimSuffix(strings.TrimPrefix(f.Name, a.TagPrefix), ".zip")
+		if verParts(v) == nil {
+			continue
+		}
+		out = append(out, AppVersion{Key: "dev:" + v, Version: v, Source: "dev", Label: "개발 저장소",
+			FileName: strings.TrimSuffix(f.Name, ".zip"), url: f.URL, accept: "application/vnd.github.raw", size: f.Size,
+			auth: true, cacheName: "dev__" + f.SHA[:min(12, len(f.SHA))] + "__" + f.Name})
+	}
+	nb := 0
+	arts := append([]artifact(nil), dev.Artifacts...)
+	sort.Slice(arts, func(i, j int) bool { return arts[i].Created > arts[j].Created })
+	for _, ar := range arts {
+		if ar.Expired || !strings.HasPrefix(ar.Name, a.TagPrefix) || nb >= 12 {
+			continue
+		}
+		m := leadVer.FindStringSubmatch(strings.TrimPrefix(ar.Name, a.TagPrefix))
+		if m == nil {
+			continue
+		}
+		label := "빌드"
+		if sha := ar.Run.HeadSHA; len(sha) >= 7 {
+			label += " " + sha[:7]
+		}
+		if m[2] != "" && len(m[2]) < 20 { // "-SSH", "-USB"; a long suffix is the commit again
+			label += " " + m[2]
+		}
+		av := AppVersion{Key: fmt.Sprintf("build:%d", ar.ID), Version: m[1], Source: "build", Label: label + " · 미검증",
+			Unverified: true, FileName: ar.Name, url: ar.URL, size: ar.Size, auth: true,
+			cacheName: fmt.Sprintf("build%d__%s.zip", ar.ID, ar.Name)}
+		if len(ar.Created) >= 16 {
+			av.Date = strings.Replace(ar.Created[:16], "T", " ", 1) + " UTC"
+		}
+		out = append(out, av)
+		nb++
+	}
+	for i := range out {
+		if st, err := os.Stat(cachePath(out[i].cacheName)); err == nil && (out[i].size == 0 || st.Size() == out[i].size) {
+			out[i].Cached = true
+		}
+	}
+	rank := map[string]int{"release": 0, "dev": 1, "build": 2}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Version != out[j].Version {
+			return verLess(out[j].Version, out[i].Version)
+		}
+		return rank[out[i].Source] < rank[out[j].Source]
+	})
+	return out
+}
+
+func download(av AppVersion, token string, logf func(string, ...any)) ([]byte, error) {
+	p := cachePath(av.cacheName)
+	if b, err := os.ReadFile(p); err == nil && (av.size == 0 || int64(len(b)) == av.size) {
+		logf("내려받아 둔 %s 사용", av.FileName)
+		return b, nil
+	}
+	if av.auth && token == "" {
+		return nil, errors.New("개발 저장소 토큰이 없음 — 설정에서 토큰을 넣으세요")
+	}
+	logf("%s 내려받는 중 (%d KB)", av.FileName, av.size/1024)
+	tok := ""
+	if av.auth {
+		tok = token
+	}
+	b, err := getAuth(av.url, tok, av.accept)
+	if err != nil {
+		return nil, fmt.Errorf("내려받기 실패: %v (인터넷 연결을 확인하거나 zip 파일을 직접 선택하세요)", err)
+	}
+	if av.Source != "build" && av.size > 0 && int64(len(b)) != av.size { // artifact size is the unzipped size
+		return nil, errors.New("내려받은 파일 크기가 맞지 않음")
+	}
+	os.WriteFile(p, b, 0o644)
+	return b, nil
+}
