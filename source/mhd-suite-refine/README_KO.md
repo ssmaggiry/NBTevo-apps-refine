@@ -1,0 +1,107 @@
+# MHD+ Suite Refine v1.5.3
+
+iDriveDeck의 MHD+ Suite(MhdMaps)를 수정한 버전입니다. 원본은 MIT 라이선스(ID6 Apps contributors)이며 LICENSE 파일을 함께 둡니다.
+
+> **공개 사본 안내**: 이 폴더는 개발 저장소의 소스를 그대로 옮긴 것입니다. 단, 헤더 이미지(`images/56000.png`, `plugin/MhdMaps_ALL_Images.zip` 안의 `56000.png`)는 상표 문제로 원본 로고 대신 공개용 그림으로 바꿔 두었습니다. 이 폴더로 빌드하면 공개용 배포본과 같은 화면이 나옵니다.
+
+## 바뀐 점
+- 메인 화면 한 장: 맵 1~4 타일, 배기 밸브 타일(AUTO → ON → OFF → AUTO), 맥스쿨링 타일(OFF↔ON)
+- 시작: 밸브 AUTO / 맥스쿨링 OFF, 맵은 저장된 마지막 슬롯 (DME가 재시동해도 맵 슬롯을 유지하기 때문)
+- 맵 저장 파일: MhdMapsData/last-map.txt (맵이 승인될 때마다 갱신)
+- 저장 파일을 읽지 못하면: 맵 1 요청을 15초 간격으로 최대 2분(8번), 운전자가 맵을 직접 누르면 중단. 화면을 처음 열 때 맨 아래에 "DME 맵 설정을 불러올 수 없습니다. Map1으로 전환합니다." 알림 6초
+- 저장 파일이 있으면 차에 아무 요청도 보내지 않음
+- DME가 승인했을 때만 타일이 바뀜 (거부·무응답이면 그대로)
+- 하단 상태 텍스트, 옵션 메뉴(Exhaust Flap, Max Cooling 하위 화면) 삭제
+- 배기 밸브: AUTO=OEM(어두운 타일, 한쪽 배기구만 막힘 표시), ON=Force Open(오렌지 네온), OFF=Force Closed(빨간 네온, 양쪽 배기구 막힘 표시)
+- 차량 명령 프로그램(mhd-maps-qnx, exhaust-flap-worker-qnx)은 원본 그대로 사용
+
+## v1.1 디자인
+- 헤더: 개발 저장소 쪽은 MHD·xHP 로고, 이 공개 사본은 교체한 그림
+- 선택된 맵·밸브 OPEN: 오렌지 네온 / 맥스쿨링 ON: 파란 네온 / 선택 안 됨: 어두운 타일
+- 배기 밸브: 버튼 아이콘, 맥스쿨링: 팬(OFF 3날개·물결 2개, ON 6날개·물결 4개)
+- 이미지 ID: 56000 헤더, 56101~56104 맵, 56111~56114 선택 맵, 56301/56302/56303 밸브(AUTO/ON/OFF), 56311/56312 쿨링, 56401 알림
+- 디자인만 바꿀 때는 MhdMaps_ALL_Images.zip만 교체하면 됨 (빌드 불필요)
+- MHD·xHP 로고는 각 회사 상표라 공개 사본과 공개용 zip에는 넣지 않음
+  - v1.5.3부터 `make_packages.py --public-logo`로 헤더 이미지(56000)를 갈아 끼운 **공개용** zip을 따로 만든다. 개인용 zip은 원본 로고 그대로.
+
+## 버전 규칙 (택시미터와 같음)
+- x.y.z: 자잘한 수정은 z, 기능 추가는 y, 완전히 새로 만들면 x
+
+## v1.5.3 수정
+- USB 업데이트 폴더를 택시미터 v1.7.2와 같은 방식으로 찾음: `SHA256SUMS`와 `MhdMaps/VERSION`이 함께 있는 폴더를 USB 맨 위부터 두 단계 아래까지 찾고, 여러 개면 가장 높은 버전. 폴더 이름은 상관없다.
+  - 옛 `MhdMaps_update/`와 `MhdMaps_update/MhdMaps_update/`도 그대로 찾아진다.
+- 배포 zip 2개 (`make_packages.py`):
+  - `mhd-suite-refine-v1.5.3.zip` 개인용 — 원본 로고, 옛 구조(`MhdMaps/` + `MhdMaps_update/`). 차에 있는 v1.5.2가 USB로 받을 수 있게 이번만 옛 구조를 유지.
+  - `mhd-suite-refine-v1.5.3-공개용.zip` 공개용 — 로고 교체, 새 구조(`MhdMaps/` + `SHA256SUMS` + `README_ko.txt`). 압축 푼 폴더를 그대로 USB에.
+- 화면·기능은 v1.5.2와 같다.
+
+## v1.5.2 수정
+- 설정 화면 아래를 상태 / 안내 / 버전 3줄로 (한 줄 36자 이내: 실차에서 긴 문구가 잘림)
+  - 예: `Installed v1.5.2` / `Park, hold volume knob to restart`, `Logs copied: 6 files` / `USB: MHD Suite Refine Log`
+
+## v1.5.1 수정 (에뮬 확인 결과)
+- 상태 문구를 영어로 (헤드유닛은 실행 중 보내는 한글을 못 읽음: 택시미터 v1.6.0과 같은 문제)
+- 부팅 팝업 삭제 → 저장된 맵을 못 읽었을 때만, MHD+ Suite 화면을 처음 열 때 맨 아래에 한 줄 알림 6초
+  (한글 알림은 이미지 56401로 그려서 깨지지 않음)
+- 로그를 USB 맨 위 "MHD Suite Refine Log" 폴더 안에 저장
+
+## v1.5 추가: OPTIONS > MHD+ SUITE SETTING
+- 로그를 USB에 복사: 최근 5번 시동분 (USB의 MHD Suite Refine Log 폴더에 mhd_MMDD_HHMM_now.log, prev1~4)
+  - 기록 내용: 시작 버전, 저장된 맵, 맵/밸브/쿨링 요청과 DME 응답, 작업 프로그램 실행 실패, 업데이트 결과
+- USB에서 업데이트 설치: USB 맨 위의 MhdMaps_update 폴더로 교체 (SSH 불필요)
+  - 모든 파일 SHA-256 검사, ARM 파일·매니페스트(MhdMaps, 103) 확인 후에만 교체
+  - 기존 폴더는 PluginBackups/MhdMaps-날짜시간 으로 보관, 실패하면 이전 버전으로 되돌림
+  - 패키지에 없는 iDriveDeck 작업 프로그램 2개와 gateway-ip.txt는 설치된 것을 그대로 옮겨 씀
+  - 완료 후 주차 상태에서 볼륨 노브를 길게 눌러 iDrive 재시작
+- 맨 아래 버전 표시
+- 저장된 맵 위치 변경: /var/opt/hmi/data/ID5/MhdMapsData/last-map.txt (업데이트로 플러그인 폴더가 바뀌어도 유지, v1.3 위치도 읽음)
+- 로그·업데이트 코드는 택시미터 v1.4에서 실차 검증된 모듈을 가져옴
+
+## 파일
+- src/mhd_maps.cpp: 플러그인 코드 (원본: src/mhd_maps.orig.cpp)
+- src/common/mhd_log.*, mhd_update.*: 로그와 USB 업데이트 (택시미터에서 가져옴)
+- src/common, src/sdk: iDriveDeck 헤더 (MIT)
+- plugin/: MhdMaps.xml, MhdMaps.manifest, MhdMaps_ALL_Images.zip, VERSION
+- images/: 타일 원본 PNG
+- tests/run.sh: 로그·업데이트 모듈 테스트
+- build_refine_docker.sh: 빌드 스크립트
+
+## 1. 빌드 (WSL, 택시미터와 같은 Docker 툴체인)
+    cd source/mhd-suite-refine
+    sh build_refine_docker.sh
+- 프레임워크 파일 필요 없음 (택시미터와 같은 방식)
+- 결과: deploy/MhdMaps (처음 설치용), deploy/MhdMaps_update (USB 업데이트용)
+- 마지막에 "ready: ... version 1.5.3"이 나오면 성공. "load check FAILED"가 나오면 설치하지 말고 출력을 확인
+
+## 2. IDEmu 확인
+- 시작 화면이 맵 1 진하게 / AUTO / OFF로 보이는지
+- 타일 배치가 겹치지 않는지
+
+## 3. 차량 설치 (WinSCP)
+대상 폴더: /var/opt/hmi/data/ID5/Plugins/MhdMaps/
+
+1) 백업 (SSH에서 한 줄)
+    tar -cf /var/opt/hmi/data/ID5/MhdMaps_backup_YYYYMMDD.tar -C /var/opt/hmi/data/ID5/Plugins MhdMaps
+   WinSCP로 이 tar 파일을 노트북에 복사해 둠
+2) 폴더 안 파일 이름 확인 (.so 파일 이름이 libMhdMaps.so인지)
+3) deploy/MhdMaps 안의 5개 파일 덮어쓰기: libMhdMaps.so, MhdMaps.xml, MhdMaps.manifest, MhdMaps_ALL_Images.zip, VERSION
+   (mhd-maps-qnx, exhaust-flap-worker-qnx, gateway-ip.txt는 그대로)
+   v1.5부터는 다음 업데이트를 USB로 할 수 있음: deploy/MhdMaps_update 폴더를 USB 맨 위에 복사 → OPTIONS > MHD+ SUITE SETTING > USB에서 업데이트 설치
+4) 주차 상태에서 iDrive 재시작 후 내 차량 메뉴 → MHD+ Suite 확인
+
+## 되돌리기
+    tar -xf /var/opt/hmi/data/ID5/MhdMaps_backup_YYYYMMDD.tar -C /var/opt/hmi/data/ID5/Plugins
+iDrive 재시작. 원본 설치기로 MHD+ Suite를 다시 설치해도 원본으로 돌아감.
+
+## 주의
+- 휴대폰으로 플래싱한 뒤에는 이 앱에서 원하는 맵을 한 번 눌러 저장 파일을 맞출 것
+- 휴대폰 MHD 앱 등 다른 곳에서 맵을 바꾸면 화면 표시와 다를 수 있음 (이 앱에서 맵을 한 번 누르면 다시 맞춰짐)
+
+## 실차 확인 순서
+1) 맵 2 → 타일 이동 확인 → 맵 1로 복귀
+2) 시동 걸고 맥스쿨링 ON → 파랑 → 다시 OFF
+3) 시동 끈 상태에서 맥스쿨링 ON → 거부되어 OFF 유지되는지
+4) 밸브 AUTO → ON → OFF → AUTO (밸브가 없으니 타일 변화만 확인)
+5) 맵 3 선택 → iDrive 재시작 → 맵 3이 그대로 표시되는지
+6) SSH로 /var/opt/hmi/data/ID5/MhdMapsData/last-map.txt 삭제 → iDrive 재시작 → 화면 열 때 맨 아래 알림, 시동 후 맵 1로 전환되는지
+7) OPTIONS > MHD+ SUITE SETTING: 맨 아래 버전(v1.5.1) 표시, 로그를 USB에 복사 → USB의 MHD Suite Refine Log 폴더에 mhd_*.log 생기는지, 상태 문구가 영어로 깨지지 않는지

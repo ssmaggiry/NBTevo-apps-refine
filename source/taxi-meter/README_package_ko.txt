@@ -5,6 +5,10 @@
   SHA256SUMS     파일 검사용 목록
   README_ko.txt  이 안내문
 
+[처음 설치 - Windows 인스톨러]
+  공개 저장소(github.com/ssmaggiry/NBTevo-apps-refine) Releases의 NBTevo-Installer.exe로
+  [연결] -> 택시 미터기 [설치] -> [헤드유닛 재시작] 하면 된다. 아래 SSH 방법도 그대로 쓸 수 있다.
+
 [처음 설치 - SSH]
 1. 헤드유닛 SSH를 연다 (예: Bavarian SSH 도구). HMI 쪽(hu-omap)에 접속해야 한다.
 2. WinSCP 등으로 TaxiMeter 폴더를 통째로 /var/opt/hmi/data/ID5/Plugins/ 에 복사한다.
@@ -21,5 +25,6 @@
 
   * v1.7.1 이하에서 처음 이 방식으로 올릴 때만: 폴더 이름을 TaxiMeter_update 로 바꿔서 USB 맨 위에 넣는다.
 
-[삭제 - SSH]
+[삭제 - 인스톨러 또는 SSH]
+  인스톨러의 [제거]를 누르거나,
   /var/opt/hmi/data/ID5/Plugins/TaxiMeter 폴더를 지우거나 다른 곳으로 옮긴 뒤 iDrive를 재시작한다.

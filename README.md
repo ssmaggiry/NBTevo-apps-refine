@@ -6,7 +6,7 @@ BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
 | 앱 | 폴더 | 최신 버전 |
 |---|---|---|
 | 택시 미터기 (TaxiMeter) | [`source/taxi-meter/`](source/taxi-meter/) | [v1.7.2](../../releases/tag/taxi-meter-v1.7.2) |
-| MHD+ Suite Refine (MhdMaps) | 소스 비공개 | [v1.5.3](releases/mhd-suite-refine/) |
+| MHD+ Suite Refine (MhdMaps) | [`source/mhd-suite-refine/`](source/mhd-suite-refine/) | [v1.5.3](releases/mhd-suite-refine/) |
 
 ## 설치는 Windows 인스톨러로
 [Releases](../../releases)의 **`NBTevo-Installer.exe`** 하나로 앱 설치·업데이트·이전 버전으로 롤백·제거·헤드유닛 재시작, 원하는 버전을 PC·USB에 저장(USB 업데이트용)까지 할 수 있습니다.
@@ -74,8 +74,16 @@ README_ko.txt   설치·업데이트 안내
 ### 삭제
 iDriveDeck의 MHD+ Suite를 원래대로 돌리려면 원본 iDriveDeck 설치기로 다시 설치하세요. 인스톨러의 [제거]는 `MhdMaps` 폴더를 지웁니다.
 
-### 소스
-소스는 비공개 저장소에 있습니다. 원본 iDriveDeck의 `mhd_maps.cpp`(MIT)를 고친 것이고, 배포되는 zip은 GitHub Actions로 빌드해 확인한 것입니다. 헤더 로고는 상표 문제로 원본과 다른 그림으로 교체했습니다.
+### 소스와 빌드
+소스는 [`source/mhd-suite-refine/`](source/mhd-suite-refine/)에 있습니다. 원본 iDriveDeck의 `mhd_maps.cpp`(MIT, 원본은 `src/mhd_maps.orig.cpp`)를 고친 것입니다. 헤더 로고는 상표 문제로 원본과 다른 그림으로 교체해 두었습니다.
+
+택시 미터기와 같은 QNX 6.5 Docker 툴체인으로 빌드합니다. 배포되는 zip은 개발 저장소에서 GitHub Actions로 빌드해 확인한 것입니다.
+```sh
+cd source/mhd-suite-refine
+sh tests/run.sh               # 로그·USB 업데이트 모듈 테스트 (gcc만 있으면 됨)
+sh build_refine_docker.sh     # ARM 빌드 → deploy/MhdMaps/
+```
+자세한 내용은 [`source/mhd-suite-refine/README_KO.md`](source/mhd-suite-refine/README_KO.md)를 보세요.
 
 ## 크레딧
-화면·통신 공통 코드 일부와 MHD+ Suite Refine은 [iDriveDeck](https://github.com/inotbarnacle/iDriveDeck)(MIT 라이선스)에서 가져왔습니다 → [`source/taxi-meter/LICENSE-iDriveDeck.txt`](source/taxi-meter/LICENSE-iDriveDeck.txt)
+화면·통신 공통 코드 일부와 MHD+ Suite Refine은 [iDriveDeck](https://github.com/inotbarnacle/iDriveDeck)(MIT 라이선스)에서 가져왔습니다 → [`source/taxi-meter/LICENSE-iDriveDeck.txt`](source/taxi-meter/LICENSE-iDriveDeck.txt), [`source/mhd-suite-refine/LICENSE`](source/mhd-suite-refine/LICENSE)

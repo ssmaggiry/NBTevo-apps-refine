@@ -1,4 +1,6 @@
-# nbt evo _taxi mod ver 1.0 — 단독 빌드 패키지
+# 택시 미터기 (TaxiMeter)
+
+한국 택시 미터기처럼 요금·거리·시간을 보여 주는 BMW NBT EVO(ID6) 헤드유닛용 장난 앱입니다.
 
 iDriveDeck 저장소 없이 이 폴더만으로 빌드·설치합니다.
 화면·통신 공통 코드 일부는 iDriveDeck(MIT 라이선스)에서 그대로 가져왔습니다 → `LICENSE-iDriveDeck.txt`
@@ -11,11 +13,14 @@ iDriveDeck 저장소 없이 이 폴더만으로 빌드·설치합니다.
   3. `sh native/build_taxi_docker.sh` → `deploy/`에 `TaxiMeter/` + `SHA256SUMS` + `README_ko.txt`, 로드 안전 검사
 - (예전 방식) 정식 QNX SDP 6.5: `sh native/build_taxi.sh` — 헤드유닛 프레임워크 2개가 필요 (`native/frameworks/README.txt`)
 
-## 배포와 설치 (v1.7.2부터, 설치기 없음)
-- 배포 폴더 = `TaxiMeter/` + `SHA256SUMS` + `README_ko.txt` (`README_package_ko.txt`가 이 안내문). 압축을 푼 폴더 하나로 처음 설치와 USB 업데이트를 모두 함
-- 처음 설치: SSH(WinSCP)로 `TaxiMeter/`를 `/var/opt/hmi/data/ID5/Plugins/`에 복사 → `chmod 755 .../TaxiMeter/shift-deck-qnx` → 주차 상태에서 볼륨 노브 길게 눌러 재시작
-- USB 업데이트: 압축 푼 폴더를 이름 그대로 USB에 넣고 "USB에서 업데이트 설치" (아래 설정 항목 참고)
-- 삭제: SSH로 `Plugins/TaxiMeter` 폴더를 지우거나 옮긴 뒤 재시작
+## 배포와 설치
+- 배포 폴더 = `TaxiMeter/` + `SHA256SUMS` + `README_ko.txt` (`README_package_ko.txt`가 이 안내문). 압축을 푼 폴더 하나로 처음 설치와 USB 업데이트를 모두 함 (v1.7.2부터)
+- 처음 설치
+  - Windows 인스톨러(`NBTevo-Installer.exe`, 공개 저장소 Releases): [연결] → 택시 미터기 [설치] → [헤드유닛 재시작]. 사용법은 공개 저장소의 `installer/README_ko.md`
+  - 직접 할 때: SSH(WinSCP)로 `TaxiMeter/`를 `/var/opt/hmi/data/ID5/Plugins/`에 복사 → `chmod 755 .../TaxiMeter/shift-deck-qnx` → 주차 상태에서 볼륨 노브 길게 눌러 재시작
+- USB 업데이트: 압축 푼 폴더를 이름 그대로 USB에 넣고 "USB에서 업데이트 설치" (아래 설정 항목 참고). 인스톨러의 [USB에 저장]으로 바로 USB에 풀어 넣을 수도 있음
+- 삭제: 인스톨러의 [제거], 또는 SSH로 `Plugins/TaxiMeter` 폴더를 지우거나 옮긴 뒤 재시작
+- 앱 패키지 안의 Windows 설치기·`uninstall.sh`는 v1.7.2에서 뺐음. 지금의 인스톨러는 저장소 공용 프로그램으로 따로 배포됨
 
 ## 차에서 쓰는 설정 (택시 화면 > OPTIONS > TAXI METER SETTING)
 - ☐ 드라이브 모드 연동 (v1.7.0): 체크하면 아이드라이브가 MOST로 받는 주행모드(CF0)를 읽기 전용으로 읽어, SPORT 계열(스포츠·스포츠 플러스·스포츠 인디비주얼)이면 sports+ 할증을 켜고 COMFORT·ECO 계열이면 끔. ADAPTIVE와 처음 보는 값은 할증을 끄고, 처음 보는 값은 로그에 `WARN`으로 남김. 신호가 없을 때는 버튼으로 동작
@@ -34,8 +39,8 @@ iDriveDeck 저장소 없이 이 폴더만으로 빌드·설치합니다.
 - v1.6.1: 속도 워커 1초 반복 실행 수정 (실차 HMI는 waitpid에 ECHILD를 줌 → 프로세스 확인 + 15초 무응답 규칙), 모드 탐색 개선(1초에 최대 5개, 진행 상황 저장·이어서, 설정 화면에 `Mode scan NN%`), sports+ 버튼 탭 시 로그에 `MARK`, `mode.txt` 지원
 - v1.6.2: DME 탐색(D000-DFFF)이 실차에서 하나도 대답하지 않아 끄고, 아이드라이브가 MOST로 받는 신호를 읽기 전용으로 기록 (Vehicle 05.00: 228 GearBox, 22C, CC2 GearIndicator, CEC~CF0 FES 드라이브 모드 / C0.05: D09 GearboxProgramDisplay — IDEmu `hmi_most_map.json` 기준), 설정 화면에 `Signal watch: …` 표시, 빈 탐색 바퀴 반복 수정, 로그를 USB의 `Taxi Meter Log` 폴더에 복사
 - v1.7.0: 드라이브 모드 연동 완성(MOST CF0 → 할증, 체크박스 이름 "드라이브 모드 연동"), 연동 중 sports+ 버튼은 마크 전용(횟수 묶음, 버튼 깜빡임, 신호 값 기록), 쓸모없던 DME 탐색 코드 제거, 로그 시각을 한국시간으로, 설정 화면 아래를 상태 / 안내 / 버전 3줄로 (한 줄 36자 이내)
-- v1.7.2: ADAPTIVE를 CF0 `0A`로 고정(실차 마킹), 처음 보는 값은 OTHER(할증 끔, 로그 WARN), USB 업데이트가 폴더 이름 없이 패키지를 찾음(압축 푼 폴더를 그대로 USB에), Windows 설치기·`uninstall.sh`·`mode.txt` 읽기 제거
 - v1.7.1: CF0 07·08 바로잡음(07 ECO PRO, 08 ECO), 처음 보는 모드 값은 ADAPTIVE로(할증 끔, 값은 로그에), 설정 화면 상태 줄을 `Drive mode: …`로(할증 표시 삭제), 시동 끈 뒤 DME가 주는 255 km/h를 정상 정차로 처리(ERROR 안 남김), 끊김 없이 반복되던 `speed link up` 줄 제거, 로그 줄에 CF0 값 표시
+- v1.7.2: ADAPTIVE를 CF0 `0A`로 고정(실차 마킹), 처음 보는 값은 OTHER(할증 끔, 로그 WARN), USB 업데이트가 폴더 이름 없이 패키지를 찾음(압축 푼 폴더를 그대로 USB에), Windows 설치기·`uninstall.sh`·`mode.txt` 읽기 제거
 
 ## 차속 받는 방식 (v1.5)
 - LaunchDeck과 같은 진단 경로(헤드유닛 MOST 터널 → DME, 안 되면 게이트웨이 HSFZ `169.254.21.3:6801`), 워커는 `native/src/workers/taxi_worker.c` (설치 이름은 v1.3과 같은 `shift-deck-qnx`)
@@ -76,6 +81,5 @@ iDriveDeck 저장소 없이 이 폴더만으로 빌드·설치합니다.
 - `native/reference/` 다른 앱 manifest (ID 충돌 검사용, 빌드에는 안 쓰임)
 - `tools/build_taxi_layout.py` 레이아웃 생성기 · `art/` 원본 이미지 · `preview/` 미리보기 · `README_package_ko.txt` 배포 폴더 안내문
 
-## 미확인 / 메모
-- 사용 ID: 커넥터 150 · 이미지 60000~60900 · UDP 포트 42891(샘플)·42890(워커 1개 제한), iDriveDeck 예약 범위 42860~42879 밖
-- 속도 워커는 iDriveDeck의 ShiftDeck 워커와 같은 프로그램이지만, 이 패키지에서 직접 빌드해 TaxiMeter 폴더 안에서 따로 실행됨
+## 메모
+- 속도 워커는 iDriveDeck의 ShiftDeck 워커와 같은 프로그램이지만, 이 패키지에서 직접 빌드해 TaxiMeter 폴더 안에서 따로 실행됨 (ID·포트는 위 "다른 앱과 함께 쓸 때" 참고)

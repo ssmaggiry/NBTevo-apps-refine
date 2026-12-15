@@ -1,0 +1,185 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- MHD+ Suite Refine v1.5.1. Based on ID6 Apps MhdMaps (MIT License). -->
+<pluginApps>
+  <pluginApp applicationType="VehicleInformation" applicationWeight="208" text="MHD+ Suite">
+    <entryButton id="1" action="10">
+      <properties>
+        <property id="23" value="2" />
+      </properties>
+    </entryButton>
+    <actions>
+      <hmiAction id="10" target="100" />
+      <raAction id="21" />
+      <raAction id="22" />
+      <raAction id="23" />
+      <raAction id="24" />
+      <raAction id="30" />
+      <raAction id="31" />
+      <hmiAction id="46" target="101" />
+      <raAction id="48" />
+      <raAction id="49" />
+    </actions>
+    <models>
+      <imageIdModel id="60" imageId="56000" />
+      <imageIdModel id="62" imageId="56002" />
+      <imageIdModel id="70" imageId="56111" />
+      <imageIdModel id="71" imageId="56102" />
+      <imageIdModel id="72" imageId="56103" />
+      <imageIdModel id="73" imageId="56104" />
+      <imageIdModel id="74" imageId="56301" />
+      <imageIdModel id="75" imageId="56311" />
+      <imageIdModel id="81" imageId="56002" />
+      <raBoolModel id="92" />
+      <raBoolModel id="94" />
+      <raDataModel id="93" modelType="Richtext" />
+      <raDataModel id="98" modelType="Richtext" />
+      <raDataModel id="99" modelType="Richtext" />
+    </models>
+    <hmiStates>
+      <hmiState id="100" text="MHD+ Suite">
+        <optionComponents>
+          <button id="29" action="46" text="MHD+ SUITE SETTING" />
+        </optionComponents>
+        <components>
+          <image id="200" model="60">
+            <properties>
+              <property id="20" value="229" />
+              <property id="21" value="19" />
+              <property id="9" value="630" />
+              <property id="10" value="66" />
+              <property id="2" value="false" />
+              <property id="3" value="true" />
+            </properties>
+          </image>
+          <image id="210" model="70">
+            <properties>
+              <property id="20" value="24" />
+              <property id="21" value="96" />
+              <property id="9" value="248" />
+              <property id="10" value="194" />
+              <property id="2" value="false" />
+              <property id="3" value="true" />
+            </properties>
+          </image>
+          <button id="151" action="21" imageModel="62">
+            <properties>
+              <property id="20" value="24" />
+              <property id="21" value="96" />
+              <property id="9" value="248" />
+              <property id="10" value="194" />
+            </properties>
+          </button>
+          <image id="211" model="71">
+            <properties>
+              <property id="20" value="288" />
+              <property id="21" value="96" />
+              <property id="9" value="248" />
+              <property id="10" value="194" />
+              <property id="2" value="false" />
+              <property id="3" value="true" />
+            </properties>
+          </image>
+          <button id="152" action="22" imageModel="62">
+            <properties>
+              <property id="20" value="288" />
+              <property id="21" value="96" />
+              <property id="9" value="248" />
+              <property id="10" value="194" />
+            </properties>
+          </button>
+          <image id="212" model="72">
+            <properties>
+              <property id="20" value="552" />
+              <property id="21" value="96" />
+              <property id="9" value="248" />
+              <property id="10" value="194" />
+              <property id="2" value="false" />
+              <property id="3" value="true" />
+            </properties>
+          </image>
+          <button id="153" action="23" imageModel="62">
+            <properties>
+              <property id="20" value="552" />
+              <property id="21" value="96" />
+              <property id="9" value="248" />
+              <property id="10" value="194" />
+            </properties>
+          </button>
+          <image id="213" model="73">
+            <properties>
+              <property id="20" value="816" />
+              <property id="21" value="96" />
+              <property id="9" value="248" />
+              <property id="10" value="194" />
+              <property id="2" value="false" />
+              <property id="3" value="true" />
+            </properties>
+          </image>
+          <button id="154" action="24" imageModel="62">
+            <properties>
+              <property id="20" value="816" />
+              <property id="21" value="96" />
+              <property id="9" value="248" />
+              <property id="10" value="194" />
+            </properties>
+          </button>
+          <image id="220" model="74">
+            <properties>
+              <property id="20" value="24" />
+              <property id="21" value="306" />
+              <property id="9" value="512" />
+              <property id="10" value="88" />
+              <property id="2" value="false" />
+              <property id="3" value="true" />
+            </properties>
+          </image>
+          <button id="160" action="30" imageModel="62">
+            <properties>
+              <property id="20" value="24" />
+              <property id="21" value="306" />
+              <property id="9" value="512" />
+              <property id="10" value="88" />
+            </properties>
+          </button>
+          <image id="221" model="75">
+            <properties>
+              <property id="20" value="552" />
+              <property id="21" value="306" />
+              <property id="9" value="512" />
+              <property id="10" value="88" />
+              <property id="2" value="false" />
+              <property id="3" value="true" />
+            </properties>
+          </image>
+          <button id="161" action="31" imageModel="62">
+            <properties>
+              <property id="20" value="552" />
+              <property id="21" value="306" />
+              <property id="9" value="512" />
+              <property id="10" value="88" />
+            </properties>
+          </button>
+          <image id="240" model="81">
+            <properties>
+              <property id="20" value="24" />
+              <property id="21" value="400" />
+              <property id="9" value="1040" />
+              <property id="10" value="28" />
+              <property id="2" value="false" />
+              <property id="3" value="true" />
+            </properties>
+          </image>
+        </components>
+      </hmiState>
+      <hmiState id="101" parentId="100" text="MHD+ SUITE SETTING">
+        <components>
+          <checkbox id="311" action="48" model="92" text="로그를 USB에 복사" />
+          <checkbox id="313" action="49" model="94" text="USB에서 업데이트 설치" />
+          <label id="312" model="93" />
+          <label id="315" model="98" />
+          <label id="314" model="99" />
+        </components>
+      </hmiState>
+    </hmiStates>
+  </pluginApp>
+</pluginApps>
