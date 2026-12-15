@@ -1,7 +1,7 @@
 # Build output (WSL/Docker builds and CI artifacts; checked packages go in releases/ as zips)
 out/
 deploy/
-taxi-meter/native/build/
+source/taxi-meter/native/build/
 
 # Python caches from tools and tests
 __pycache__/

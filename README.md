@@ -5,7 +5,7 @@ BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
 
 | 앱 | 폴더 | 최신 버전 |
 |---|---|---|
-| 택시 미터기 (TaxiMeter) | [`taxi-meter/`](taxi-meter/) | [v1.7.2](../../releases/tag/taxi-meter-v1.7.2) |
+| 택시 미터기 (TaxiMeter) | [`source/taxi-meter/`](source/taxi-meter/) | [v1.7.2](../../releases/tag/taxi-meter-v1.7.2) |
 
 ## 설치는 Windows 인스톨러로
 [Releases](../../releases)의 **`NBTevo-Installer.exe`** 하나로 앱 설치·업데이트·이전 버전으로 롤백·제거·헤드유닛 재시작, 원하는 버전을 PC·USB에 저장(USB 업데이트용)까지 할 수 있습니다.
@@ -47,7 +47,7 @@ README_ko.txt   설치·업데이트 안내
 인스톨러의 [제거], 또는 SSH로 `/var/opt/hmi/data/ID5/Plugins/TaxiMeter` 폴더를 지우거나 옮긴 뒤 iDrive를 재시작합니다.
 
 ### 빌드
-공개 QNX 6.5 툴체인([luka-dev/qnx65-armv7-toolchain](https://github.com/luka-dev/qnx65-armv7-toolchain), GCC 4.9)으로 빌드합니다. Releases의 zip은 개발 저장소에서 빌드해 확인한 것입니다. PC에서 직접 빌드하는 방법과 기능 설명은 [`taxi-meter/README_ko.md`](taxi-meter/README_ko.md)를 보세요.
+공개 QNX 6.5 툴체인([luka-dev/qnx65-armv7-toolchain](https://github.com/luka-dev/qnx65-armv7-toolchain), GCC 4.9)으로 빌드합니다. Releases의 zip은 개발 저장소에서 빌드해 확인한 것입니다. PC에서 직접 빌드하는 방법과 기능 설명은 [`source/taxi-meter/README_ko.md`](source/taxi-meter/README_ko.md)를 보세요.
 
 ## 크레딧
-화면·통신 공통 코드 일부는 [iDriveDeck](https://github.com/inotbarnacle/iDriveDeck)(MIT 라이선스)에서 가져왔습니다 → [`taxi-meter/LICENSE-iDriveDeck.txt`](taxi-meter/LICENSE-iDriveDeck.txt)
+화면·통신 공통 코드 일부는 [iDriveDeck](https://github.com/inotbarnacle/iDriveDeck)(MIT 라이선스)에서 가져왔습니다 → [`source/taxi-meter/LICENSE-iDriveDeck.txt`](source/taxi-meter/LICENSE-iDriveDeck.txt)
