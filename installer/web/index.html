@@ -39,6 +39,10 @@
   #log { background:#0b0e12; border:1px solid var(--line); border-radius:8px; height:240px; overflow:auto; padding:8px 10px; font:13px/1.55 Consolas,"D2Coding",monospace; white-space:pre-wrap; }
   #log .ok { color:var(--ok); } #log .err { color:var(--err); } #log .t { color:#5c6573; margin-right:8px; }
   .busy { color:var(--warn); font-size:13px; }
+  .tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin:0 0 14px; }
+  .tabs button { background:none; color:var(--dim); border-radius:8px 8px 0 0; padding:9px 18px; border-bottom:2px solid transparent; }
+  .tabs button.on { color:var(--text); border-bottom-color:var(--acc); }
+  .pane { display:none; } .pane.on { display:block; }
   label.file { display:inline-block; }
   label.file input { display:none; }
   label.file span { display:inline-block; background:#2a3039; border-radius:8px; padding:8px 16px; font-weight:600; cursor:pointer; }
@@ -69,23 +73,41 @@
   </section>
 
   <section>
-    <h2><span class="n">2</span>앱 설치 · 제거
+    <h2><span class="n">2</span>앱 관리
       <span class="sp" style="flex:1"></span>
       <span class="pill" id="online"></span>
       <button class="sec" id="refresh">새로고침</button>
     </h2>
-    <div class="row" style="margin-bottom:10px">
-      <span class="hint" style="margin:0">USB:</span>
-      <select id="usb"></select>
-      <button class="sec" id="usbscan">USB 다시 찾기</button>
-      <button class="sec" id="openfolder">PC 저장 폴더 열기</button>
+    <div class="tabs">
+      <button data-tab="install">설치</button>
+      <button data-tab="download">다운로드</button>
+      <button data-tab="remove">제거</button>
     </div>
-    <div id="apps"></div>
-    <div class="row" style="margin-top:12px;border-top:1px solid var(--line);padding-top:12px">
-      <label class="file"><input type="file" id="zip" accept=".zip"><span>zip 파일로 설치…</span></label>
-      <span class="hint" style="margin:0">인터넷이 안 될 때: 미리 받아 둔 릴리즈 zip을 골라 설치</span>
+
+    <div class="pane" id="pane-install">
+      <div id="apps-install"></div>
+      <div class="row" style="margin-top:12px;border-top:1px solid var(--line);padding-top:12px">
+        <label class="file"><input type="file" id="zip" accept=".zip"><span>zip 파일로 설치…</span></label>
+        <span class="hint" style="margin:0">인터넷이 안 될 때: 미리 받아 둔 릴리즈 zip을 골라 설치</span>
+      </div>
+      <div class="hint">설치하면 지금 설치된 폴더는 헤드유닛 PluginBackups에 보관합니다. 끝나면 ③ 헤드유닛 재시작.</div>
     </div>
-    <div class="hint">[PC에 저장]·[USB에 저장]은 고른 버전을 압축 푼 폴더로 저장합니다. 그 폴더가 그대로 USB 업데이트용이라, 차에서 앱의 OPTIONS &gt; 설정 &gt; USB에서 업데이트 설치로 올릴 수 있습니다. 헤드유닛 연결 없이도 됩니다.</div>
+
+    <div class="pane" id="pane-download">
+      <div class="row" style="margin-bottom:10px">
+        <span class="hint" style="margin:0">USB:</span>
+        <select id="usb"></select>
+        <button class="sec" id="usbscan">USB 다시 찾기</button>
+        <button class="sec" id="openfolder">PC 저장 폴더 열기</button>
+      </div>
+      <div id="apps-download"></div>
+      <div class="hint">고른 버전을 압축 푼 폴더로 저장합니다. 그 폴더가 그대로 USB 업데이트용이라, 차에서 앱 메뉴의 USB 업데이트로 올릴 수 있습니다. 헤드유닛 연결 없이도 됩니다.</div>
+    </div>
+
+    <div class="pane" id="pane-remove">
+      <div id="apps-remove"></div>
+      <div class="hint">제거는 폴더를 지우지 않고 헤드유닛 PluginBackups로 옮깁니다(되살릴 수 있음). 끝나면 ③ 헤드유닛 재시작.</div>
+    </div>
   </section>
 
   <section>
@@ -129,56 +151,109 @@ const run = async (p, b, raw) => { try { await api(p, b, raw); } catch (e) { ale
 
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
 
+let tab = (() => { try { return localStorage.getItem('nbti-tab') || 'install'; } catch (e) { return 'install'; } })();
+function setTab(t) {
+  tab = t;
+  try { localStorage.setItem('nbti-tab', t); } catch (e) {}
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === 'pane-' + t));
+}
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+setTab(tab);
+
+// version picker shared by the install and download tabs
+function versionInfo(a) {
+  const vs = a.versions || [];
+  const verified = vs.filter(v => !v.unverified);
+  const def = (verified[0] || vs[0] || {}).key || '';
+  const selKey = picked[a.id] && vs.some(v => v.key === picked[a.id]) ? picked[a.id] : def;
+  const selV = vs.find(v => v.key === selKey);
+  const inst = a.installed;
+  const opts = vs.map(v => `<option value="${esc(v.key)}" ${v.key === selKey ? 'selected' : ''}>v${esc(v.version)} · ${esc(v.label)}${v.key === def ? ' (최신)' : ''}${v.version === inst ? ' · 설치됨' : ''}${v.cached ? ' · 받아 둠' : ''}</option>`).join('');
+  const latest = verified[0] ? verified[0].version : '';
+  let tag = '';
+  if (inst && latest && inst !== '?' && cmp(inst, latest) >= 0) tag = '<span class="tag cur">최신</span>';
+  else if (inst && latest && inst !== '?') tag = '<span class="tag new">새 버전 v' + esc(latest) + '</span>';
+  const select = vs.length ? `<select data-app="${esc(a.id)}">${opts}</select>` : '<span class="hint" style="margin:0">릴리즈 없음</span>';
+  return { vs, sel: selV ? selV.version : '', tag, select };
+}
+const instTxt = inst => inst === null ? '연결하면 표시' : (inst === '' ? '설치 안 됨' : (inst === '?' ? '설치됨' : 'v' + esc(inst)));
+const card = (a, tag, body, extra) => `<div class="app">
+  <div><div class="name">${esc(a.name)}${tag || ''}</div>
+    <div class="meta">헤드유닛: ${instTxt(a.installed)}${a.note ? ' · ' + esc(a.note) : ''}</div></div>
+  <div class="act">${body}</div>${extra || ''}</div>`;
+
 function renderApps() {
-  const box = $('apps');
-  if (!st.apps || !st.apps.length) { box.innerHTML = '<div class="hint">앱 목록이 없습니다.</div>'; return; }
+  if (!st.apps || !st.apps.length) { ['install', 'download', 'remove'].forEach(t => $('apps-' + t).innerHTML = '<div class="hint">앱 목록이 없습니다.</div>'); return; }
   const busy = !!st.busy, conn = st.connected;
-  box.innerHTML = st.apps.map(a => {
-    const inst = a.installed;
-    const instTxt = inst === null ? '연결하면 표시' : (inst === '' ? '설치 안 됨' : 'v' + esc(inst));
-    const vs = a.versions || [];
-    const verified = vs.filter(v => !v.unverified);
-    const def = (verified[0] || vs[0] || {}).key || '';
-    const selKey = picked[a.id] && vs.some(v => v.key === picked[a.id]) ? picked[a.id] : def;
-    const selV = vs.find(v => v.key === selKey);
-    const sel = selV ? selV.version : '';
-    const opts = vs.map(v => `<option value="${esc(v.key)}" ${v.key === selKey ? 'selected' : ''}>v${esc(v.version)} · ${esc(v.label)}${v.key === def ? ' (최신)' : ''}${v.version === inst ? ' · 설치됨' : ''}${v.cached ? ' · 받아 둠' : ''}</option>`).join('');
-    const latest = verified[0] ? verified[0].version : '';
-    let tag = '';
-    if (inst && latest && inst !== '?' && cmp(inst, latest) >= 0) tag = '<span class="tag cur">최신</span>';
-    else if (inst && latest && inst !== '?') tag = '<span class="tag new">새 버전 v' + esc(latest) + '</span>';
+  const own = st.apps.filter(a => !a.external);
+  const takenBy = {};
+  st.apps.forEach(x => { if (x.installed && (x.allReplaces || []).length) x.allReplaces.forEach(r => takenBy[r] = x.name); });
+
+  // install tab
+  $('apps-install').innerHTML = own.map(a => {
+    if (a.usbOnly) return card(a, '', '<span class="hint" style="margin:0">차에서 USB로 설치하는 앱입니다 → <b>다운로드</b> 탭에서 [USB에 저장]</span>');
+    const v = versionInfo(a);
     let label = '설치';
-    if (inst && sel) label = sel === inst ? '다시 설치' : (cmp(sel, inst) < 0 ? '이 버전으로 롤백' : '업데이트');
-    return `<div class="app">
-      <div><div class="name">${esc(a.name)}${tag}</div>
-        <div class="meta">헤드유닛: ${instTxt}${a.note ? ' · ' + esc(a.note) : ''}</div></div>
-      <div class="act">
-        ${vs.length ? `<select data-app="${esc(a.id)}">${opts}</select>` : '<span class="hint" style="margin:0">릴리즈 없음</span>'}
-        <button data-install="${esc(a.id)}" ${(!conn || busy || !vs.length) ? 'disabled' : ''}>${label}</button>
-        <button class="sec" data-save="${esc(a.id)}" ${(busy || !vs.length) ? 'disabled' : ''}>PC에 저장</button>
-        <button class="sec" data-usb="${esc(a.id)}" ${(busy || !vs.length || !(st.drives || []).length) ? 'disabled' : ''}>USB에 저장</button>
-        <button class="danger" data-remove="${esc(a.id)}" ${(!conn || busy || !inst) ? 'disabled' : ''}>제거</button>
-      </div></div>`;
-  }).join('');
-  box.querySelectorAll('select').forEach(s => s.onchange = () => { picked[s.dataset.app] = s.value; renderApps(); });
-  const chosen = id => { const a = st.apps.find(x => x.id === id), k = box.querySelector(`select[data-app="${id}"]`).value; return [a, a.versions.find(v => v.key === k)]; };
+    if (a.installed && v.sel) label = v.sel === a.installed ? '다시 설치' : (cmp(v.sel, a.installed) < 0 ? '이 버전으로 롤백' : '업데이트');
+    const repl = (a.replaces || []).length ? `<div class="hint">설치할 때 ${esc(a.replaces.join('·'))} 정리 여부를 묻습니다 (이 앱이 대신함)</div>` : '';
+    return card(a, v.tag, `${v.select}<button data-install="${esc(a.id)}" ${(!conn || busy || !v.vs.length) ? 'disabled' : ''}>${label}</button>`, repl);
+  }).join('') + (conn ? '' : '<div class="hint">설치하려면 먼저 ① 헤드유닛에 연결하세요.</div>');
+
+  // download tab
+  const dl = own.filter(a => (a.versions || []).length);
+  $('apps-download').innerHTML = dl.length ? dl.map(a => {
+    const v = versionInfo(a);
+    return card(a, v.tag, `${v.select}
+      <button class="sec" data-save="${esc(a.id)}" ${busy ? 'disabled' : ''}>PC에 저장</button>
+      <button class="sec" data-usb="${esc(a.id)}" ${(busy || !(st.drives || []).length) ? 'disabled' : ''}>USB에 저장</button>`);
+  }).join('') : '<div class="hint">내려받을 릴리즈가 없습니다.</div>';
+
+  // remove tab: everything on the head unit
+  let rm;
+  if (!conn) rm = '<div class="hint">먼저 ① 헤드유닛에 연결하세요. 연결하면 헤드유닛에 있는 앱이 모두 보입니다.</div>';
+  else {
+    const on = st.apps.filter(a => a.installed !== null && a.installed !== '');
+    rm = on.length ? on.map(a => {
+      const by = a.external ? (a.plugins || []).map(p => takenBy[p]).find(Boolean) : '';
+      const tag = (by ? '<span class="tag new">' + esc(by) + '이(가) 대신함</span>' : '') + (a.warn ? '<span class="tag" style="background:rgba(240,180,41,.15);color:var(--warn)">다른 앱에 영향</span>' : '');
+      let body;
+      if (a.removable) body = `<button class="danger" data-remove="${esc(a.id)}" ${busy ? 'disabled' : ''}>제거</button>`;
+      else if (a.usbOnly) body = '<span class="hint" style="margin:0">제거할 수 없음 — 설치 스크립트가 시스템 파일까지 바꾸므로 차의 CarPlay Advanced 메뉴·스크립트로 되돌립니다</span>';
+      else body = '<span class="hint" style="margin:0">제거할 수 없음 — 순정 읽기 전용 영역 (표시만)</span>';
+      return card(a, tag, body);
+    }).join('') : '<div class="hint">헤드유닛에 이 목록의 앱이 없습니다.</div>';
+  }
+  $('apps-remove').innerHTML = rm;
+
+  const root = $('pane-install').parentNode;
+  root.querySelectorAll('select[data-app]').forEach(s => s.onchange = () => { picked[s.dataset.app] = s.value; renderApps(); });
+  const chosen = (id, scope) => { const a = st.apps.find(x => x.id === id), k = $(scope).querySelector(`select[data-app="${id}"]`).value; return [a, a.versions.find(v => v.key === k)]; };
   const warn = v => v.unverified ? '\n\n⚠ 아직 확인(IDEmu·실차)하지 않은 빌드입니다.' : '';
-  box.querySelectorAll('[data-install]').forEach(b => b.onclick = () => {
-    const [a, v] = chosen(b.dataset.install);
-    if (confirm(`${a.name} v${v.version} (${v.label}) 을(를) 헤드유닛에 설치할까요?\n지금 설치된 폴더는 헤드유닛 PluginBackups에 보관됩니다.` + warn(v))) run('install', { App: a.id, Key: v.key });
+  root.querySelectorAll('[data-install]').forEach(b => b.onclick = () => {
+    const [a, v] = chosen(b.dataset.install, 'apps-install');
+    if (!confirm(`${a.name} v${v.version} (${v.label}) 을(를) 헤드유닛에 설치할까요?\n지금 설치된 폴더는 헤드유닛 PluginBackups에 보관됩니다.` + warn(v))) return;
+    let tidy = false;
+    if ((a.replaces || []).length) tidy = confirm(`${a.name}이(가) ${a.replaces.join('·')}을(를) 대신합니다.\n설치하면서 ${a.replaces.join('·')}을(를) 정리할까요?\n\n[확인] 정리 (PluginBackups로 옮김, 나중에 되살릴 수 있음)\n[취소] 그대로 둠`);
+    run('install', { App: a.id, Key: v.key, Tidy: tidy });
   });
-  box.querySelectorAll('[data-save]').forEach(b => b.onclick = () => {
-    const [a, v] = chosen(b.dataset.save);
-    if (confirm(`${a.name} v${v.version} (${v.label}) 을(를) PC에 저장할까요?\n${st.saveRoot}\\${v.fileName}\n(같은 이름 폴더가 있으면 바꿉니다)` + warn(v))) run('save', { App: a.id, Key: v.key, Target: 'pc' });
+  root.querySelectorAll('[data-save]').forEach(b => b.onclick = () => {
+    const [a, v] = chosen(b.dataset.save, 'apps-download');
+    if (confirm(`${a.name} v${v.version} (${v.label}) 을(를) PC에 저장할까요?\n${st.saveRoot}\n(같은 이름 폴더가 있으면 바꿉니다)` + warn(v))) run('save', { App: a.id, Key: v.key, Target: 'pc' });
   });
-  box.querySelectorAll('[data-usb]').forEach(b => b.onclick = () => {
-    const [a, v] = chosen(b.dataset.usb), d = $('usb').value;
+  root.querySelectorAll('[data-usb]').forEach(b => b.onclick = () => {
+    const [a, v] = chosen(b.dataset.usb, 'apps-download'), d = $('usb').value;
     if (!d) { alert('USB를 꽂고 [USB 다시 찾기]를 누르세요'); return; }
     if (confirm(`${a.name} v${v.version} (${v.label}) 을(를) USB ${d} 에 저장할까요?\n같은 이름 폴더가 있으면 바꿉니다.` + warn(v))) run('save', { App: a.id, Key: v.key, Target: 'usb', Drive: d });
   });
-  box.querySelectorAll('[data-remove]').forEach(b => b.onclick = () => {
+  root.querySelectorAll('[data-remove]').forEach(b => b.onclick = () => {
     const a = st.apps.find(x => x.id === b.dataset.remove);
-    if (confirm(`${a.name} 을(를) 제거할까요?\n폴더는 지우지 않고 헤드유닛 PluginBackups로 옮깁니다.`)) run('uninstall', { App: a.id });
+    const w = a.warn ? `\n\n⚠ ${a.warn}\n\n그래도 삭제하시겠습니까?` : '';
+    if (!confirm(`${a.name} 을(를) 제거할까요?\n폴더는 지우지 않고 헤드유닛 PluginBackups로 옮깁니다.` + w)) return;
+    let restore = false;
+    const all = a.allReplaces || [];
+    if (all.length) restore = confirm(`보관해 둔 ${all.join('·')}을(를) 되살릴까요?\n\n[확인] 되살림  [취소] 되살리지 않음`);
+    run('uninstall', { App: a.id, Restore: restore });
   });
 }
 

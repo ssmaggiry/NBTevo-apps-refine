@@ -41,6 +41,13 @@ exe 파일 하나라 설치 과정 없이 실행하면 됩니다. 화면은 브�
 
 PC에 남는 것: `%APPDATA%\NBTevoInstaller\` (저장한 비밀번호·토큰, 목록, 내려받은 zip). 지워도 됩니다.
 
+## 앱마다 다른 점 (v1.1.0부터)
+- **CPA Refine**: 인스톨러로 설치하지 않습니다. [USB에 저장] → 차의 CarPlay Advanced Settings 메뉴에서 USB로 설치합니다(시스템 파일까지 바꾸는 설치 스크립트가 차에서 돌기 때문). CPA_own v1.7에서 처음 올릴 때만 USB 폴더 이름을 `CPA_own_v1.8`로 바꿉니다. 인스톨러에서 제거할 수 없습니다.
+- **DDU 덱**: `ID6LibraryLab`과 `ID6FullShiftDeck` 두 폴더를 함께 설치·제거합니다. BoostDeck·ShiftDeck이 있으면 설치할 때 정리(PluginBackups로 옮김)할지 묻고, DDU를 제거할 때 보관한 두 앱을 되살릴지 묻습니다.
+- **화면**: ② 앱 관리가 [설치]·[다운로드]·[제거] 탭으로 나뉩니다. 마지막으로 연 탭을 기억합니다.
+- **헤드유닛에 있는 다른 앱**: 연결하면 iDriveDeck의 BoostDeck·ShiftDeck·Engine Fault Codes와 순정 NbtAad가 설치돼 있을 때 목록 아래에 보입니다. 제거는 PluginBackups로 옮기는 방식이고, NbtAad는 순정 읽기 전용 영역이라 표시만 합니다.
+- 지우면 다른 앱에 영향이 있는 앱(DDU, MHD+ Suite Refine)은 제거 전에 영향을 알려 주고 "그래도 삭제하시겠습니까?"를 묻습니다.
+
 ## 새 앱·새 버전이 생겼을 때 (인스톨러는 다시 만들지 않음)
 - **새 버전**: Releases에 `<앱 id>-v<버전>` 태그로 zip을 올리면 다음 실행부터 최신으로 잡힙니다.
 - **새 앱**: 저장소 맨 위 [`apps.json`](../apps.json)에 한 줄 추가하면 됩니다. 인스톨러가 실행할 때마다 GitHub에서 읽습니다.
@@ -58,6 +65,7 @@ PC에 남는 것: `%APPDATA%\NBTevoInstaller\` (저장한 비밀번호·토큰, 
   "note": "My Vehicle 메뉴의 택시 미터기"
 }
 ```
+- v1.1.0 기능(`usb_only`, `usb_name`, `usb_hint`, `installed_dir`, `external`, `removable`, `warn`, `replaces`)을 쓰는 앱은 `apps` 대신 **`more_apps`**에 넣습니다. v1.0.0 인스톨러는 `more_apps`를 읽지 않아서, 그 앱들을 잘못 설치하지 않습니다.
 - zip 안에는 `<플러그인>/`(manifest와 `VERSION` 포함)과 `SHA256SUMS`가 있어야 합니다. 이 저장소의 배포 구조 그대로입니다.
 - 인스톨러 자신의 새 버전은 `installer-v<버전>` 태그로 올립니다. 실행 중인 인스톨러보다 높으면 화면 위에 알림이 뜹니다.
 

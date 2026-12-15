@@ -43,11 +43,51 @@ type App struct {
 	UsbRoot    bool     `json:"usb_root"`    // USB: unpack at the top of the stick (old "<plugin>_update/" packages), not in a folder
 	DevOnly    bool     `json:"dev_only"`    // listed only when the development repository is set up
 	Note       string   `json:"note"`
+
+	// installer 1.1.0 and later (entries with these live in "more_apps", which 1.0.0 does not read)
+	InstalledDir string   `json:"installed_dir"` // folder checked on the head unit (default plugins_dir/plugins[0])
+	UsbOnly      bool     `json:"usb_only"`      // no SSH install or removal: save to PC/USB, install from the car's menu
+	UsbName      string   `json:"usb_name"`      // folder name when saved, {version} replaced (default: the zip's name)
+	UsbHint      string   `json:"usb_hint"`      // shown after saving to USB
+	External     bool     `json:"external"`      // not ours (e.g. iDriveDeck): listed only when installed, no versions
+	Removable    *bool    `json:"removable"`     // false: listed only, no [제거] (default true)
+	Warn         string   `json:"warn"`          // shown before removal, followed by "그래도 삭제하시겠습니까?"
+	Replaces     []string `json:"replaces"`      // plugin folders this app takes over (offered to tidy on install, restore on removal)
+}
+
+func (a *App) installedDir() string {
+	if a.InstalledDir != "" {
+		return a.InstalledDir
+	}
+	return a.PluginsDir + "/" + a.Plugins[0]
+}
+
+func (a *App) canRemove() bool {
+	return !a.UsbOnly && (a.Removable == nil || *a.Removable)
 }
 
 type Catalog struct {
 	InstallerTagPrefix string `json:"installer_tag_prefix"`
 	Apps               []App  `json:"apps"`
+	MoreApps           []App  `json:"more_apps"` // need installer 1.1.0+ (1.0.0 ignores this key)
+}
+
+func parseCatalog(b []byte) (Catalog, error) {
+	var c Catalog
+	if err := json.Unmarshal(b, &c); err != nil {
+		return c, err
+	}
+	c.Apps = append(c.Apps, c.MoreApps...)
+	c.MoreApps = nil
+	var ok []App
+	for _, a := range c.Apps {
+		if a.ID == "" || len(a.Plugins) == 0 || (a.PluginsDir == "" && a.InstalledDir == "") {
+			continue
+		}
+		ok = append(ok, a)
+	}
+	c.Apps = ok
+	return c, nil
 }
 
 type Asset struct {
@@ -125,17 +165,18 @@ func fetchCached(url, name string) ([]byte, bool, error) {
 }
 
 func loadCatalog() (Catalog, bool) {
-	var c Catalog
 	if f := os.Getenv("NBTI_CATALOG_FILE"); f != "" { // tests: use a local apps.json
 		b, _ := os.ReadFile(f)
-		json.Unmarshal(b, &c)
+		c, _ := parseCatalog(b)
 		return c, true
 	}
 	b, online, err := fetchCached(catalogURL, "apps.json")
-	if err == nil && json.Unmarshal(b, &c) == nil && len(c.Apps) > 0 {
-		return c, online
+	if err == nil {
+		if c, err := parseCatalog(b); err == nil && len(c.Apps) > 0 {
+			return c, online
+		}
 	}
-	json.Unmarshal(embeddedCatalog, &c)
+	c, _ := parseCatalog(embeddedCatalog)
 	return c, false
 }
 
@@ -320,6 +361,9 @@ func hasPlugin(all map[string][]byte, pl, pre string) (int, bool) {
 func matchApp(c Catalog, zb []byte) (*App, *Package, error) {
 	var firstErr error
 	for i := range c.Apps {
+		if c.Apps[i].External {
+			continue
+		}
 		p, err := openPackage(c.Apps[i], zb)
 		if err == nil {
 			return &c.Apps[i], p, nil

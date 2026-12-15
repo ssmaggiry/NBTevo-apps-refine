@@ -120,6 +120,9 @@ func cachePath(name string) string {
 
 func versionsOf(a App, rels []Release, dev devListing) []AppVersion {
 	var out []AppVersion
+	if a.External || a.TagPrefix == "" {
+		return nil
+	}
 	for _, r := range rels {
 		if r.Draft || !strings.HasPrefix(r.Tag, a.TagPrefix) {
 			continue

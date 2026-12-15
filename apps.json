@@ -24,7 +24,84 @@
       "keep_extra": true,
       "usb_root": true,
       "dev_only": true,
-      "note": "iDriveDeck MHD+ Suite(MhdMaps) 자리 교체 · iDriveDeck 워커는 그대로 유지"
+      "note": "iDriveDeck MHD+ Suite(MhdMaps) 자리 교체 · iDriveDeck 워커는 그대로 유지",
+      "warn": "MhdMaps 폴더(MHD+ Suite Refine, iDriveDeck MHD+ Suite 자리)가 지워집니다."
+    }
+  ],
+  "more_apps": [
+    {
+      "id": "cpa-refine",
+      "name": "CPA Refine (CarPlay 길 안내 → HUD)",
+      "tag_prefix": "cpa-refine-v",
+      "plugins_dir": "/var/opt/hmi/data/rw/Plugins",
+      "plugins": [
+        "plugin"
+      ],
+      "installed_dir": "/var/opt/hmi/data/rw/Plugins/CarPlayMenu",
+      "usb_only": true,
+      "usb_name": "CPA_Refine_v{version}",
+      "usb_hint": "CPA_own v1.7에서 처음 올릴 때만: USB의 폴더 이름을 CPA_own_v1.8로 바꾸세요 (다음부터는 그대로)",
+      "dev_only": true,
+      "note": "차의 CarPlay Advanced Settings 메뉴에서 USB로 설치·업데이트"
+    },
+    {
+      "id": "ddu",
+      "name": "DDU 덱",
+      "tag_prefix": "ddu-v",
+      "plugins_dir": "/var/opt/hmi/data/ID5/Plugins",
+      "plugins": [
+        "ID6LibraryLab",
+        "ID6FullShiftDeck"
+      ],
+      "keep_extra": true,
+      "dev_only": true,
+      "replaces": [
+        "BoostDeck",
+        "ShiftDeck"
+      ],
+      "warn": "DDU 화면(ID6FullShiftDeck)과 본체·USB 업데이트(ID6LibraryLab)가 함께 지워집니다. iDriveDeck 전체화면 앱이 있다면 그 앱들도 작동하지 않습니다.",
+      "note": "BoostDeck + ShiftDeck을 레이싱 대시 하나로 · My Vehicle의 ShiftDeck 자리"
+    },
+    {
+      "id": "x-boostdeck",
+      "name": "BoostDeck (iDriveDeck)",
+      "external": true,
+      "plugins_dir": "/var/opt/hmi/data/ID5/Plugins",
+      "plugins": [
+        "BoostDeck"
+      ],
+      "note": "독립 앱 — 지워도 다른 앱에 영향 없음"
+    },
+    {
+      "id": "x-shiftdeck",
+      "name": "ShiftDeck (iDriveDeck)",
+      "external": true,
+      "plugins_dir": "/var/opt/hmi/data/ID5/Plugins",
+      "plugins": [
+        "ShiftDeck"
+      ],
+      "note": "독립 앱 — 지워도 다른 앱에 영향 없음"
+    },
+    {
+      "id": "x-enginecodes",
+      "name": "Engine Fault Codes (iDriveDeck)",
+      "external": true,
+      "plugins_dir": "/var/opt/hmi/data/ID5/Plugins",
+      "plugins": [
+        "EngineCodes"
+      ],
+      "note": "독립 앱 — 지워도 다른 앱에 영향 없음"
+    },
+    {
+      "id": "x-nbtaad",
+      "name": "NbtAad (순정 CarPlay·Android Auto)",
+      "external": true,
+      "removable": false,
+      "plugins_dir": "/opt/hmi/ID5/data/ro/Plugins",
+      "plugins": [
+        "NbtAad"
+      ],
+      "note": "순정 읽기 전용 영역 · CPA Refine이 사용"
     }
   ]
 }
