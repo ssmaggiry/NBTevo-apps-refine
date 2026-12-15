@@ -41,6 +41,7 @@ type devFile struct {
 	SHA  string `json:"sha"`
 	URL  string `json:"url"` // contents API url
 	Type string `json:"type"`
+	Dir  string `json:"-"` // app folder under releases/ ("" = the releases/ folder itself)
 }
 
 type artifact struct {
@@ -74,6 +75,24 @@ func loadDev(repoName, token string) devListing {
 		return d
 	}
 	json.Unmarshal(b, &d.Files)
+	// releases/<app>/ subfolders: one folder per app, zips inside
+	for _, f := range append([]devFile(nil), d.Files...) {
+		if f.Type != "dir" || !safeName.MatchString(f.Name) {
+			continue
+		}
+		sb, err := getAuth("https://api.github.com/repos/"+repoName+"/contents/releases/"+f.Name, token, "")
+		if err != nil {
+			continue
+		}
+		var sub []devFile
+		if json.Unmarshal(sb, &sub) != nil {
+			continue
+		}
+		for _, sf := range sub {
+			sf.Dir = f.Name
+			d.Files = append(d.Files, sf)
+		}
+	}
 	b, err = getAuth("https://api.github.com/repos/"+repoName+"/actions/artifacts?per_page=100", token, "")
 	if err == nil {
 		var r struct{ Artifacts []artifact }
@@ -83,6 +102,25 @@ func loadDev(repoName, token string) devListing {
 		d.Err = "빌드 목록(Actions)을 읽지 못함: " + err.Error() + " (토큰에 Actions 읽기 권한이 있는지 확인)"
 	}
 	return d
+}
+
+// loadRepoFolders lists releases/<app>/ of the public repository (public, so no token). Kept on disk for offline use.
+func loadRepoFolders(apps []App) map[string][]devFile {
+	out := map[string][]devFile{}
+	for _, a := range apps {
+		if a.External || a.TagPrefix == "" || !safeName.MatchString(a.ID) {
+			continue
+		}
+		b, _, err := fetchCached("https://api.github.com/repos/"+repo+"/contents/releases/"+a.ID, "folder-"+a.ID+".json")
+		if err != nil {
+			continue
+		}
+		var fs []devFile
+		if json.Unmarshal(b, &fs) == nil {
+			out[a.ID] = fs
+		}
+	}
+	return out
 }
 
 // findDevRepo guesses the private repository a fine-grained token was made for (the one with a releases/ folder).
@@ -118,7 +156,7 @@ func cachePath(name string) string {
 	return filepath.Join(dataDir(), "cache", filepath.Base(name))
 }
 
-func versionsOf(a App, rels []Release, dev devListing) []AppVersion {
+func versionsOf(a App, rels []Release, dev devListing, folder []devFile) []AppVersion {
 	var out []AppVersion
 	if a.External || a.TagPrefix == "" {
 		return nil
@@ -144,7 +182,7 @@ func versionsOf(a App, rels []Release, dev devListing) []AppVersion {
 		}
 	}
 	for _, f := range dev.Files {
-		if f.Type != "file" || !strings.HasPrefix(f.Name, a.TagPrefix) || !strings.HasSuffix(f.Name, ".zip") {
+		if f.Type != "file" || (f.Dir != "" && f.Dir != a.ID) || !strings.HasPrefix(f.Name, a.TagPrefix) || !strings.HasSuffix(f.Name, ".zip") {
 			continue
 		}
 		v := strings.TrimSuffix(strings.TrimPrefix(f.Name, a.TagPrefix), ".zip")
@@ -154,6 +192,18 @@ func versionsOf(a App, rels []Release, dev devListing) []AppVersion {
 		out = append(out, AppVersion{Key: "dev:" + v, Version: v, Source: "dev", Label: "개발 저장소",
 			FileName: strings.TrimSuffix(f.Name, ".zip"), url: f.URL, accept: "application/vnd.github.raw", size: f.Size,
 			auth: true, cacheName: "dev__" + f.SHA[:min(12, len(f.SHA))] + "__" + f.Name})
+	}
+	for _, f := range folder { // the public repository's releases/<app>/
+		if f.Type != "file" || !strings.HasPrefix(f.Name, a.TagPrefix) || !strings.HasSuffix(f.Name, ".zip") {
+			continue
+		}
+		v := strings.TrimSuffix(strings.TrimPrefix(f.Name, a.TagPrefix), ".zip")
+		if verParts(v) == nil {
+			continue
+		}
+		out = append(out, AppVersion{Key: "repo:" + v, Version: v, Source: "repo", Label: "공개 레포",
+			FileName: strings.TrimSuffix(f.Name, ".zip"), url: f.URL, accept: "application/vnd.github.raw", size: f.Size,
+			cacheName: "repo__" + f.SHA[:min(12, len(f.SHA))] + "__" + f.Name})
 	}
 	nb := 0
 	arts := append([]artifact(nil), dev.Artifacts...)
@@ -187,7 +237,7 @@ func versionsOf(a App, rels []Release, dev devListing) []AppVersion {
 			out[i].Cached = true
 		}
 	}
-	rank := map[string]int{"release": 0, "dev": 1, "build": 2}
+	rank := map[string]int{"release": 0, "repo": 1, "dev": 2, "build": 3}
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].Version != out[j].Version {
 			return verLess(out[j].Version, out[i].Version)

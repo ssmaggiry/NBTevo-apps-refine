@@ -53,6 +53,7 @@ type server struct {
 	devRepo   string
 	devSaved  string // protected token, base64
 	dev       devListing
+	repoDirs  map[string][]devFile // app id -> releases/<app>/ files of the public repository
 	drives    []Drive
 }
 
@@ -162,9 +163,10 @@ func (s *server) refreshReleases() {
 	tok, repoName := s.devToken, s.devRepo
 	s.mu.Unlock()
 	dev := loadDev(repoName, tok)
+	repoDirs := loadRepoFolders(c.Apps)
 	drives := usbDrives()
 	s.mu.Lock()
-	s.dev, s.drives = dev, drives
+	s.dev, s.drives, s.repoDirs = dev, drives, repoDirs
 	s.catalog = c
 	if err == nil {
 		s.releases = rels
@@ -207,7 +209,7 @@ func (s *server) readInstalled() {
 
 func (s *server) findVersion(a App, key string) (AppVersion, error) {
 	s.mu.Lock()
-	vs := versionsOf(a, s.releases, s.dev)
+	vs := versionsOf(a, s.releases, s.dev, s.repoDirs[a.ID])
 	s.mu.Unlock()
 	for _, v := range vs {
 		if v.Key == key {
@@ -424,7 +426,7 @@ func (s *server) state() map[string]any {
 		if a.DevOnly && !devOn {
 			continue
 		}
-		v := appView{ID: a.ID, Name: a.Name, Note: a.Note, Versions: versionsOf(a, s.releases, s.dev),
+		v := appView{ID: a.ID, Name: a.Name, Note: a.Note, Versions: versionsOf(a, s.releases, s.dev, s.repoDirs[a.ID]),
 			External: a.External, UsbOnly: a.UsbOnly, Removable: a.canRemove(), Warn: a.Warn,
 			Replaces: s.present[a.ID], Plugins: a.Plugins, All: a.Replaces}
 		if s.installed != nil {
