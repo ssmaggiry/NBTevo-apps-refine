@@ -27,6 +27,7 @@ type AppVersion struct {
 	Cached     bool   `json:"cached"`
 	Unverified bool   `json:"unverified"`
 	FileName   string `json:"fileName"` // folder name when saved: "taxi-meter-v1.7.2"
+	note       string // the "-<표시>" part of the file name ("공개용"), "" for a plain package
 	url        string
 	accept     string
 	size       int64 // 0 = unknown
@@ -219,8 +220,15 @@ func versionsOf(a App, rels []Release, dev devListing, folder []devFile) []AppVe
 		}
 		for _, as := range r.Assets {
 			if strings.HasSuffix(strings.ToLower(as.Name), ".zip") {
-				av := AppVersion{Key: "release:" + v, Version: v, Source: "release", Label: "공개 릴리즈",
-					FileName: strings.TrimSuffix(as.Name, ".zip"), url: as.URL, size: as.Size, cacheName: r.Tag + "__" + as.Name}
+				base := strings.TrimSuffix(as.Name, ".zip")
+				note := ""
+				if strings.HasPrefix(base, a.TagPrefix) { // the tag carries no "-<표시>", the asset's name does
+					if nv, nn := versionNote(strings.TrimPrefix(base, a.TagPrefix)); nv == v {
+						note = nn
+					}
+				}
+				av := AppVersion{Key: "release:" + v, Version: v, Source: "release", Label: "공개 릴리즈" + noteLabel(note),
+					note: note, FileName: base, url: as.URL, size: as.Size, cacheName: r.Tag + "__" + as.Name}
 				if len(r.Published) >= 10 {
 					av.Date = r.Published[:10]
 				}
@@ -238,7 +246,7 @@ func versionsOf(a App, rels []Release, dev devListing, folder []devFile) []AppVe
 		if verParts(ver) == nil {
 			continue
 		}
-		out = append(out, AppVersion{Key: "dev:" + v, Version: ver, Source: "dev", Label: "개발 저장소" + noteLabel(note),
+		out = append(out, AppVersion{Key: "dev:" + v, Version: ver, Source: "dev", Label: "개발 저장소" + noteLabel(note), note: note,
 			FileName: strings.TrimSuffix(f.Name, ".zip"), url: f.URL, accept: "application/vnd.github.raw", size: f.Size,
 			auth: true, cacheName: "dev__" + f.SHA[:min(12, len(f.SHA))] + "__" + f.Name})
 	}
@@ -251,7 +259,7 @@ func versionsOf(a App, rels []Release, dev devListing, folder []devFile) []AppVe
 		if verParts(ver) == nil {
 			continue
 		}
-		out = append(out, AppVersion{Key: "repo:" + v, Version: ver, Source: "repo", Label: "공개 레포" + noteLabel(note),
+		out = append(out, AppVersion{Key: "repo:" + v, Version: ver, Source: "repo", Label: "공개 레포" + noteLabel(note), note: note,
 			FileName: strings.TrimSuffix(f.Name, ".zip"), url: f.URL, accept: "application/vnd.github.raw", size: f.Size,
 			cacheName: "repo__" + f.SHA[:min(12, len(f.SHA))] + "__" + f.Name})
 	}
@@ -282,17 +290,26 @@ func versionsOf(a App, rels []Release, dev devListing, folder []devFile) []AppVe
 		out = append(out, av)
 		nb++
 	}
-	// a version that is already a public release is not listed again from the repository folder
-	released := map[string]bool{}
+	// The same package can sit in a public release, in the public repository's releases/<app>/ and in the development
+	// repository. One line per version and note, from the most public source that has it. Builds are left alone.
+	srcRank := map[string]int{"release": 0, "repo": 1, "dev": 2}
+	best := map[string]int{}
 	for _, v := range out {
-		if v.Source == "release" {
-			released[v.Version] = true
+		if r, ok := srcRank[v.Source]; ok {
+			k := v.Version + "\x00" + v.note
+			if b, seen := best[k]; !seen || r < b {
+				best[k] = r
+			}
 		}
 	}
-	kept := out[:0]
+	kept, taken := out[:0], map[string]bool{}
 	for _, v := range out {
-		if v.Source == "repo" && released[v.Version] {
-			continue
+		if r, ok := srcRank[v.Source]; ok {
+			k := v.Version + "\x00" + v.note
+			if r != best[k] || taken[k] {
+				continue
+			}
+			taken[k] = true
 		}
 		kept = append(kept, v)
 	}
@@ -306,6 +323,9 @@ func versionsOf(a App, rels []Release, dev devListing, folder []devFile) []AppVe
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].Version != out[j].Version {
 			return verLess(out[j].Version, out[i].Version)
+		}
+		if (out[i].note == "") != (out[j].note == "") { // the plain package first, its variants after it
+			return out[i].note == ""
 		}
 		return rank[out[i].Source] < rank[out[j].Source]
 	})
