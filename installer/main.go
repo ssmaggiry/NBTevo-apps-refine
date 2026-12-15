@@ -20,7 +20,7 @@ import (
 	"time"
 )
 
-var Version = "1.1.0" // the installer's own version (release tag installer-v<version>)
+var Version = "1.1.2" // the installer's own version (release tag installer-v<version>)
 
 //go:embed web
 var webFS embed.FS
