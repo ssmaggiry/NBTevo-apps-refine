@@ -156,14 +156,14 @@ func (s *server) start(name string, fn func() error) error {
 	return nil
 }
 
-func (s *server) refreshReleases() {
+func (s *server) refreshReleases(force bool) {
 	c, online := loadCatalog()
 	rels, relOnline, err := loadReleases()
 	s.mu.Lock()
 	tok, repoName := s.devToken, s.devRepo
 	s.mu.Unlock()
 	dev := loadDev(repoName, tok)
-	repoDirs := loadRepoFolders(c.Apps)
+	repoDirs := loadRepoFolders(c.Apps, force)
 	drives := usbDrives()
 	s.mu.Lock()
 	s.dev, s.drives, s.repoDirs = dev, drives, repoDirs
@@ -475,7 +475,7 @@ func (s *server) routes() http.Handler {
 
 	mux.HandleFunc("/api/refresh", func(w http.ResponseWriter, r *http.Request) {
 		err := s.start("목록 새로고침", func() error {
-			s.refreshReleases()
+			s.refreshReleases(true)
 			if s.hu.Connected() {
 				s.readInstalled()
 			}
@@ -860,7 +860,7 @@ func main() {
 	fmt.Printf("NBTevo Apps Installer v%s\n", Version)
 	s := &server{}
 	s.loadCfg()
-	s.refreshReleases()
+	s.refreshReleases(false)
 	if s.online {
 		s.info("앱 목록과 릴리즈를 GitHub에서 읽음")
 	} else {

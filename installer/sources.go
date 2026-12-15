@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 )
 
 type AppVersion struct {
@@ -104,16 +105,48 @@ func loadDev(repoName, token string) devListing {
 	return d
 }
 
-// loadRepoFolders lists releases/<app>/ of the public repository (public, so no token). Kept on disk for offline use.
-func loadRepoFolders(apps []App) map[string][]devFile {
+// folderListTTL: how long a releases/<app>/ listing is reused before GitHub is asked again. Public GitHub API calls without
+// a login share a limit of 60 an hour per IP address, so an ordinary start must not ask every time.
+const folderListTTL = 24 * time.Hour
+
+// loadRepoFolders lists releases/<app>/ of the public repository (public, so no token). A listing is kept on disk and
+// reused for folderListTTL; force (the refresh button) asks GitHub again. A missing folder is remembered as empty.
+// When GitHub cannot be reached, the last copy is used and the TTL restarts, so it is not retried on every start.
+func loadRepoFolders(apps []App, force bool) map[string][]devFile {
 	out := map[string][]devFile{}
 	for _, a := range apps {
 		if a.External || a.TagPrefix == "" || !safeName.MatchString(a.ID) {
 			continue
 		}
-		b, _, err := fetchCached("https://api.github.com/repos/"+repo+"/contents/releases/"+a.ID, "folder-"+a.ID+".json")
-		if err != nil {
-			continue
+		p := cachePath("folder-" + a.ID + ".json")
+		if !force {
+			if st, err := os.Stat(p); err == nil && time.Since(st.ModTime()) < folderListTTL {
+				if b, err := os.ReadFile(p); err == nil {
+					var fs []devFile
+					if json.Unmarshal(b, &fs) == nil {
+						out[a.ID] = fs
+						continue
+					}
+				}
+			}
+		}
+		b, err := get("https://api.github.com/repos/" + repo + "/contents/releases/" + a.ID)
+		now := time.Now()
+		switch {
+		case err == nil:
+		case strings.Contains(err.Error(), "HTTP 404"): // no releases/<app>/ folder yet
+			b = []byte("[]")
+		default: // offline or limit reached: keep the last copy, retry after the TTL
+			c, e := os.ReadFile(p)
+			if e != nil {
+				continue
+			}
+			b = c
+			os.Chtimes(p, now, now)
+		}
+		if err == nil || strings.Contains(err.Error(), "HTTP 404") {
+			os.MkdirAll(filepath.Dir(p), 0o755)
+			os.WriteFile(p, b, 0o644)
 		}
 		var fs []devFile
 		if json.Unmarshal(b, &fs) == nil {
