@@ -76,6 +76,7 @@
     <h2><span class="n">2</span>앱 관리
       <span class="sp" style="flex:1"></span>
       <span class="pill" id="online"></span>
+      <label class="hint" style="margin:0;font-weight:normal"><input type="checkbox" id="showbuilds"> 빌드(미검증) 보기</label>
       <button class="sec" id="refresh">새로고침</button>
     </h2>
     <div class="tabs">
@@ -137,7 +138,8 @@
 
 <script>
 const $ = id => document.getElementById(id);
-let st = null, logN = 0, picked = {};
+let st = null, logN = 0, picked = {}, showBuilds = false;
+$('showbuilds').onchange = e => { showBuilds = e.target.checked; renderApps(); };
 
 async function api(path, body, raw) {
   const opt = { method: body === undefined ? 'GET' : 'POST', headers: { 'X-Installer': '1' } };
@@ -163,7 +165,8 @@ setTab(tab);
 
 // version picker shared by the install and download tabs
 function versionInfo(a) {
-  const vs = a.versions || [];
+  const all = a.versions || [];
+  const vs = all.filter(v => showBuilds || !v.unverified); // GitHub Actions builds are hidden unless the box is ticked
   const verified = vs.filter(v => !v.unverified);
   const def = (verified[0] || vs[0] || {}).key || '';
   const selKey = picked[a.id] && vs.some(v => v.key === picked[a.id]) ? picked[a.id] : def;

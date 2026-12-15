@@ -265,6 +265,21 @@ func versionsOf(a App, rels []Release, dev devListing, folder []devFile) []AppVe
 		out = append(out, av)
 		nb++
 	}
+	// a version that is already a public release is not listed again from the repository folder
+	released := map[string]bool{}
+	for _, v := range out {
+		if v.Source == "release" {
+			released[v.Version] = true
+		}
+	}
+	kept := out[:0]
+	for _, v := range out {
+		if v.Source == "repo" && released[v.Version] {
+			continue
+		}
+		kept = append(kept, v)
+	}
+	out = kept
 	for i := range out {
 		if st, err := os.Stat(cachePath(out[i].cacheName)); err == nil && (out[i].size == 0 || st.Size() == out[i].size) {
 			out[i].Cached = true
