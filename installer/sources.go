@@ -242,7 +242,7 @@ func versionsOf(a App, rels []Release, dev devListing, folder []devFile) []AppVe
 	arts := append([]artifact(nil), dev.Artifacts...)
 	sort.Slice(arts, func(i, j int) bool { return arts[i].Created > arts[j].Created })
 	for _, ar := range arts {
-		if ar.Expired || !strings.HasPrefix(ar.Name, a.TagPrefix) || nb >= 12 {
+		if ar.Expired || !strings.HasPrefix(ar.Name, a.TagPrefix) || nb >= 1 { // only the newest build per app
 			continue
 		}
 		m := leadVer.FindStringSubmatch(strings.TrimPrefix(ar.Name, a.TagPrefix))
