@@ -291,25 +291,42 @@ func versionsOf(a App, rels []Release, dev devListing, folder []devFile) []AppVe
 		nb++
 	}
 	// The same package can sit in a public release, in the public repository's releases/<app>/ and in the development
-	// repository. One line per version and note, from the most public source that has it. Builds are left alone.
+	// repository, under different file names: GitHub drops non-ASCII from a release asset's name, so the release copy
+	// of "...-공개용.zip" arrives as "....zip". Group by version and byte size instead of by name, keep the most public
+	// copy, and give it the "-<표시>" that only the other copies' names carried. Builds are left alone.
 	srcRank := map[string]int{"release": 0, "repo": 1, "dev": 2}
-	best := map[string]int{}
+	key := func(v AppVersion) string {
+		if v.size > 0 {
+			return fmt.Sprintf("%s\x00%d", v.Version, v.size)
+		}
+		return v.Version + "\x00" + v.note
+	}
+	best, noteOf := map[string]int{}, map[string]string{}
 	for _, v := range out {
-		if r, ok := srcRank[v.Source]; ok {
-			k := v.Version + "\x00" + v.note
-			if b, seen := best[k]; !seen || r < b {
-				best[k] = r
-			}
+		r, ok := srcRank[v.Source]
+		if !ok {
+			continue
+		}
+		k := key(v)
+		if b, seen := best[k]; !seen || r < b {
+			best[k] = r
+		}
+		if noteOf[k] == "" {
+			noteOf[k] = v.note
 		}
 	}
 	kept, taken := out[:0], map[string]bool{}
 	for _, v := range out {
 		if r, ok := srcRank[v.Source]; ok {
-			k := v.Version + "\x00" + v.note
+			k := key(v)
 			if r != best[k] || taken[k] {
 				continue
 			}
 			taken[k] = true
+			if v.note == "" && noteOf[k] != "" {
+				v.note = noteOf[k]
+				v.Label += noteLabel(v.note)
+			}
 		}
 		kept = append(kept, v)
 	}
