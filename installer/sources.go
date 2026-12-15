@@ -183,6 +183,21 @@ func findDevRepo(token string) (string, error) {
 
 // ---- one list per app ----
 
+// "1.5.3-공개용" -> ("1.5.3", "공개용"): the part after "-" tells two zips of one version apart; the list shows it as a note.
+func versionNote(v string) (string, string) {
+	if i := strings.Index(v, "-"); i > 0 {
+		return v[:i], v[i+1:]
+	}
+	return v, ""
+}
+
+func noteLabel(note string) string {
+	if note == "" {
+		return ""
+	}
+	return " · " + note
+}
+
 var leadVer = regexp.MustCompile(`^(\d+(?:\.\d+)*)(?:-(.+))?$`)
 
 func cachePath(name string) string {
@@ -219,10 +234,11 @@ func versionsOf(a App, rels []Release, dev devListing, folder []devFile) []AppVe
 			continue
 		}
 		v := strings.TrimSuffix(strings.TrimPrefix(f.Name, a.TagPrefix), ".zip")
-		if verParts(v) == nil {
+		ver, note := versionNote(v)
+		if verParts(ver) == nil {
 			continue
 		}
-		out = append(out, AppVersion{Key: "dev:" + v, Version: v, Source: "dev", Label: "개발 저장소",
+		out = append(out, AppVersion{Key: "dev:" + v, Version: ver, Source: "dev", Label: "개발 저장소" + noteLabel(note),
 			FileName: strings.TrimSuffix(f.Name, ".zip"), url: f.URL, accept: "application/vnd.github.raw", size: f.Size,
 			auth: true, cacheName: "dev__" + f.SHA[:min(12, len(f.SHA))] + "__" + f.Name})
 	}
@@ -231,10 +247,11 @@ func versionsOf(a App, rels []Release, dev devListing, folder []devFile) []AppVe
 			continue
 		}
 		v := strings.TrimSuffix(strings.TrimPrefix(f.Name, a.TagPrefix), ".zip")
-		if verParts(v) == nil {
+		ver, note := versionNote(v)
+		if verParts(ver) == nil {
 			continue
 		}
-		out = append(out, AppVersion{Key: "repo:" + v, Version: v, Source: "repo", Label: "공개 레포",
+		out = append(out, AppVersion{Key: "repo:" + v, Version: ver, Source: "repo", Label: "공개 레포" + noteLabel(note),
 			FileName: strings.TrimSuffix(f.Name, ".zip"), url: f.URL, accept: "application/vnd.github.raw", size: f.Size,
 			cacheName: "repo__" + f.SHA[:min(12, len(f.SHA))] + "__" + f.Name})
 	}
