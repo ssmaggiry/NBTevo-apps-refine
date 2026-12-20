@@ -195,11 +195,12 @@ function renderApps() {
 
   // install tab
   $('apps-install').innerHTML = own.map(a => {
-    if (a.usbOnly) return card(a, '', '<span class="hint" style="margin:0">차에서 USB로 설치하는 앱입니다 → <b>다운로드</b> 탭에서 [USB에 저장]</span>');
+    if (a.usbOnly && !a.scriptInstall) return card(a, '', '<span class="hint" style="margin:0">차에서 USB로 설치하는 앱입니다 → <b>다운로드</b> 탭에서 [USB에 저장]</span>');
     const v = versionInfo(a);
     let label = '설치';
     if (a.installed && v.sel) label = v.sel === a.installed ? '다시 설치' : (cmp(v.sel, a.installed) < 0 ? '이 버전으로 롤백' : '업데이트');
-    const repl = (a.replaces || []).length ? `<div class="hint">설치할 때 ${esc(a.replaces.join('·'))} 정리 여부를 묻습니다 (이 앱이 대신함)</div>` : '';
+    const repl = ((a.replaces || []).length ? `<div class="hint">설치할 때 ${esc(a.replaces.join('·'))} 정리 여부를 묻습니다 (이 앱이 대신함)</div>` : '')
+      + (a.scriptInstall ? '<div class="hint">앱의 설치 스크립트로 설치합니다(차의 USB 설치와 같은 방식, 처음 설치도 됨). 설치 후 [헤드유닛 재시작]</div>' : '');
     return card(a, v.tag, `${v.select}<button data-install="${esc(a.id)}" ${(!conn || busy || !v.vs.length) ? 'disabled' : ''}>${label}</button>`, repl);
   }).join('') + (conn ? '' : '<div class="hint">설치하려면 먼저 ① 헤드유닛에 연결하세요.</div>');
 

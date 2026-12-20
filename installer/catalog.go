@@ -53,7 +53,14 @@ type App struct {
 	Removable    *bool    `json:"removable"`     // false: listed only, no [제거] (default true)
 	Warn         string   `json:"warn"`          // shown before removal, followed by "그래도 삭제하시겠습니까?"
 	Replaces     []string `json:"replaces"`      // plugin folders this app takes over (offered to tidy on install, restore on removal)
+
+	// installer 1.2.0 and later: "carplay-advanced" = installed over SSH by the app's own install script (CPA Refine), as the car's
+	// "USB에서 업데이트 설치" does; usb_only stays set for older installers (they keep the USB-only way). The commands are fixed in
+	// this program (install_script.go), never taken from apps.json.
+	SSHInstall string `json:"ssh_install"`
 }
+
+func (a *App) scriptInstall() bool { return a.SSHInstall == "carplay-advanced" }
 
 func (a *App) installedDir() string {
 	if a.InstalledDir != "" {
@@ -233,6 +240,7 @@ type PkgFile struct {
 type Package struct {
 	Version string
 	Files   []PkgFile
+	Root    []PkgFile // ssh_install apps: every file of the release folder (plugin/ included), each checked against SHA256SUMS
 }
 
 func isELF(b []byte) bool { return len(b) > 4 && string(b[:4]) == "\x7fELF" }
@@ -342,6 +350,30 @@ func openPackage(a App, zb []byte) (*Package, error) {
 	}
 	if v, ok := all[a.Plugins[0]+"/VERSION"]; ok {
 		p.Version = strings.TrimSpace(string(v))
+	}
+	if a.scriptInstall() {
+		if _, ok := all["carplay-advanced.sh"]; !ok {
+			return nil, errors.New("zip 안에 carplay-advanced.sh가 없음 — CPA Refine 배포 파일이 맞는지 확인하세요")
+		}
+		for name, b := range all {
+			for _, part := range strings.Split(name, "/") {
+				if !safeName.MatchString(part) {
+					return nil, fmt.Errorf("허용되지 않는 파일 이름: %s", name)
+				}
+			}
+			if name != "SHA256SUMS" {
+				want, ok := sums[name]
+				if !ok {
+					return nil, fmt.Errorf("SHA256SUMS에 없는 파일: %s", name)
+				}
+				got := sha256.Sum256(b)
+				if hex.EncodeToString(got[:]) != want {
+					return nil, fmt.Errorf("SHA-256이 맞지 않음: %s (파일이 손상됨)", name)
+				}
+			}
+			p.Root = append(p.Root, PkgFile{Rel: name, Data: b, Exec: isELF(b)})
+		}
+		sort.Slice(p.Root, func(i, j int) bool { return p.Root[i].Rel < p.Root[j].Rel })
 	}
 	sort.Slice(p.Files, func(i, j int) bool { return p.Files[i].Rel < p.Files[j].Rel })
 	return p, nil

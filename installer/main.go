@@ -20,7 +20,7 @@ import (
 	"time"
 )
 
-var Version = "1.1.2" // the installer's own version (release tag installer-v<version>)
+var Version = "1.2.0" // the installer's own version (release tag installer-v<version>)
 
 //go:embed web
 var webFS embed.FS
@@ -46,10 +46,10 @@ type server struct {
 	releases  []Release
 	online    bool
 	relErr    string
-	installed map[string]string // app id -> version on the head unit ("" = not installed)
+	installed map[string]string   // app id -> version on the head unit ("" = not installed)
 	present   map[string][]string // app id -> its "replaces" folders that are on the head unit
-	savedPw   map[string]string // host -> protected password, base64
-	devToken  string            // private repository token (in memory; on disk only protected)
+	savedPw   map[string]string   // host -> protected password, base64
+	devToken  string              // private repository token (in memory; on disk only protected)
 	devRepo   string
 	devSaved  string // protected token, base64
 	dev       devListing
@@ -410,6 +410,7 @@ type appView struct {
 	Versions  []AppVersion `json:"versions"`
 	External  bool         `json:"external"`
 	UsbOnly   bool         `json:"usbOnly"`
+	Script    bool         `json:"scriptInstall"` // 1.2.0: installed over SSH by the app's own script (CPA Refine)
 	Removable bool         `json:"removable"`
 	Warn      string       `json:"warn"`
 	Replaces  []string     `json:"replaces"` // its "replaces" folders on the head unit now
@@ -427,7 +428,7 @@ func (s *server) state() map[string]any {
 			continue
 		}
 		v := appView{ID: a.ID, Name: a.Name, Note: a.Note, Versions: versionsOf(a, s.releases, s.dev, s.repoDirs[a.ID]),
-			External: a.External, UsbOnly: a.UsbOnly, Removable: a.canRemove(), Warn: a.Warn,
+			External: a.External, UsbOnly: a.UsbOnly, Script: a.scriptInstall(), Removable: a.canRemove(), Warn: a.Warn,
 			Replaces: s.present[a.ID], Plugins: a.Plugins, All: a.Replaces}
 		if s.installed != nil {
 			iv := s.installed[a.ID]
@@ -456,7 +457,7 @@ func (s *server) state() map[string]any {
 		"version": Version, "busy": s.busy, "log": s.log, "connected": connected, "node": node,
 		"via": strings.TrimSpace(s.hu.on), "host": s.host, "needPassword": s.needPw, "apps": apps,
 		"online": s.online, "releaseError": s.relErr, "update": upd,
-		"dev": map[string]any{"on": devOn, "repo": s.devRepo, "err": s.dev.Err, "files": len(s.dev.Files), "builds": len(s.dev.Artifacts)},
+		"dev":    map[string]any{"on": devOn, "repo": s.devRepo, "err": s.dev.Err, "files": len(s.dev.Files), "builds": len(s.dev.Artifacts)},
 		"drives": s.drives, "saveRoot": saveRoot(),
 	}
 }
@@ -570,7 +571,7 @@ func (s *server) routes() http.Handler {
 			httpErr(w, errors.New("알 수 없는 앱"))
 			return
 		}
-		if a.UsbOnly || a.External {
+		if (a.UsbOnly && !a.scriptInstall()) || a.External {
 			httpErr(w, fmt.Errorf("%s 은(는) 인스톨러로 설치하지 않음 — [USB에 저장] 후 차에서 설치하세요", a.Name))
 			return
 		}
@@ -592,6 +593,9 @@ func (s *server) routes() http.Handler {
 				return err
 			}
 			s.info("zip 검사 통과 (SHA-256, ARM 실행 파일, manifest)")
+			if a.scriptInstall() {
+				return s.installScript(a, p)
+			}
 			return s.install(a, p, req.Tidy)
 		})
 		if err != nil {
@@ -619,11 +623,14 @@ func (s *server) routes() http.Handler {
 			if err != nil {
 				return fmt.Errorf("%s: %v", name, err)
 			}
-			if a.UsbOnly {
+			if a.UsbOnly && !a.scriptInstall() {
 				return fmt.Errorf("%s: %s 은(는) 인스톨러로 설치하지 않음 — 압축을 풀어 USB에 넣고 차에서 설치하세요", name, a.Name)
 			}
 			s.info("── %s: %s v%s 설치 시작 ──", name, a.Name, p.Version)
 			s.info("zip 검사 통과 (SHA-256, ARM 실행 파일, manifest)")
+			if a.scriptInstall() {
+				return s.installScript(*a, p)
+			}
 			return s.install(*a, p, false)
 		})
 		if err != nil {
