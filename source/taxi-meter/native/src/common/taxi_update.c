@@ -225,6 +225,42 @@ static void remove_tree(const char *dir, const entry *e, int n) {   /* only the 
     rmdir(dir);
 }
 
+/* v1.7.3: after a good install only the newest backup (the version just replaced) stays in PluginBackups: the older
+ * TaxiMeter-<time> folders are removed (until v1.7.2 every update left one there for good). Only folders named
+ * TaxiMeter-... are touched, and only the files and folders inside them (two levels: a plugin folder is flat). */
+static void rm_rf(const char *dir, int depth) {
+    DIR *d = opendir(dir);
+    struct dirent *de;
+    char p[700];
+    if (d) {
+        while ((de = readdir(d)) != 0) {
+            if (!strcmp(de->d_name, ".") || !strcmp(de->d_name, "..")) continue;
+            fmt(p, sizeof p, "%s/%s", dir, de->d_name);
+            if (is_dir(p)) { if (depth < 2) rm_rf(p, depth + 1); }
+            else unlink(p);
+        }
+        closedir(d);
+    }
+    rmdir(dir);
+}
+static int prune_backups(const char *backups, const char *keep) {
+    DIR *d = opendir(backups);
+    struct dirent *de;
+    char names[64][128], p[700];
+    int n = 0, i, gone = 0;
+    if (!d) return 0;
+    while ((de = readdir(d)) != 0 && n < 64)
+        if (!strncmp(de->d_name, "TaxiMeter-", 10) && strlen(de->d_name) < sizeof names[0]) fmt(names[n++], sizeof names[0], "%s", de->d_name);
+    closedir(d);
+    for (i = 0; i < n; ++i) {
+        fmt(p, sizeof p, "%s/%s", backups, names[i]);
+        if (!strcmp(p, keep) || !is_dir(p)) continue;
+        rm_rf(p, 0);
+        if (!is_dir(p)) ++gone;
+    }
+    return gone;
+}
+
 /* v1.7.2: the package is any folder holding SHA256SUMS and TaxiMeter/VERSION, at the stick's top or up to two
  * folders down, so the folder unpacked from the release zip can go onto the stick as it is (whatever its name; the
  * old TaxiMeter_update and TaxiMeter_update/TaxiMeter_update are found the same way). When there are several, the
@@ -368,6 +404,8 @@ taxi_update_result taxi_update_from_usb(const taxi_update_paths *p, char *versio
         return TAXI_UPD_SWAP;
     }
     taxi_read_version(live, version, version_size);
-    fmt(detail, detail_size, "installed %s from %s; previous version in %s", version, pkg, backup);
+    i = prune_backups(p->backups, backup);
+    fmt(detail, detail_size, "installed %s from %s; previous version in %s; %d older backup%s removed", version, pkg, backup,
+        i, i == 1 ? "" : "s");
     return TAXI_UPD_OK;
 }

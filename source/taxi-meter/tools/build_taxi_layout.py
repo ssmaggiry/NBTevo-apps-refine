@@ -62,6 +62,7 @@ def components(h):
             colon = i in (2, 5)
             model = h["TAXI_MODEL_" + base + "_HI0"] + i if i < 3 else M(base + "0") + (i - 3)
             out.append((f"{base}{i}", model, start + off, 336, 9 if colon else 22, 36))
+    out.append(("BTN_RESET", M("BTN_RESET"), 476, 382, 140, 62))   # v1.8.0; the wide layout puts it right of the ride button
     return out
 
 
@@ -104,7 +105,8 @@ def main():
     have = {int(n[:-4]) for n in zin.namelist() if re.fullmatch(r"\d+\.png", n)}
     hit_id = h["TAXI_MODEL_HIT"] and next(i for m, i in pairs if m == h["TAXI_MODEL_HIT"])
     need = {i for _, i in pairs} - {hit_id}
-    absent = sorted(i - shift for i in need if (i - shift) not in have)
+    drawn = {h["TAXI_IMG_BASE"] + 22, h["TAXI_IMG_BASE"] + 23}   # v1.8.0 요금 리셋 button: drawn here, not in the art
+    absent = sorted(i - shift for i in need - drawn if (i - shift) not in have)
     if absent:
         sys.exit(f"art archive lacks: {absent}")
     unused = sorted(have - {i - shift for i in need})
@@ -136,6 +138,11 @@ def main():
             if iid not in wide_images:
                 sys.exit(f"wide layout has no picture for image {iid}")
             resized[iid] = wide_images[iid]
+            continue
+        if iid in drawn:
+            sys.path.insert(0, HERE)
+            import wide_layout
+            resized[iid] = wide_layout.reset_button(slot[next(m for m, i in pairs if i == iid)], iid == min(drawn), round(28 * s))
             continue
         im = Image.open(io.BytesIO(zin.read(f"{iid - shift}.png"))).convert("RGBA")
         nw, nh = max(1, round(im.size[0] * s)), max(1, round(im.size[1] * s))
@@ -200,7 +207,7 @@ def main():
 
     # XML in the same shape as LaunchDeck.xml / MhdMaps.xml
     acts = [("야간 +20%", h["TAXI_ACT_NIGHT"]), ("심야 +40%", h["TAXI_ACT_LATE"]), ("시외 +20%", h["TAXI_ACT_OUT"]),
-            ("sports+ +50%", h["TAXI_ACT_SPORT"]), ("운행 시작/종료", h["TAXI_ACT_RIDE"])]
+            ("sports+ +50%", h["TAXI_ACT_SPORT"]), ("운행 시작/종료", h["TAXI_ACT_RIDE"]), ("요금 리셋", h["TAXI_ACT_RESET"])]
     L = ["<?xml version='1.0' encoding='utf-8'?>", "<pluginApps>",
          f'  <pluginApp applicationType="VehicleInformation" applicationWeight="{a.weight}" text="Taxi Meter">',
          '    <entryButton id="1" action="10">', "      <properties>", '        <property id="23" value="2" />',
@@ -236,7 +243,7 @@ def main():
               "            </properties>", "          </image>"]
     by_name = {p[0]: p for p in placed}
     hit = [("BTN_NIGHT", "TAXI_ACT_NIGHT"), ("BTN_LATE", "TAXI_ACT_LATE"), ("BTN_OUT", "TAXI_ACT_OUT"),
-           ("BTN_SPORT", "TAXI_ACT_SPORT"), ("BTN_RIDE", "TAXI_ACT_RIDE")]   # focus order = declaration order
+           ("BTN_SPORT", "TAXI_ACT_SPORT"), ("BTN_RIDE", "TAXI_ACT_RIDE"), ("BTN_RESET", "TAXI_ACT_RESET")]   # focus order = declaration order
     for i, (nm, act) in enumerate(hit):
         _, _, X, Y, W, H = by_name[nm]
         L += [f'          <button id="{300 + i}" action="{h[act]}" imageModel="{h["TAXI_MODEL_HIT"]}">', "            <properties>",

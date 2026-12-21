@@ -95,6 +95,40 @@ int taxi_pref_set(const taxi_log *l, const char *name, int on) {
     return unlink(p) == 0 || errno == ENOENT;
 }
 
+int taxi_data_write(const taxi_log *l, const char *name, const char *text) {
+    char p[256], tmp[264];
+    size_t n = strlen(text);
+    int ok = 1, fd;
+    FILE *f;
+    pref_path(l, name, p, sizeof p);
+    fmt(tmp, sizeof tmp, "%s.tmp", p);
+    f = fopen(tmp, "w");
+    if (!f) return 0;
+    if (fwrite(text, 1, n, f) != n) ok = 0;
+    if (fflush(f) != 0) ok = 0;
+    fd = fileno(f);
+    if (fd < 0 || fsync(fd) != 0) ok = 0;   /* the head unit may lose power right after */
+    if (fclose(f) != 0) ok = 0;
+    if (ok && rename(tmp, p) != 0) ok = 0;
+    if (!ok) unlink(tmp);
+    return ok;
+}
+
+int taxi_data_read(const taxi_log *l, const char *name, char *buf, unsigned size) {
+    char p[256];
+    size_t n;
+    FILE *f;
+    if (!size) return -1;
+    pref_path(l, name, p, sizeof p);
+    f = fopen(p, "r");
+    if (!f) return -1;
+    n = fread(buf, 1, size, f);
+    fclose(f);
+    if (n >= size) return -1;            /* larger than any file this version writes */
+    buf[n] = 0;
+    return (int)n;
+}
+
 static int copy_file(const char *from, const char *to) {
     char buf[4096];
     size_t n;

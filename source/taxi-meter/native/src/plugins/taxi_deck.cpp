@@ -1,12 +1,14 @@
 // TaxiMeter: a Korean-style taxi fare meter on the head unit (joke app, read-only).
 // Speed comes the LaunchDeck way (OBD PID 0x0D from the DME over the shared diagnostic link), from TaxiMeter's own
 // worker (taxi_worker.c, installed as shift-deck-qnx): once a second, giving the link back after every read, with a
-// status per sample so a lost speed is logged with its reason. The five buttons (night / late night / out of city / sports+ / ride) are selectable screen buttons
-// that raise raActions 41..45. All fare logic lives in taxi_meter.c, which has host tests.
+// status per sample so a lost speed is logged with its reason. The six buttons (night / late night / out of city / sports+ / ride /
+// fare reset) are selectable screen buttons that raise raActions 41..45 and 67. All fare logic lives in taxi_meter.c, which has host tests.
 // OPTIONS > 설정 (state 101): "드라이브 모드 연동" (v1.7.0: the drive mode the iDrive receives over MOST, read by the
 // worker; the SPORT family switches sports+ on, other modes off, see applySportLink; while linked the sports+ button
 // only marks the log, see markTap), "로그를 USB에 복사" (taxi_log.c: the last 5 starts' logs) and
 // "USB에서 업데이트 설치" (taxi_update.c, on a thread of its own; the user restarts iDrive afterwards).
+// v1.8.0: the ride is kept in TAXI_DATA_DIR/ride (saveRide) and comes back, ended, at the next start; 운행 시작 goes on
+// from it and the 요금 리셋 button (raAction 67, only while the ride is ended) starts over at 4,800 won.
 #include "plugin_factory.h"
 #include "diagnostic_worker.h"
 #include "diagnostic_gateway.h"
@@ -35,6 +37,7 @@ const char kPluginDirRo[] = "/opt/hmi/ID5/data/ro/Plugins/TaxiMeter";
 #endif
 const char kTaxiGateway[] = "/var/opt/hmi/data/ID5/Plugins/TaxiMeter/gateway-ip.txt";
 const char kPrefSportLink[] = "sport_link";
+const char kRideFile[] = "ride";                              // v1.8.0: the saved ride (taxi_ride_format)
 const uint64_t kWorkerSilentMs = 15000;                      // no frame this long: the worker counts as gone
 const uint64_t kStatusHoldMs = 10000;                        // a message stays this long before the scan/mode line
 const char kProbeLog[] = TAXI_DATA_DIR "/logs/probe.log";
@@ -96,6 +99,8 @@ class TaxiDeck : public bmw::PluginApp {
     uint64_t mark_last_;                 // the last tap
     uint64_t blink_until_;               // the sports+ button image is flipped until then
     int noted_cf0_;                      // the last CF0 value logged as unseen (OTHER)
+    bool ride_ready_;                    // v1.8.0: the saved ride was read; saves are allowed from now on
+    bool ride_save_failed_;              // the last save failed (logged once)
 
     // The meter counts while its screen is open, and also with the screen closed while a ride is running
     // (운행 시작 ... 운행 종료), so the fare keeps going while the driver looks at the map. Not after the 3 h limit.
@@ -186,6 +191,40 @@ class TaxiDeck : public bmw::PluginApp {
         updateModel(model, bmw::BasicString<char>(safe));
     }
     void statusRaw(const char* text) { setText(TAXI_TEXT_STATUS, text); }
+
+    // v1.8.0: writes the ride to TAXI_DATA_DIR/ride. Called when the car stops during a ride, when the fare goes up
+    // while it stands, on every button and when the screen closes or the plugin ends; never while driving.
+    // why: written to the log with the fare (0: not logged, for the waiting-time saves).
+    void saveRide(const char* why) {
+        if (!ride_ready_) return;            // before the saved ride is read nothing may overwrite it
+        char text[TAXI_RIDE_TEXT_MAX];
+        if (taxi_ride_format(&session_.meter, text, sizeof text) < 0) return;
+        const bool ok = taxi_data_write(&log_, kRideFile, text) != 0;
+        taxi_session_saved(&session_);
+        if (!ok && !ride_save_failed_) note("ERROR", "could not save the ride: the fare is lost at power-off");
+        else if (ok && ride_save_failed_) note("INFO", "ride saved again");
+        else if (ok && why) {
+            char line[96];
+            snprintf(line, sizeof line, "ride saved (%s): %d won, %.2f km", why, session_.meter.fare_won,
+                     session_.meter.dist_m / 1000.0);
+            note("INFO", line);
+        }
+        ride_save_failed_ = !ok;
+    }
+    void restoreRide() {
+        char text[TAXI_RIDE_TEXT_MAX];
+        const int n = taxi_data_read(&log_, kRideFile, text, sizeof text);
+        if (n >= 0 && taxi_ride_parse(&session_.meter, text)) {
+            char line[96];
+            snprintf(line, sizeof line, "last ride restored: %d won, %.2f km (ride ended)", session_.meter.fare_won,
+                     session_.meter.dist_m / 1000.0);
+            note("INFO", line);
+            taxi_session_saved(&session_);
+        } else if (n >= 0) {
+            note("WARN", "saved ride unreadable: starting at the base fare");
+        }
+        ride_ready_ = true;
+    }
 
     // "드라이브 모드 연동": a change of the drive mode sets sports+ (the SPORT family on, every other mode off; a value
     // never seen on the car counts as off and is logged once). Unchecked, or while there is no signal, the button decides.
@@ -311,6 +350,8 @@ class TaxiDeck : public bmw::PluginApp {
         }
         applySportLink(now);
         taxi_session_tick(&session_, static_cast<double>(now) / 1000.0, live ? speed : 0, live ? 1 : 0);
+        const int due = taxi_session_save_due(&session_, live ? speed : 0, live ? 1 : 0);
+        if (due) saveRide(due == TAXI_SAVE_STOP ? "car stopped" : 0);   // the waiting-time saves are not logged
         if (visible_) redraw(false);          // in the background only the numbers move; drawn when shown again
     }
 
@@ -331,6 +372,7 @@ class TaxiDeck : public bmw::PluginApp {
             }
             redraw(true);
         } else if (session_.meter.running) {
+            saveRide("screen closed");
             hidden_since_ = bd_mono_ms();     // ride on: worker and meter keep going
             background_stopped_ = false;
             note("INFO", "screen closed during a ride: counting in the background");
@@ -344,8 +386,14 @@ class TaxiDeck : public bmw::PluginApp {
 
     template <unsigned Id> bool onButton(const bmw::Parcel&) {
         if (Id == TAXI_ACT_SPORT && modeKnown(bd_mono_ms())) { markTap(bd_mono_ms()); return true; }
+        if (Id == TAXI_ACT_RESET && session_.meter.running) {
+            note("INFO", "fare reset ignored: end the ride first");
+            return true;
+        }
         taxi_action(&session_.meter, Id);
         redraw(false);
+        saveRide(Id == TAXI_ACT_RESET ? "fare reset" : Id == TAXI_ACT_RIDE ? (session_.meter.running ? "ride on" : "ride ended")
+                                                                               : 0);   // surcharge buttons: saved, not logged
         return true;
     }
 
@@ -452,19 +500,22 @@ public:
           visible_(false), retry_at_(0), opened_(0), good_ms_(0), applied_mode_(TAXI_MODE_UNKNOWN), sport_link_(false), was_live_(false), link_logged_up_(false), worker_failed_(false),
           tick_until_(0), stopped_(-1), exit_noted_(0), updating_(false), hidden_since_(0),
           background_stopped_(false), heard_ms_(0), status_hold_until_(0), logged_kph_(-2), logged_rpm_state_(-2),
-          logged_gate_(-2), mark_no_(0), mark_taps_(0), mark_last_(0), blink_until_(0), noted_cf0_(-1) {
+          logged_gate_(-2), mark_no_(0), mark_taps_(0), mark_last_(0), blink_until_(0), noted_cf0_(-1),
+          ride_ready_(false), ride_save_failed_(false) {
         shown_info_[0] = 0;
         version_[0] = 0;
         memset(&frame_, 0, sizeof frame_); good_ms_ = 0;
         memset(&log_, 0, sizeof log_);
         taxi_session_init(&session_);
     }
-    virtual ~TaxiDeck() { shutdown(); }
-    virtual bool onFinalize() { shutdown(); return true; }
+    virtual ~TaxiDeck() { saveRide(0); shutdown(); }
+    virtual bool onFinalize() { saveRide("plugin end"); shutdown(); return true; }
     virtual bool onInit() {
+        saveRide(0);                           // a second start keeps the ride it had (no-op the first time)
         shutdown();
         memset(&frame_, 0, sizeof frame_); good_ms_ = 0;
         taxi_session_init(&session_);
+        ride_ready_ = false;
         taxi_log_open(&log_, TAXI_DATA_DIR);   // this start's log; the four before are kept as .1 .. .4
         taxi_read_version(kPluginDir, version_, sizeof version_);
         if (!strcmp(version_, "?")) taxi_read_version(kPluginDirRo, version_, sizeof version_);
@@ -475,6 +526,7 @@ public:
             note("INFO", text);
         }
         sport_link_ = taxi_pref_get(&log_, kPrefSportLink) != 0;
+        restoreRide();
         socket_ = socket(AF_INET, SOCK_DGRAM, 0);
         if (socket_ >= 0) {
             struct sockaddr_in address;
@@ -504,6 +556,8 @@ public:
         addHandler(static_cast<unsigned>(TAXI_ACT_SPORT), action);
         action.m_exec = &Action::execImpl<TaxiDeck, &TaxiDeck::onButton<TAXI_ACT_RIDE> >;
         addHandler(static_cast<unsigned>(TAXI_ACT_RIDE), action);
+        action.m_exec = &Action::execImpl<TaxiDeck, &TaxiDeck::onButton<TAXI_ACT_RESET> >;
+        addHandler(static_cast<unsigned>(TAXI_ACT_RESET), action);
         action.m_exec = &Action::execImpl<TaxiDeck, &TaxiDeck::onSportLink>;
         addHandler(static_cast<unsigned>(TAXI_ACT_SPORT_LINK), action);
         action.m_exec = &Action::execImpl<TaxiDeck, &TaxiDeck::onCopyLogs>;

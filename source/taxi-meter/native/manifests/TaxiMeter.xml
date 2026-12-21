@@ -13,6 +13,7 @@
       <raAction id="43" />
       <raAction id="44" />
       <raAction id="45" />
+      <raAction id="67" />
       <hmiAction id="46" target="101" />
       <raAction id="47" />
       <raAction id="48" />
@@ -67,6 +68,7 @@
       <imageIdModel id="87" imageId="60212" />
       <imageIdModel id="88" imageId="60200" />
       <imageIdModel id="89" imageId="60200" />
+      <imageIdModel id="66" imageId="60023" />
       <imageIdModel id="90" imageId="60900" />
       <raBoolModel id="91" />
       <raBoolModel id="92" />
@@ -561,6 +563,16 @@
               <property id="3" value="true" />
             </properties>
           </image>
+          <image id="248" model="66">
+            <properties>
+              <property id="20" value="488" />
+              <property id="21" value="388" />
+              <property id="9" value="170" />
+              <property id="10" value="60" />
+              <property id="2" value="false" />
+              <property id="3" value="true" />
+            </properties>
+          </image>
           <button id="300" action="41" imageModel="90">
             <properties>
               <property id="20" value="45" />
@@ -598,6 +610,14 @@
               <property id="20" value="45" />
               <property id="21" value="388" />
               <property id="9" value="427" />
+              <property id="10" value="60" />
+            </properties>
+          </button>
+          <button id="305" action="67" imageModel="90">
+            <properties>
+              <property id="20" value="488" />
+              <property id="21" value="388" />
+              <property id="9" value="170" />
               <property id="10" value="60" />
             </properties>
           </button>

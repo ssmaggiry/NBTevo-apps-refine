@@ -29,6 +29,7 @@ cxx() { qcc -V4.4.2,gcc_ntoarmv7le_gpp -lang-c++ -Wc,-std=gnu++98 -D_QNX_SOURCE 
 
 c -Isrc/common -O2 -fPIC -c src/common/gauge_core.c -o out/core.o
 c -Isrc/common -O2 -fPIC -c src/common/taxi_meter.c -o out/taxi_meter.o
+c -Isrc/common -O2 -fPIC -c src/common/taxi_ride.c -o out/taxi_ride.o
 c -Isrc/common -O2 -fPIC -c src/common/taxi_log.c -o out/taxi_log.o
 c -Isrc/common -O2 -fPIC -c src/common/taxi_update.c -o out/taxi_update.o
 
@@ -37,7 +38,7 @@ c -Isrc/common -Isrc/ipc -Isrc/workers -O2 src/workers/taxi_worker.c out/core.o 
     src/common/diag_link.c src/common/most/*.c -Lout -lm -lsocket -o out/shift-deck-qnx
 
 # Plugin
-cxx "-DTAXI_VERSION=\"$(head -n 1 VERSION | tr -d '\r ')\"" -Isrc/common -Isrc/ipc -Isdk -O2 -fno-exceptions -fPIC -shared src/plugins/taxi_deck.cpp out/core.o out/taxi_meter.o out/taxi_log.o out/taxi_update.o \
+cxx "-DTAXI_VERSION=\"$(head -n 1 VERSION | tr -d '\r ')\"" -Isrc/common -Isrc/ipc -Isdk -O2 -fno-exceptions -fPIC -shared src/plugins/taxi_deck.cpp out/core.o out/taxi_meter.o out/taxi_ride.o out/taxi_log.o out/taxi_update.o \
     "$frameworks/libAppFramework.A.so" "$frameworks/libCoreFramework.A.so" -Lout -lm -lsocket \
     -Wl,--allow-shlib-undefined -Wl,-soname,libTaxiMeter.so -o out/libTaxiMeter.so
 
