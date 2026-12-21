@@ -5,7 +5,7 @@ BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
 
 | 앱 | 폴더 | 최신 버전 |
 |---|---|---|
-| 택시 미터기 (TaxiMeter) | [`source/taxi-meter/`](source/taxi-meter/) | [v1.8.0](../../releases/tag/taxi-meter-v1.8.0) |
+| 택시 미터기 (TaxiMeter) | [`source/taxi-meter/`](source/taxi-meter/) | [v1.8.0](releases/taxi-meter/) |
 | MHD+ Suite Refine (MhdMaps) | [`source/mhd-suite-refine/`](source/mhd-suite-refine/) | [v1.5.4](../../releases/tag/mhd-suite-refine-v1.5.4) |
 
 ## 설치는 Windows 인스톨러로
@@ -23,7 +23,7 @@ ENET 케이블을 연결하고 Bavarian SSH로 SSH를 연 뒤 실행하세요. �
 v1.8.0부터 헤드유닛을 꺼도 마지막 요금·거리·시간을 기억하고, 다시 켜서 **운행 시작**을 누르면 그 요금에서 이어 갑니다. 처음부터 다시 세려면 운행을 끝낸 뒤 운행 버튼 오른쪽의 **요금 리셋**을 누릅니다(운행 중에는 흐리게 보이고 동작하지 않음).
 
 ### 내려받기
-[Releases](../../releases)에서 `taxi-meter-v<버전>.zip`을 받아 압축을 풉니다. 안에는 다음이 들어 있습니다.
+[`releases/taxi-meter/`](releases/taxi-meter/) 또는 [Releases](../../releases)에서 `taxi-meter-v<버전>.zip`을 받아 압축을 풉니다. 안에는 다음이 들어 있습니다.
 ```
 TaxiMeter/      앱 파일
 SHA256SUMS      파일 검사 목록
