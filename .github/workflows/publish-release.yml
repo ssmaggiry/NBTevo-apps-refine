@@ -1,0 +1,74 @@
+# Publishes a zip that is already in releases/ as a GitHub Release (tag + asset), so a release can be made by running
+# this workflow instead of by hand. Actions > Publish release > Run workflow.
+#   file:  path in the repository, e.g. releases/mhd-suite-refine/mhd-suite-refine-v1.5.4-공개용.zip
+#   tag:   e.g. mhd-suite-refine-v1.5.4 (the installer reads <app>-v<version>)
+#   asset: name of the attached file, e.g. mhd-suite-refine-v1.5.4.zip (default: the file's own name)
+# The tag must not exist yet; nothing is overwritten.
+name: Publish release
+
+on:
+  workflow_dispatch:
+    inputs:
+      file:
+        description: "zip in releases/ (repository path)"
+        required: true
+      tag:
+        description: "tag and release name, <app>-v<version>"
+        required: true
+      asset:
+        description: "asset name (empty = file name)"
+        required: false
+        default: ""
+      notes:
+        description: "release notes (Markdown)"
+        required: false
+        default: ""
+      prerelease:
+        description: "mark as pre-release"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check inputs
+        env:
+          FILE: ${{ inputs.file }}
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "$FILE" in releases/*.zip) ;; *) echo "file must be a .zip under releases/" >&2; exit 1 ;; esac
+          case "$FILE" in *..*) echo "no .. in the path" >&2; exit 1 ;; esac
+          test -f "$FILE" || { echo "$FILE not found" >&2; exit 1; }
+          echo "$TAG" | grep -Eq '^[a-z0-9-]+-v[0-9][0-9A-Za-z._-]*$' || { echo "tag must look like <app>-v<version>" >&2; exit 1; }
+          if gh release view "$TAG" >/dev/null 2>&1; then echo "release $TAG already exists" >&2; exit 1; fi
+          unzip -tq "$FILE"
+          sha256sum "$FILE"
+
+      - name: Create the release
+        env:
+          FILE: ${{ inputs.file }}
+          TAG: ${{ inputs.tag }}
+          ASSET: ${{ inputs.asset }}
+          NOTES: ${{ inputs.notes }}
+          PRE: ${{ inputs.prerelease }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name="${ASSET:-$(basename "$FILE")}"
+          mkdir -p /tmp/asset && cp "$FILE" "/tmp/asset/$name"
+          sum=$(sha256sum "/tmp/asset/$name" | cut -d" " -f1)
+          printf '%s\n\nSHA-256 (%s): %s\n' "$NOTES" "$name" "$sum" > /tmp/notes.md
+          flag=""; [ "$PRE" = "true" ] && flag="--prerelease"
+          gh release create "$TAG" "/tmp/asset/$name" --target "$GITHUB_SHA" --title "$TAG" --notes-file /tmp/notes.md $flag
+          gh release view "$TAG" --json url,assets --jq '.url, (.assets[] | .name + " " + (.size|tostring))'
