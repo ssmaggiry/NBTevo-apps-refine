@@ -31,7 +31,7 @@
         "MhdMaps"
       ],
       "keep_extra": true,
-      "usb_root": true,
+      "usb_root": false,
       "note": "맵 1~4 전환, 배기 밸브, 맥스쿨링을 한 화면에서",
       "warn": "MhdMaps 폴더(MHD+ Suite Refine)가 지워집니다.",
       "about": [
