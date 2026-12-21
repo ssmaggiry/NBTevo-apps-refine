@@ -10,8 +10,17 @@
         "TaxiMeter"
       ],
       "keep_extra": false,
-      "note": "My Vehicle 메뉴의 택시 미터기",
-      "usb_root": false
+      "note": "한국 택시처럼 요금·거리·시간 표시",
+      "usb_root": false,
+      "about": [
+        "한국 택시처럼 요금, 거리, 시간 표시 (차속으로 계산)",
+        "드라이브 모드 연동: SPORT 계열이면 할증 자동",
+        "시동을 꺼도 요금 기억, 운행 종료 뒤 요금 리셋"
+      ],
+      "footnote": "* 택시운송사업 허가 없이 유상으로 승객을 운송하면 3년 이하의 징역 또는 3천만 원 이하의 벌금에 처해질 수 있습니다... 철컹철컹",
+      "previews": [
+        "previews/taxi-meter.png"
+      ]
     },
     {
       "id": "mhd-suite-refine",
@@ -22,15 +31,24 @@
         "MhdMaps"
       ],
       "keep_extra": true,
-      "usb_root": true,
-      "note": "v1.5.4부터 단독 설치 (iDriveDeck 없어도 됨) · iDriveDeck이 있으면 MHD+ Suite(MhdMaps) 자리 교체",
-      "warn": "MhdMaps 폴더(MHD+ Suite Refine)가 지워집니다."
+      "usb_root": false,
+      "note": "맵 1~4 전환, 배기 밸브, 맥스쿨링을 한 화면에서",
+      "warn": "MhdMaps 폴더(MHD+ Suite Refine)가 지워집니다.",
+      "about": [
+        "한 화면에서 맵 1~4 전환",
+        "배기 밸브(AUTO/ON/OFF), 맥스쿨링 켜고 끄기",
+        "마지막 맵 기억, DME가 승인했을 때만 표시 변경"
+      ],
+      "footnote": "* MHD 플래싱된 차에서만 사용할 수 있습니다.",
+      "previews": [
+        "previews/mhd-suite-refine.png"
+      ]
     }
   ],
   "more_apps": [
     {
       "id": "cpa-refine",
-      "name": "CPA Refine (CarPlay 길 안내 → HUD)",
+      "name": "CPA Refine (G30 전용)",
       "tag_prefix": "cpa-refine-v",
       "plugins_dir": "/var/opt/hmi/data/rw/Plugins",
       "plugins": [
@@ -41,25 +59,16 @@
       "ssh_install": "carplay-advanced",
       "usb_name": "CPA_Refine_v{version}",
       "usb_hint": "CPA_own v1.7에서 처음 올릴 때만: USB의 폴더 이름을 CPA_own_v1.8로 바꾸세요 (다음부터는 그대로)",
-      "note": "인스톨러(v1.2.0~)로 설치하거나, 차의 CarPlay Advanced 메뉴에서 USB로 설치·업데이트"
-    },
-    {
-      "id": "ddu",
-      "name": "DDU 덱",
-      "tag_prefix": "ddu-v",
-      "plugins_dir": "/var/opt/hmi/data/ID5/Plugins",
-      "plugins": [
-        "ID6LibraryLab",
-        "ID6FullShiftDeck"
+      "note": "CarPlay 길 안내를 순정 HUD에 표시 (G30 전용)",
+      "about": [
+        "HUD에 순정 스타일 길 안내",
+        "경로가 없을 때는 HUD 위젯 (곡 정보 등, 추가 예정)",
+        "안심주행: CarPlay 내비 경고음 활성화"
       ],
-      "keep_extra": true,
-      "dev_only": true,
-      "replaces": [
-        "BoostDeck",
-        "ShiftDeck"
-      ],
-      "warn": "DDU 화면(ID6FullShiftDeck)과 본체·USB 업데이트(ID6LibraryLab)가 함께 지워집니다. iDriveDeck 전체화면 앱이 있다면 그 앱들도 작동하지 않습니다.",
-      "note": "BoostDeck + ShiftDeck을 레이싱 대시 하나로 · My Vehicle의 ShiftDeck 자리"
+      "footnote": "* 카카오내비, 멜론으로 테스트했습니다. 안심주행은 펌웨어·차종에 따라 적용되지 않을 수 있습니다.",
+      "previews": [
+        "previews/cpa-refine.png"
+      ]
     },
     {
       "id": "x-boostdeck",

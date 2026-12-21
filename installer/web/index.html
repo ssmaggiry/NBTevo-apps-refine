@@ -32,6 +32,18 @@
   .app .meta { color:var(--dim); font-size:13px; }
   .app .act { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:10px; }
   .app .act select { min-width:340px; }
+  .app.pic { display:grid; grid-template-columns:1fr 220px; column-gap:18px; }
+  .app.pic > :not(.thumb) { grid-column:1; }
+  .app .thumb { grid-column:2; grid-row:1 / span 3; align-self:start; cursor:zoom-in; }
+  .app .thumb img { width:220px; display:block; border:1px solid var(--line); border-radius:8px; background:#000; }
+  .app .thumb div { color:var(--dim); font-size:12px; text-align:center; margin-top:4px; }
+  .app .feat { margin:4px 0 2px; padding-left:18px; font-size:14px; color:#c9ced6; }
+  .app .feat li { margin:1px 0; }
+  .app .foot { color:var(--dim); font-size:12px; margin-bottom:2px; }
+  .app .special { color:var(--warn); font-size:13px; margin-top:2px; }
+  #viewer { position:fixed; inset:0; background:rgba(0,0,0,.85); display:none; align-items:center; justify-content:center; flex-direction:column; gap:10px; z-index:10; cursor:zoom-out; }
+  #viewer img { max-width:94vw; max-height:84vh; border-radius:8px; }
+  #viewer div { color:var(--dim); font-size:13px; }
   .tag { font-size:12px; padding:1px 8px; border-radius:10px; margin-left:6px; }
   .tag.new { background:rgba(61,139,253,.18); color:#8db8ff; }
   .tag.cur { background:rgba(47,191,113,.15); color:var(--ok); }
@@ -83,6 +95,7 @@
       <button data-tab="install">설치</button>
       <button data-tab="download">다운로드</button>
       <button data-tab="remove">제거</button>
+      <button data-tab="dev">개발 저장소</button>
     </div>
 
     <div class="pane" id="pane-install">
@@ -109,6 +122,17 @@
       <div id="apps-remove"></div>
       <div class="hint">제거는 폴더를 지우지 않고 헤드유닛 PluginBackups로 옮깁니다(되살릴 수 있음). 끝나면 ③ 헤드유닛 재시작.</div>
     </div>
+
+    <div class="pane" id="pane-dev">
+      <div class="row" style="margin-bottom:10px">비공개 개발 저장소 <span class="pill" id="devpill">사용 안 함</span></div>
+      <div class="row">
+        <input type="password" id="devtoken" placeholder="GitHub 토큰 (github_pat_…)" size="28">
+        <input type="text" id="devrepo" placeholder="저장소 (비우면 자동으로 찾음)" size="20">
+        <button id="devsave">저장</button>
+        <button class="sec" id="devclear">토큰 지우기</button>
+      </div>
+      <div class="hint">읽기 전용 토큰을 넣으면 개발 저장소의 확인된 zip(releases 폴더)과 GitHub Actions 빌드(미검증)도 버전 목록에 나옵니다. 토큰은 이 PC의 이 Windows 사용자만 풀 수 있게 암호화해 저장합니다.</div>
+    </div>
   </section>
 
   <section>
@@ -119,22 +143,13 @@
     </div>
   </section>
 
-  <section>
-    <h2>개발 저장소 (비공개) <span class="pill" id="devpill">사용 안 함</span></h2>
-    <div class="row">
-      <input type="password" id="devtoken" placeholder="GitHub 토큰 (github_pat_…)" size="34">
-      <input type="text" id="devrepo" placeholder="저장소 (비우면 자동으로 찾음)" size="26">
-      <button id="devsave">저장</button>
-      <button class="sec" id="devclear">토큰 지우기</button>
-    </div>
-    <div class="hint">읽기 전용 토큰을 넣으면 개발 저장소의 확인된 zip(releases 폴더)과 GitHub Actions 빌드(미검증)도 버전 목록에 나옵니다. 토큰은 이 PC의 이 Windows 사용자만 풀 수 있게 암호화해 저장합니다.</div>
-  </section>
 
   <section>
     <h2>진행 기록</h2>
     <div id="log"></div>
   </section>
 </main>
+<div id="viewer"><img alt=""><div></div></div>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -180,11 +195,31 @@ function versionInfo(a) {
   const select = vs.length ? `<select data-app="${esc(a.id)}">${opts}</select>` : '<span class="hint" style="margin:0">릴리즈 없음</span>';
   return { vs, sel: selV ? selV.version : '', tag, select };
 }
-const instTxt = inst => inst === null ? '연결하면 표시' : (inst === '' ? '설치 안 됨' : (inst === '?' ? '설치됨' : 'v' + esc(inst)));
-const card = (a, tag, body, extra) => `<div class="app">
-  <div><div class="name">${esc(a.name)}${tag || ''}</div>
-    <div class="meta">헤드유닛: ${instTxt(a.installed)}${a.note ? ' · ' + esc(a.note) : ''}</div></div>
+const instTxt = inst => inst === '' ? '설치 안 됨' : (inst === '?' ? '설치됨' : 'v' + esc(inst) + ' 설치됨');
+// full: install/download tabs (what the app does, picture); the remove tab keeps the short form
+const card = (a, tag, body, extra, full) => {
+  const about = full && (a.about || []).length;
+  const pic = full && (a.previews || []).length
+    ? `<div class="thumb" data-pics="${esc(a.previews.join(' '))}"><img src="${esc(a.previews[0])}" alt="" onerror="this.parentNode.remove()"><div>${a.previews.length > 1 ? '화면 ' + a.previews.length + '장 · ' : ''}눌러서 크게</div></div>` : '';
+  const desc = about
+    ? `<ul class="feat">${a.about.map(t => '<li>' + esc(t) + '</li>').join('')}</ul>${a.footnote ? '<div class="foot">' + esc(a.footnote) + '</div>' : ''}`
+    : (a.note ? `<div class="meta">${esc(a.note)}</div>` : '');
+  const hu = a.installed === null ? '' : `<div class="meta">헤드유닛: ${instTxt(a.installed)}</div>`;
+  const sp = full && a.special ? `<div class="special">특이사항: ${esc(a.special)}</div>` : '';
+  return `<div class="app${pic ? ' pic' : ''}">
+  <div><div class="name">${esc(a.name)}${tag || ''}</div>${desc}${hu}${sp}</div>${pic}
   <div class="act">${body}</div>${extra || ''}</div>`;
+};
+
+// picture viewer: click shows the next picture, the last one (or Esc) closes it
+let pics = [], picN = 0;
+function showPics(list) { pics = list; picN = 0; drawPic(); $('viewer').style.display = 'flex'; }
+function drawPic() {
+  $('viewer').querySelector('img').src = pics[picN];
+  $('viewer').querySelector('div').textContent = pics.length > 1 ? `${picN + 1} / ${pics.length} · 누르면 다음` : '누르면 닫기';
+}
+$('viewer').onclick = () => { if (++picN < pics.length) drawPic(); else $('viewer').style.display = 'none'; };
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('viewer').style.display = 'none'; });
 
 function renderApps() {
   if (!st.apps || !st.apps.length) { ['install', 'download', 'remove'].forEach(t => $('apps-' + t).innerHTML = '<div class="hint">앱 목록이 없습니다.</div>'); return; }
@@ -195,13 +230,12 @@ function renderApps() {
 
   // install tab
   $('apps-install').innerHTML = own.map(a => {
-    if (a.usbOnly && !a.scriptInstall) return card(a, '', '<span class="hint" style="margin:0">차에서 USB로 설치하는 앱입니다 → <b>다운로드</b> 탭에서 [USB에 저장]</span>');
+    if (a.usbOnly && !a.scriptInstall) return card(a, '', '<span class="hint" style="margin:0">차에서 USB로 설치하는 앱입니다 → <b>다운로드</b> 탭에서 [USB에 저장]</span>', '', true);
     const v = versionInfo(a);
     let label = '설치';
     if (a.installed && v.sel) label = v.sel === a.installed ? '다시 설치' : (cmp(v.sel, a.installed) < 0 ? '이 버전으로 롤백' : '업데이트');
-    const repl = ((a.replaces || []).length ? `<div class="hint">설치할 때 ${esc(a.replaces.join('·'))} 정리 여부를 묻습니다 (이 앱이 대신함)</div>` : '')
-      + (a.scriptInstall ? '<div class="hint">앱의 설치 스크립트로 설치합니다(차의 USB 설치와 같은 방식, 처음 설치도 됨). 설치 후 [헤드유닛 재시작]</div>' : '');
-    return card(a, v.tag, `${v.select}<button data-install="${esc(a.id)}" ${(!conn || busy || !v.vs.length) ? 'disabled' : ''}>${label}</button>`, repl);
+    const repl = (a.replaces || []).length ? `<div class="hint">설치할 때 ${esc(a.replaces.join('·'))} 정리 여부를 묻습니다 (이 앱이 대신함)</div>` : '';
+    return card(a, v.tag, `${v.select}<button data-install="${esc(a.id)}" ${(!conn || busy || !v.vs.length) ? 'disabled' : ''}>${label}</button>`, repl, true);
   }).join('') + (conn ? '' : '<div class="hint">설치하려면 먼저 ① 헤드유닛에 연결하세요.</div>');
 
   // download tab
@@ -210,7 +244,7 @@ function renderApps() {
     const v = versionInfo(a);
     return card(a, v.tag, `${v.select}
       <button class="sec" data-save="${esc(a.id)}" ${busy ? 'disabled' : ''}>PC에 저장</button>
-      <button class="sec" data-usb="${esc(a.id)}" ${(busy || !(st.drives || []).length) ? 'disabled' : ''}>USB에 저장</button>`);
+      <button class="sec" data-usb="${esc(a.id)}" ${(busy || !(st.drives || []).length) ? 'disabled' : ''}>USB에 저장</button>`, '', true);
   }).join('') : '<div class="hint">내려받을 릴리즈가 없습니다.</div>';
 
   // remove tab: everything on the head unit
@@ -231,6 +265,7 @@ function renderApps() {
   $('apps-remove').innerHTML = rm;
 
   const root = $('pane-install').parentNode;
+  root.querySelectorAll('.thumb').forEach(t => t.onclick = () => showPics(t.dataset.pics.split(' ')));
   root.querySelectorAll('select[data-app]').forEach(s => s.onchange = () => { picked[s.dataset.app] = s.value; renderApps(); });
   const chosen = (id, scope) => { const a = st.apps.find(x => x.id === id), k = $(scope).querySelector(`select[data-app="${id}"]`).value; return [a, a.versions.find(v => v.key === k)]; };
   const warn = v => v.unverified ? '\n\n⚠ 아직 확인(IDEmu·실차)하지 않은 빌드입니다.' : '';

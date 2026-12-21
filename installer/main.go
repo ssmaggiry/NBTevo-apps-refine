@@ -20,7 +20,7 @@ import (
 	"time"
 )
 
-var Version = "1.2.0" // the installer's own version (release tag installer-v<version>)
+var Version = "1.3.0" // the installer's own version (release tag installer-v<version>)
 
 //go:embed web
 var webFS embed.FS
@@ -416,6 +416,10 @@ type appView struct {
 	Replaces  []string     `json:"replaces"` // its "replaces" folders on the head unit now
 	Plugins   []string     `json:"plugins"`
 	All       []string     `json:"allReplaces"`
+	About     []string     `json:"about"`    // 1.3.0
+	Footnote  string       `json:"footnote"` // 1.3.0
+	Special   string       `json:"special"`  // 1.3.0
+	Previews  []string     `json:"previews"` // 1.3.0: local URLs (/preview/<app>/<n>)
 }
 
 func (s *server) state() map[string]any {
@@ -429,7 +433,8 @@ func (s *server) state() map[string]any {
 		}
 		v := appView{ID: a.ID, Name: a.Name, Note: a.Note, Versions: versionsOf(a, s.releases, s.dev, s.repoDirs[a.ID]),
 			External: a.External, UsbOnly: a.UsbOnly, Script: a.scriptInstall(), Removable: a.canRemove(), Warn: a.Warn,
-			Replaces: s.present[a.ID], Plugins: a.Plugins, All: a.Replaces}
+			Replaces: s.present[a.ID], Plugins: a.Plugins, All: a.Replaces,
+			About: a.About, Footnote: a.Footnote, Special: a.Special, Previews: previewURLs(a)}
 		if s.installed != nil {
 			iv := s.installed[a.ID]
 			v.Installed = &iv
@@ -466,6 +471,7 @@ func (s *server) routes() http.Handler {
 	mux := http.NewServeMux()
 	sub, _ := fs.Sub(webFS, "web")
 	mux.Handle("/", http.FileServer(http.FS(sub)))
+	mux.HandleFunc("/preview/", s.servePreview) // <img> cannot send X-Installer; read-only, pictures listed in apps.json only
 
 	mux.HandleFunc("/api/state", func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()

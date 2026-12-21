@@ -58,6 +58,13 @@ type App struct {
 	// "USB에서 업데이트 설치" does; usb_only stays set for older installers (they keep the USB-only way). The commands are fixed in
 	// this program (install_script.go), never taken from apps.json.
 	SSHInstall string `json:"ssh_install"`
+
+	// installer 1.3.0 and later: what the app does (one line each), a small footnote, a special notice (only when there is
+	// something to know), and screen pictures (paths in this repository, "previews/<name>.png")
+	About    []string `json:"about"`
+	Footnote string   `json:"footnote"`
+	Special  string   `json:"special"`
+	Previews []string `json:"previews"`
 }
 
 func (a *App) scriptInstall() bool { return a.SSHInstall == "carplay-advanced" }
