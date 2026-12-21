@@ -3,22 +3,30 @@
 
   python3 make_packages.py <build dir> <out dir> [--public-logo PNG]
 
-<build dir> is the Actions artifact's MhdMaps/ folder (libMhdMaps.so, MhdMaps.xml, MhdMaps.manifest,
-MhdMaps_ALL_Images.zip, VERSION). Two zips come out:
+  python3 make_packages.py --readme <version>      (prints README_ko.txt; used by build_refine_docker.sh)
 
-  mhd-suite-refine-v<ver>.zip          개인용 (original logo). Old layout, so the car's current app can update it
-                                       from USB: MhdMaps/ (first install over SSH) + MhdMaps_update/ (USB).
-  mhd-suite-refine-v<ver>-공개용.zip   공개용 (logo replaced with --public-logo). New layout: MhdMaps/, SHA256SUMS,
-                                       README_ko.txt. The unpacked folder goes onto the USB stick as it is.
+<build dir> is the Actions artifact's MhdMaps/ folder (libMhdMaps.so, the two workers, MhdMaps.xml,
+MhdMaps.manifest, MhdMaps_ALL_Images.zip, VERSION). Two zips come out, both in the common layout
+(MhdMaps/, SHA256SUMS, README_ko.txt; the unpacked folder goes onto the USB stick as it is):
+
+  mhd-suite-refine-v<ver>.zip          개인용 (original logo)
+  mhd-suite-refine-v<ver>-공개용.zip   공개용 (logo replaced with --public-logo)
+
+v1.5.4: the MhdMaps_update/ copy is gone (the car's v1.5.2 takes the folder once it is renamed MhdMaps_update, see
+the README); the workers are in the package, so MhdMaps runs without iDriveDeck.
 """
 import argparse, hashlib, io, os, shutil, sys, tempfile, zipfile
 
 PLUGIN = "MhdMaps"
-LOGO_ID = "56000.png"          # the top logo (630 x 66, RGBA), shown at x=229 y=19
+LOGO_ID = "56000.png"          # the top logo (630 x 66, RGBA), shown at x=315 y=12 (v1.5.4)
 LOGO_W, LOGO_H = 630, 66
-PLUGIN_FILES = ["libMhdMaps.so", "MhdMaps.xml", "MhdMaps.manifest", "MhdMaps_ALL_Images.zip", "VERSION"]
+WORKERS = ["mhd-maps-qnx", "exhaust-flap-worker-qnx"]
+PLUGIN_FILES = ["libMhdMaps.so"] + WORKERS + ["MhdMaps.xml", "MhdMaps.manifest", "MhdMaps_ALL_Images.zip", "VERSION"]
 
 README = """MHD+ Suite Refine ({ver}) - BMW NBT EVO (ID6) 헤드유닛용
+
+iDriveDeck 없이 단독으로 설치된다 (v1.5.4부터 DME 명령 프로그램 2개를 함께 넣음).
+iDriveDeck이 설치된 차에서도 그대로 쓸 수 있다.
 
 이 폴더 구성
   MhdMaps\\        앱 파일 (헤드유닛 Plugins 폴더에 들어가는 폴더)
@@ -28,7 +36,9 @@ README = """MHD+ Suite Refine ({ver}) - BMW NBT EVO (ID6) 헤드유닛용
 [처음 설치 - SSH]
 1. 헤드유닛 SSH를 연다. HMI 쪽(hu-omap)에 접속해야 한다.
 2. WinSCP 등으로 MhdMaps 폴더를 통째로 /var/opt/hmi/data/ID5/Plugins/ 에 복사한다.
-3. 주차 상태에서 볼륨 노브를 길게 눌러 iDrive를 재시작한다.
+3. 실행 권한을 준다:
+     chmod 755 /var/opt/hmi/data/ID5/Plugins/MhdMaps/mhd-maps-qnx /var/opt/hmi/data/ID5/Plugins/MhdMaps/exhaust-flap-worker-qnx
+4. 주차 상태에서 볼륨 노브를 길게 눌러 iDrive를 재시작한다.
 
 [업데이트 - USB]
 1. 압축을 푼 이 폴더를 이름 그대로 USB(FAT32 또는 exFAT)에 복사한다.
@@ -36,7 +46,10 @@ README = """MHD+ Suite Refine ({ver}) - BMW NBT EVO (ID6) 헤드유닛용
 2. MHD+ SUITE SETTING > "USB에서 업데이트 설치"를 누른다.
    USB에 여러 버전이 있으면 가장 높은 버전을 설치한다.
 3. "Installed v..."가 뜨면 주차 상태에서 볼륨 노브를 길게 눌러 재시작한다.
-   검사에 실패하면 아무것도 바뀌지 않는다. 이전 버전은 /var/opt/hmi/data/ID5/PluginBackups/ 에 남는다.
+   검사에 실패하면 아무것도 바뀌지 않는다. 바로 이전 버전 하나만 /var/opt/hmi/data/ID5/PluginBackups/ 에
+   남고, 그보다 오래된 MhdMaps 백업은 지워진다 (v1.5.4부터).
+
+  * 차에 v1.5.2 이하가 있을 때만: 폴더 이름을 MhdMaps_update 로 바꿔서 USB 맨 위에 넣는다.
 
 [삭제 - SSH]
   /var/opt/hmi/data/ID5/Plugins/MhdMaps 폴더를 지우거나 다른 곳으로 옮긴 뒤 iDrive를 재시작한다.
@@ -90,35 +103,29 @@ def sums(entries, prefix):
 def write_zip(path, entries):
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
         for name, data in entries:
-            z.writestr(name, data)
+            info = zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.create_system = 3   # unix, so the workers keep their execute bit where it is honoured
+            info.external_attr = (0o100755 if name.rsplit("/", 1)[-1] in WORKERS else 0o100644) << 16
+            z.writestr(info, data)
 
 
-def personal(files, ver, out):
-    """Original logo, old layout: MhdMaps/ + MhdMaps_update/ (with SHA256SUMS), the same shape as v1.5.1."""
-    plugin = {PLUGIN + "/" + n: d for n, d in files.items()}
-    update = {PLUGIN + "/" + n: d for n, d in files.items()}
-    sums_txt = sums(files, PLUGIN + "/")
-    entries = sorted(plugin.items())
-    entries += sorted((("MhdMaps_update/" + k), v) for k, v in update.items())
-    entries.append(("MhdMaps_update/SHA256SUMS", sums_txt.encode()))
-    path = os.path.join(out, "mhd-suite-refine-v%s.zip" % ver)
-    write_zip(path, entries)
-    return path
-
-
-def public(files, ver, out, logo):
+def package(files, ver, out, logo, mark):
     new = dict(files)
     if logo:
         new["MhdMaps_ALL_Images.zip"] = replace_logo(files["MhdMaps_ALL_Images.zip"], logo)
     entries = [(PLUGIN + "/" + n, new[n]) for n in sorted(new)]
     entries.append(("SHA256SUMS", sums(new, PLUGIN + "/").encode()))
     entries.append(("README_ko.txt", README.format(ver=ver).encode("utf-8")))
-    path = os.path.join(out, "mhd-suite-refine-v%s-공개용.zip" % ver)
+    path = os.path.join(out, "mhd-suite-refine-v%s%s.zip" % (ver, mark))
     write_zip(path, entries)
     return path
 
 
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--readme":
+        sys.stdout.write(README.format(ver=sys.argv[2]))
+        return
     ap = argparse.ArgumentParser()
     ap.add_argument("build")
     ap.add_argument("out")
@@ -128,8 +135,8 @@ def main():
     files = read_plugin(a.build)
     ver = version_of(files)
     print("packages for MHD+ Suite Refine", ver)
-    print(personal(files, ver, a.out))
-    print(public(files, ver, a.out, a.public_logo))
+    print(package(files, ver, a.out, None, ""))
+    print(package(files, ver, a.out, a.public_logo, "-공개용"))
 
 
 if __name__ == "__main__":

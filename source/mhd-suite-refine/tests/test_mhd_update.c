@@ -185,6 +185,19 @@ int main(void) {
     /* the same package again: the backup gets a new name, nothing is overwritten */
     CHECK(run(version, detail) == MHD_UPD_OK);
     snprintf(p, sizeof p, "%s/id5/PluginBackups/MhdMaps-20261208-160000-1/MhdMaps.xml", base); CHECK(contains(p, "new"));
+    /* v1.5.4: the older backup is removed; other apps' backups and other names stay */
+    snprintf(p, sizeof p, "%s/id5/PluginBackups/MhdMaps-20261208-160000", base); CHECK(access(p, F_OK) != 0);
+    CHECK(strstr(detail, "1 older backup removed") != 0);
+    snprintf(p, sizeof p, "mkdir -p %s/id5/PluginBackups/TaxiMeter-20261201-120000 %s/id5/PluginBackups/MhdMaps-20261101-000000/sub "
+             "%s/id5/PluginBackups/old-MhdMaps && touch %s/id5/PluginBackups/TaxiMeter-20261201-120000/a "
+             "%s/id5/PluginBackups/MhdMaps-20261101-000000/sub/b", base, base, base, base, base);
+    sh(p);
+    CHECK(run(version, detail) == MHD_UPD_OK && strstr(detail, "2 older backups removed"));
+    snprintf(p, sizeof p, "%s/id5/PluginBackups/MhdMaps-20261101-000000", base); CHECK(access(p, F_OK) != 0);
+    snprintf(p, sizeof p, "%s/id5/PluginBackups/MhdMaps-20261208-160000-1", base); CHECK(access(p, F_OK) != 0);
+    snprintf(p, sizeof p, "%s/id5/PluginBackups/MhdMaps-20261208-160000/MhdMaps.xml", base); CHECK(contains(p, "new"));
+    snprintf(p, sizeof p, "%s/id5/PluginBackups/TaxiMeter-20261201-120000/a", base); CHECK(access(p, F_OK) == 0);
+    snprintf(p, sizeof p, "%s/id5/PluginBackups/old-MhdMaps", base); CHECK(access(p, F_OK) == 0);
 
     /* the zip unpacked one level down */
     make_installed();

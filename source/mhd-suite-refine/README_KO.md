@@ -1,4 +1,4 @@
-# MHD+ Suite Refine v1.5.3
+# MHD+ Suite Refine v1.5.4
 
 iDriveDeck의 MHD+ Suite(MhdMaps)를 수정한 버전입니다. 원본은 MIT 라이선스(ID6 Apps contributors)이며 LICENSE 파일을 함께 둡니다.
 
@@ -13,7 +13,7 @@ iDriveDeck의 MHD+ Suite(MhdMaps)를 수정한 버전입니다. 원본은 MIT �
 - DME가 승인했을 때만 타일이 바뀜 (거부·무응답이면 그대로)
 - 하단 상태 텍스트, 옵션 메뉴(Exhaust Flap, Max Cooling 하위 화면) 삭제
 - 배기 밸브: AUTO=OEM(어두운 타일, 한쪽 배기구만 막힘 표시), ON=Force Open(오렌지 네온), OFF=Force Closed(빨간 네온, 양쪽 배기구 막힘 표시)
-- 차량 명령 프로그램(mhd-maps-qnx, exhaust-flap-worker-qnx)은 원본 그대로 사용
+- 차량 명령 프로그램(mhd-maps-qnx, exhaust-flap-worker-qnx)은 iDriveDeck 원본 소스 그대로 (v1.5.4부터 직접 빌드해 함께 배포)
 
 ## v1.1 디자인
 - 헤더: 개발 저장소 쪽은 MHD·xHP 로고, 이 공개 사본은 교체한 그림
@@ -26,6 +26,15 @@ iDriveDeck의 MHD+ Suite(MhdMaps)를 수정한 버전입니다. 원본은 MIT �
 
 ## 버전 규칙 (택시미터와 같음)
 - x.y.z: 자잘한 수정은 z, 기능 추가는 y, 완전히 새로 만들면 x
+
+## v1.5.4
+- **단독 설치**: DME 명령 프로그램 2개(`mhd-maps-qnx`, `exhaust-flap-worker-qnx`)를 iDriveDeck 원본 소스(MIT, `src/workers/UPSTREAM.md`)로 직접 빌드해 `MhdMaps/`에 넣는다. iDriveDeck이 없는 차에서도 동작하고, iDriveDeck이 있는 차에서도 그대로 쓸 수 있다(같은 진단 통신 순서 규칙).
+  - `gateway-ip.txt`가 없으면 게이트웨이를 자동으로 찾는다. 있으면 업데이트 때 그대로 옮긴다.
+  - SSH로 처음 설치할 때는 두 프로그램에 `chmod 755`가 필요하다(README_ko.txt).
+- **넓은 화면**: 택시 미터기가 실차에서 쓰는 영역(가로 16~1243, 세로 11~465)까지 사용. 맵 타일 292×226(글자 15% 크게), 밸브·쿨링 타일 604×92, 헤더는 크기 그대로 가운데. 이미지는 `tools/widen_tiles.py`로 v1.5.3 타일을 늘려 만들었다.
+- **백업 정리**: USB 업데이트에 성공하면 `PluginBackups/`에 방금 교체한 직전 버전 하나만 남기고 오래된 `MhdMaps-…` 폴더를 지운다(택시 v1.7.3과 같음). 다른 앱의 백업은 건드리지 않는다.
+- 배포 구조: 공통 구조(`MhdMaps/` + `SHA256SUMS` + `README_ko.txt`)만. `MhdMaps_update/` 복사본은 뺐다. 차에 v1.5.2 이하가 있으면 압축 푼 폴더 이름을 `MhdMaps_update`로 바꿔 USB 맨 위에 넣는다.
+- 설정 화면 문구: USB에 업데이트가 없을 때 `No MHD update on USB`
 
 ## v1.5.3 수정
 - USB 업데이트 폴더를 택시미터 v1.7.2와 같은 방식으로 찾음: `SHA256SUMS`와 `MhdMaps/VERSION`이 함께 있는 폴더를 USB 맨 위부터 두 단계 아래까지 찾고, 여러 개면 가장 높은 버전. 폴더 이름은 상관없다.
@@ -61,6 +70,8 @@ iDriveDeck의 MHD+ Suite(MhdMaps)를 수정한 버전입니다. 원본은 MIT �
 - src/mhd_maps.cpp: 플러그인 코드 (원본: src/mhd_maps.orig.cpp)
 - src/common/mhd_log.*, mhd_update.*: 로그와 USB 업데이트 (택시미터에서 가져옴)
 - src/common, src/sdk: iDriveDeck 헤더 (MIT)
+- src/workers + src/common의 diag_link·gauge_core·most/: iDriveDeck 워커 소스 그대로 (v1.5.4, `src/workers/UPSTREAM.md`)
+- tools/widen_tiles.py: v1.5.4 넓은 화면 타일을 만든 도구
 - plugin/: MhdMaps.xml, MhdMaps.manifest, MhdMaps_ALL_Images.zip, VERSION
 - images/: 타일 원본 PNG
 - tests/run.sh: 로그·업데이트 모듈 테스트
@@ -70,8 +81,8 @@ iDriveDeck의 MHD+ Suite(MhdMaps)를 수정한 버전입니다. 원본은 MIT �
     cd source/mhd-suite-refine
     sh build_refine_docker.sh
 - 프레임워크 파일 필요 없음 (택시미터와 같은 방식)
-- 결과: deploy/MhdMaps (처음 설치용), deploy/MhdMaps_update (USB 업데이트용)
-- 마지막에 "ready: ... version 1.5.3"이 나오면 성공. "load check FAILED"가 나오면 설치하지 말고 출력을 확인
+- 결과: deploy/ = MhdMaps/(처음 설치용, 워커 포함) + SHA256SUMS + README_ko.txt (그대로 USB 업데이트용)
+- 마지막에 "ready: ... version 1.5.4"이 나오면 성공. "load check FAILED"가 나오면 설치하지 말고 출력을 확인
 
 ## 2. IDEmu 확인
 - 시작 화면이 맵 1 진하게 / AUTO / OFF로 보이는지
@@ -84,9 +95,9 @@ iDriveDeck의 MHD+ Suite(MhdMaps)를 수정한 버전입니다. 원본은 MIT �
     tar -cf /var/opt/hmi/data/ID5/MhdMaps_backup_YYYYMMDD.tar -C /var/opt/hmi/data/ID5/Plugins MhdMaps
    WinSCP로 이 tar 파일을 노트북에 복사해 둠
 2) 폴더 안 파일 이름 확인 (.so 파일 이름이 libMhdMaps.so인지)
-3) deploy/MhdMaps 안의 5개 파일 덮어쓰기: libMhdMaps.so, MhdMaps.xml, MhdMaps.manifest, MhdMaps_ALL_Images.zip, VERSION
-   (mhd-maps-qnx, exhaust-flap-worker-qnx, gateway-ip.txt는 그대로)
-   v1.5부터는 다음 업데이트를 USB로 할 수 있음: deploy/MhdMaps_update 폴더를 USB 맨 위에 복사 → OPTIONS > MHD+ SUITE SETTING > USB에서 업데이트 설치
+3) deploy/MhdMaps 안의 7개 파일 복사(덮어쓰기): libMhdMaps.so, mhd-maps-qnx, exhaust-flap-worker-qnx, MhdMaps.xml, MhdMaps.manifest, MhdMaps_ALL_Images.zip, VERSION
+   (gateway-ip.txt가 있으면 그대로 둠). 이어서 `chmod 755 .../MhdMaps/mhd-maps-qnx .../MhdMaps/exhaust-flap-worker-qnx`
+   이후 업데이트는 USB로: 압축 푼 배포 폴더를 그대로 USB에 → OPTIONS > MHD+ SUITE SETTING > USB에서 업데이트 설치
 4) 주차 상태에서 iDrive 재시작 후 내 차량 메뉴 → MHD+ Suite 확인
 
 ## 되돌리기

@@ -6,7 +6,7 @@ BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
 | 앱 | 폴더 | 최신 버전 |
 |---|---|---|
 | 택시 미터기 (TaxiMeter) | [`source/taxi-meter/`](source/taxi-meter/) | [v1.7.2](../../releases/tag/taxi-meter-v1.7.2) |
-| MHD+ Suite Refine (MhdMaps) | [`source/mhd-suite-refine/`](source/mhd-suite-refine/) | [v1.5.3](releases/mhd-suite-refine/) |
+| MHD+ Suite Refine (MhdMaps) | [`source/mhd-suite-refine/`](source/mhd-suite-refine/) | [v1.5.4](../../releases/tag/mhd-suite-refine-v1.5.4) |
 
 ## 설치는 Windows 인스톨러로
 [Releases](../../releases)의 **`NBTevo-Installer.exe`** 하나로 앱 설치·업데이트·이전 버전으로 롤백·제거·헤드유닛 재시작, 원하는 버전을 PC·USB에 저장(USB 업데이트용)까지 할 수 있습니다.
@@ -51,12 +51,16 @@ README_ko.txt   설치·업데이트 안내
 공개 QNX 6.5 툴체인([luka-dev/qnx65-armv7-toolchain](https://github.com/luka-dev/qnx65-armv7-toolchain), GCC 4.9)으로 빌드합니다. Releases의 zip은 개발 저장소에서 빌드해 확인한 것입니다. PC에서 직접 빌드하는 방법과 기능 설명은 [`source/taxi-meter/README_ko.md`](source/taxi-meter/README_ko.md)를 보세요.
 
 ## MHD+ Suite Refine
-[iDriveDeck](https://github.com/inotbarnacle/iDriveDeck)의 MHD+ Suite(`MhdMaps`) 자리를 대신하는 플러그인입니다. 한 화면에서 맵 1~4, 배기 밸브(AUTO → ON → OFF), 맥스쿨링(OFF ↔ ON)을 바로 누를 수 있습니다. DME가 승인했을 때만 타일이 바뀌고, 마지막 맵을 기억해 재시동 후에도 그대로 보여 줍니다.
+[iDriveDeck](https://github.com/inotbarnacle/iDriveDeck)의 MHD+ Suite(`MhdMaps`)를 고친 플러그인입니다. 한 화면에서 맵 1~4, 배기 밸브(AUTO → ON → OFF), 맥스쿨링(OFF ↔ ON)을 바로 누를 수 있습니다. DME가 승인했을 때만 타일이 바뀌고, 마지막 맵을 기억해 재시동 후에도 그대로 보여 줍니다.
 
-**먼저 확인하세요.** iDriveDeck의 MHD+ Suite가 이미 설치돼 있어야 합니다. 이 패키지는 화면만 바꾸고, 차에 명령을 보내는 프로그램 2개(`mhd-maps-qnx`, `exhaust-flap-worker-qnx`)는 설치된 것을 그대로 씁니다. 맵 전환은 해당 튠이 올라간 차에서만 동작합니다.
+**v1.5.4부터 단독 설치됩니다.** 차에 명령을 보내는 프로그램 2개(`mhd-maps-qnx`, `exhaust-flap-worker-qnx`)를 iDriveDeck 원본 소스(MIT)로 직접 빌드해 함께 넣었기 때문에 iDriveDeck이 없어도 됩니다. iDriveDeck이 설치된 차에서는 그 MHD+ Suite 자리를 대신합니다(다른 iDriveDeck 앱은 그대로). 맵 전환은 해당 튠이 올라간 차에서만 동작합니다.
+
+v1.5.4에서 바뀐 점:
+- 화면을 쓸 수 있는 영역(가로 16~1243, 세로 11~465)까지 넓혀 타일이 커졌습니다.
+- USB 업데이트에 성공하면 `PluginBackups/`에 바로 이전 버전 하나만 남기고 오래된 MhdMaps 백업은 지웁니다.
 
 ### 내려받기
-[`releases/mhd-suite-refine/`](releases/mhd-suite-refine/)에서 `mhd-suite-refine-v<버전>-공개용.zip`을 받아 압축을 풉니다.
+[Releases](../../releases)에서 `mhd-suite-refine-v<버전>.zip`을 받아 압축을 풉니다(같은 파일이 [`releases/mhd-suite-refine/`](releases/mhd-suite-refine/)에 `-공개용` 이름으로도 있습니다).
 ```
 MhdMaps/        앱 파일
 SHA256SUMS      파일 검사 목록
@@ -64,7 +68,10 @@ README_ko.txt   설치·업데이트 안내
 ```
 
 ### 처음 설치 (인스톨러 또는 SSH)
-인스톨러: [연결] → MHD+ Suite Refine [설치] → [헤드유닛 재시작]. 직접 할 때는 `MhdMaps/` 폴더를 통째로 `/var/opt/hmi/data/ID5/Plugins/`에 복사한 뒤 iDrive를 재시작합니다.
+인스톨러: [연결] → MHD+ Suite Refine [설치] → [헤드유닛 재시작]. 직접 할 때는:
+1. `MhdMaps/` 폴더를 통째로 `/var/opt/hmi/data/ID5/Plugins/`에 복사합니다.
+2. `chmod 755 /var/opt/hmi/data/ID5/Plugins/MhdMaps/mhd-maps-qnx /var/opt/hmi/data/ID5/Plugins/MhdMaps/exhaust-flap-worker-qnx`
+3. 주차 상태에서 볼륨 노브를 길게 눌러 iDrive를 재시작합니다.
 
 ### 업데이트 (USB)
 택시 미터기와 같습니다. 압축을 푼 폴더를 이름 그대로 USB에 넣고, **OPTIONS > MHD+ SUITE SETTING > USB에서 업데이트 설치**를 누릅니다. 같은 메뉴에서 최근 5번 시동분의 로그를 USB에 복사할 수도 있고, 맨 아래에 설치된 버전이 보입니다.
@@ -72,16 +79,16 @@ README_ko.txt   설치·업데이트 안내
 - v1.5.2 이하에서 올릴 때만 폴더 이름을 `MhdMaps_update`로 바꿔 USB 맨 위에 넣으세요.
 
 ### 삭제
-iDriveDeck의 MHD+ Suite를 원래대로 돌리려면 원본 iDriveDeck 설치기로 다시 설치하세요. 인스톨러의 [제거]는 `MhdMaps` 폴더를 지웁니다.
+인스톨러의 [제거], 또는 SSH로 `/var/opt/hmi/data/ID5/Plugins/MhdMaps` 폴더를 지우거나 옮긴 뒤 iDrive를 재시작합니다. iDriveDeck의 원래 MHD+ Suite로 돌리려면 원본 iDriveDeck 설치기로 다시 설치하세요.
 
 ### 소스와 빌드
-소스는 [`source/mhd-suite-refine/`](source/mhd-suite-refine/)에 있습니다. 원본 iDriveDeck의 `mhd_maps.cpp`(MIT, 원본은 `src/mhd_maps.orig.cpp`)를 고친 것입니다. 헤더 로고는 상표 문제로 원본과 다른 그림으로 교체해 두었습니다.
+소스는 [`source/mhd-suite-refine/`](source/mhd-suite-refine/)에 있습니다. 원본 iDriveDeck의 `mhd_maps.cpp`(MIT, 원본은 `src/mhd_maps.orig.cpp`)를 고친 것이고, 워커 2개는 iDriveDeck 소스를 바꾸지 않고 그대로 씁니다(`src/workers/UPSTREAM.md`). 헤더 로고는 상표 문제로 원본과 다른 그림으로 교체해 두었습니다.
 
 택시 미터기와 같은 QNX 6.5 Docker 툴체인으로 빌드합니다. 배포되는 zip은 개발 저장소에서 GitHub Actions로 빌드해 확인한 것입니다.
 ```sh
 cd source/mhd-suite-refine
 sh tests/run.sh               # 로그·USB 업데이트 모듈 테스트 (gcc만 있으면 됨)
-sh build_refine_docker.sh     # ARM 빌드 → deploy/MhdMaps/
+sh build_refine_docker.sh     # ARM 빌드(플러그인 + 워커 2개) → deploy/ = MhdMaps/ + SHA256SUMS + README_ko.txt
 ```
 자세한 내용은 [`source/mhd-suite-refine/README_KO.md`](source/mhd-suite-refine/README_KO.md)를 보세요.
 
