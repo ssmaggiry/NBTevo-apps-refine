@@ -95,6 +95,7 @@
       <button data-tab="install">설치</button>
       <button data-tab="download">다운로드</button>
       <button data-tab="remove">제거</button>
+      <button data-tab="dev">개발 저장소</button>
     </div>
 
     <div class="pane" id="pane-install">
@@ -121,6 +122,17 @@
       <div id="apps-remove"></div>
       <div class="hint">제거는 폴더를 지우지 않고 헤드유닛 PluginBackups로 옮깁니다(되살릴 수 있음). 끝나면 ③ 헤드유닛 재시작.</div>
     </div>
+
+    <div class="pane" id="pane-dev">
+      <div class="row" style="margin-bottom:10px">비공개 개발 저장소 <span class="pill" id="devpill">사용 안 함</span></div>
+      <div class="row">
+        <input type="password" id="devtoken" placeholder="GitHub 토큰 (github_pat_…)" size="28">
+        <input type="text" id="devrepo" placeholder="저장소 (비우면 자동으로 찾음)" size="20">
+        <button id="devsave">저장</button>
+        <button class="sec" id="devclear">토큰 지우기</button>
+      </div>
+      <div class="hint">읽기 전용 토큰을 넣으면 개발 저장소의 확인된 zip(releases 폴더)과 GitHub Actions 빌드(미검증)도 버전 목록에 나옵니다. 토큰은 이 PC의 이 Windows 사용자만 풀 수 있게 암호화해 저장합니다.</div>
+    </div>
   </section>
 
   <section>
@@ -131,16 +143,6 @@
     </div>
   </section>
 
-  <section>
-    <h2>개발 저장소 (비공개) <span class="pill" id="devpill">사용 안 함</span></h2>
-    <div class="row">
-      <input type="password" id="devtoken" placeholder="GitHub 토큰 (github_pat_…)" size="34">
-      <input type="text" id="devrepo" placeholder="저장소 (비우면 자동으로 찾음)" size="26">
-      <button id="devsave">저장</button>
-      <button class="sec" id="devclear">토큰 지우기</button>
-    </div>
-    <div class="hint">읽기 전용 토큰을 넣으면 개발 저장소의 확인된 zip(releases 폴더)과 GitHub Actions 빌드(미검증)도 버전 목록에 나옵니다. 토큰은 이 PC의 이 Windows 사용자만 풀 수 있게 암호화해 저장합니다.</div>
-  </section>
 
   <section>
     <h2>진행 기록</h2>
