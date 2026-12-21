@@ -23,8 +23,8 @@
       ],
       "keep_extra": true,
       "usb_root": true,
-      "note": "iDriveDeck MHD+ Suite(MhdMaps) 자리 교체 · iDriveDeck 워커는 그대로 유지",
-      "warn": "MhdMaps 폴더(MHD+ Suite Refine, iDriveDeck MHD+ Suite 자리)가 지워집니다."
+      "note": "v1.5.4부터 단독 설치 (iDriveDeck 없어도 됨) · iDriveDeck이 있으면 MHD+ Suite(MhdMaps) 자리 교체",
+      "warn": "MhdMaps 폴더(MHD+ Suite Refine)가 지워집니다."
     }
   ],
   "more_apps": [

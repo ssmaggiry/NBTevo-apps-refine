@@ -1,6 +1,9 @@
 // MHD+ Suite Refine - based on ID6 Apps MhdMaps (MIT License, (c) 2026 ID6 Apps contributors)
 // Changes: one main screen with map tiles, exhaust valve toggle (AUTO<->OPEN) and Max Cooling
 // toggle (OFF<->ON). Tiles change only after the DME accepts a request. No status text.
+// v1.5.4: the screen uses the whole area the car shows (x 16..1243, y 11..465, as the taxi meter); the workers come
+// with the package (built from the iDriveDeck sources in src/workers), so iDriveDeck is no longer needed; a good
+// USB update keeps only the newest MhdMaps backup.
 // v1.5.1: status lines in English ASCII (the car HMI reads run-time strings as Latin-1, as on the taxi meter);
 // the boot popup is replaced by a one-line notice image shown the first time the screen opens; logs are copied
 // into one "MHD Suite Refine Log" folder on the stick.
@@ -324,7 +327,7 @@ class MhdMaps : public bmw::PluginApp {
             hint = "Park, hold volume knob to restart";
             break;
         case MHD_UPD_NO_STICK: snprintf(text, sizeof text, "USB not found"); break;
-        case MHD_UPD_NOT_FOUND: snprintf(text, sizeof text, "No MhdMaps_update on USB"); break;
+        case MHD_UPD_NOT_FOUND: snprintf(text, sizeof text, "No MHD update on USB"); break;
         case MHD_UPD_NOT_ARM:
         case MHD_UPD_WRONG_APP: snprintf(text, sizeof text, "Not an MHD+ Suite update"); hint = "Nothing changed"; break;
         case MHD_UPD_COPY: snprintf(text, sizeof text, "Copy failed (no change)"); break;
