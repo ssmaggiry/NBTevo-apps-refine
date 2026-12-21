@@ -57,6 +57,7 @@ type server struct {
 	drives    []Drive
 	bk        backupState             // 1.4.0: head unit backup tab
 	plans     map[string]*restorePlan // restore plans for s.bk.Plan ("full", "pair")
+	leftover  map[string][]string     // 1.4.0: app id -> its backups in PluginBackups while the app is not installed
 	vinHash   string                  // hash of the connected car's VIN (backup.go), "" = unknown
 }
 
@@ -205,8 +206,9 @@ func (s *server) readInstalled() {
 		}
 		m[a.ID] = v
 	}
+	bk := s.readLeftovers(apps, m)
 	s.mu.Lock()
-	s.installed, s.present = m, pr
+	s.installed, s.present, s.leftover = m, pr, bk
 	s.mu.Unlock()
 }
 
@@ -423,6 +425,7 @@ type appView struct {
 	Footnote  string       `json:"footnote"` // 1.3.0
 	Special   string       `json:"special"`  // 1.3.0
 	Previews  []string     `json:"previews"` // 1.3.0: local URLs (/preview/<app>/<n>)
+	Leftover  []string     `json:"leftover"` // 1.4.0: backups left in PluginBackups after removal
 }
 
 func (s *server) state() map[string]any {
@@ -437,7 +440,7 @@ func (s *server) state() map[string]any {
 		v := appView{ID: a.ID, Name: a.Name, Note: a.Note, Versions: versionsOf(a, s.releases, s.dev, s.repoDirs[a.ID]),
 			External: a.External, UsbOnly: a.UsbOnly, Script: a.scriptInstall(), Removable: a.canRemove(), Warn: a.Warn,
 			Replaces: s.present[a.ID], Plugins: a.Plugins, All: a.Replaces,
-			About: a.About, Footnote: a.Footnote, Special: a.Special, Previews: previewURLs(a)}
+			About: a.About, Footnote: a.Footnote, Special: a.Special, Previews: previewURLs(a), Leftover: s.leftover[a.ID]}
 		if s.installed != nil {
 			iv := s.installed[a.ID]
 			v.Installed = &iv
@@ -512,7 +515,7 @@ func (s *server) routes() http.Handler {
 		err := s.start("연결", func() error {
 			s.mu.Lock()
 			s.host, s.installed = host, nil
-			s.bk, s.plans, s.vinHash = backupState{}, nil, ""
+			s.bk, s.plans, s.vinHash, s.leftover = backupState{}, nil, "", nil
 			s.mu.Unlock()
 			var pws []string
 			if req.Password != "" {
@@ -565,7 +568,7 @@ func (s *server) routes() http.Handler {
 		s.hu.Close()
 		s.mu.Lock()
 		s.installed = nil
-		s.bk, s.plans, s.vinHash = backupState{}, nil, ""
+		s.bk, s.plans, s.vinHash, s.leftover = backupState{}, nil, "", nil
 		s.mu.Unlock()
 		s.info("연결을 끊음")
 		writeJSON(w, map[string]bool{"ok": true})
@@ -817,6 +820,21 @@ func (s *server) routes() http.Handler {
 			return s.uninstall(a, req.Restore)
 		})
 		if err != nil {
+			httpErr(w, err)
+			return
+		}
+		writeJSON(w, map[string]bool{"ok": true})
+	})
+
+	mux.HandleFunc("/api/purge", func(w http.ResponseWriter, r *http.Request) {
+		var req struct{ App string }
+		json.NewDecoder(r.Body).Decode(&req)
+		a, ok := s.appByID(req.App)
+		if !ok {
+			httpErr(w, errors.New("알 수 없는 앱"))
+			return
+		}
+		if err := s.start("백업 지우기", func() error { return s.purgeBackups(a) }); err != nil {
 			httpErr(w, err)
 			return
 		}
