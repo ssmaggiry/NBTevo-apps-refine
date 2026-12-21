@@ -1,7 +1,7 @@
 # NBTevo Apps Refine
 
 BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
-대상: NBT EVO, QNX 6.5 ARMv7, 화면 1440 × 540 (BMW G30 540i, 펌웨어 Y24073J에서 확인)
+대상: NBT EVO, QNX 6.5 ARMv7, 화면 1440 × 540 (BMW G30 540i 2018년식, 펌웨어 Y24073J에서 확인)
 
 | 앱 | 폴더 | 최신 버전 |
 |---|---|---|
