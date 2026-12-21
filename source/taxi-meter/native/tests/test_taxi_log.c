@@ -56,6 +56,21 @@ int main(void) {
     CHECK(taxi_pref_get(&l, "sport_link") == 0);
     CHECK(taxi_pref_set(&l, "sport_link", 0) == 1);   /* unchecking twice is fine */
 
+    /* v1.8.0: the saved ride, replaced whole (no .tmp left behind) */
+    {
+        char buf[64], big[300];
+        CHECK(taxi_data_read(&l, "ride", buf, sizeof buf) == -1);
+        CHECK(taxi_data_write(&l, "ride", "taxi-ride 1\nfare 5000\n") == 1);
+        CHECK(taxi_data_read(&l, "ride", buf, sizeof buf) == 22 && !strcmp(buf, "taxi-ride 1\nfare 5000\n"));
+        CHECK(taxi_data_write(&l, "ride", "taxi-ride 1\nfare 123400\n") == 1);
+        CHECK(taxi_data_read(&l, "ride", buf, sizeof buf) > 0 && !strcmp(buf, "taxi-ride 1\nfare 123400\n"));
+        snprintf(p, sizeof p, "%s/ride.tmp", dir); CHECK(!exists(p));
+        memset(big, 'x', sizeof big - 1); big[sizeof big - 1] = 0;
+        CHECK(taxi_data_write(&l, "ride", big) == 1);
+        CHECK(taxi_data_read(&l, "ride", buf, sizeof buf) == -1);       /* too big for the buffer: not used */
+        CHECK(taxi_data_read(&l, "ride", buf, 0) == -1);
+    }
+
     /* USB: no stick, then a read-only one, then a writable one (the first writable stick is used) */
     snprintf(r1, sizeof r1, "%s/fs:usb", base);
     snprintf(r2, sizeof r2, "%s/mnt:umass", base);

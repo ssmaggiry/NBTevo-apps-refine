@@ -12,7 +12,8 @@
  *   every required file listed and present, no other names, every SHA-256 equal, both binaries 32-bit ARM ELF,
  *   the manifest names the TaxiMeter plugin with connector 150.
  * Then: copy to <data>/stage (same partition as Plugins), hash again, move the live folder to
- * PluginBackups/TaxiMeter-<time>, move the stage into Plugins. If the last move fails the backup goes back. */
+ * PluginBackups/TaxiMeter-<time>, move the stage into Plugins. If the last move fails the backup goes back.
+ * v1.7.3: after a good install the older TaxiMeter-<time> backups are removed (only the newest, the version replaced, stays). */
 
 #ifdef __cplusplus
 extern "C" {

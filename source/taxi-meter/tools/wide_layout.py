@@ -102,6 +102,29 @@ def hslice(im, new_w, cap, col):
     return out
 
 
+def reset_button(size, enabled, px):
+    """v1.8.0 요금 리셋: a pill like the ride button, slate grey; dimmed while a ride runs (the button does nothing then)"""
+    w, hh = size
+    W, H = w * SS, hh * SS
+    top, bottom, edge, text = ((0x5b, 0x65, 0x76), (0x37, 0x41, 0x51), (0x9c, 0xa3, 0xaf), (255, 255, 255)) if enabled else \
+                              ((0x2b, 0x30, 0x3a), (0x22, 0x26, 0x2e), (0x3f, 0x46, 0x52), (0x6b, 0x72, 0x80))
+    grad = Image.new("RGBA", (W, H))
+    gd = ImageDraw.Draw(grad)
+    for y in range(H):
+        t = y / max(1, H - 1)
+        gd.line([(0, y), (W, y)], fill=tuple(round(a + (b - a) * t) for a, b in zip(top, bottom)) + (255,))
+    mask = Image.new("L", (W, H), 0)
+    inset = 2 * SS
+    ImageDraw.Draw(mask).rounded_rectangle([inset, inset, W - 1 - inset, H - 1 - inset], radius=(H - 2 * inset) // 2, fill=255)
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    im.paste(grad, (0, 0), mask)
+    ImageDraw.Draw(im).rounded_rectangle([inset, inset, W - 1 - inset, H - 1 - inset], radius=(H - 2 * inset) // 2,
+                                         outline=edge + (255,), width=SS * 2)
+    im = im.resize((w, hh), Image.LANCZOS)
+    im.alpha_composite(text_image(w, hh, [("요금 리셋", text + (255,), 1)], px, "center"))
+    return im
+
+
 def wide(h, comps, zin, shift, need):
     art = lambda iid: Image.open(io.BytesIO(zin.read(f"{iid - shift}.png"))).convert("RGBA")
     base = h["TAXI_IMG_BASE"]
@@ -163,6 +186,12 @@ def wide(h, comps, zin, shift, need):
         _, _, x, y, w, hh = by[name]
         for i in img_ids: images[i] = scaled(i)
         place(name, X(x), Y(y), sz(w), sz(hh))
+    # v1.8.0 요금 리셋: right of the ride button, same height, in the free space left of the footer text
+    _, _, rx, ry, rw, rh = placed["BTN_RIDE"]
+    reset_w = 170
+    for iid, enabled in ((ids["TAXI_IMG_BTN_RESET"], True), (ids["TAXI_IMG_BTN_RESET_DIM"], False)):
+        images[iid] = reset_button((reset_w, rh), enabled, round(TEXT_PX * 1.2))
+    place("BTN_RESET", rx + rw + 16, ry, reset_w, rh)
     _, _, x, y, w, hh = by["GAUGE"]
     for i in [i for i in need if base + 300 <= i < base + 400]: images[i] = scaled(i)
     place("GAUGE", R - sz(w), Y(y), sz(w), sz(hh))
@@ -209,6 +238,8 @@ def wide(h, comps, zin, shift, need):
         im.alpha_composite(text_image(fw, line, [(l2, c2, 1)], TEXT_PX, "right"), (0, line))
         images[ids[name]] = im
     place("FOOTER", R - fw, Y(413) + 4 - line, fw, 2 * line)
+    if placed["BTN_RESET"][2] + placed["BTN_RESET"][4] + 12 > placed["FOOTER"][2]:
+        raise SystemExit("요금 리셋 button runs into the footer text")
 
     # surcharge line under the gauge (12 strings, as make_taxi_text_art.py writes them)
     hexc = lambda s: tuple(int(s[i:i + 2], 16) for i in (1, 3, 5)) + (255,)

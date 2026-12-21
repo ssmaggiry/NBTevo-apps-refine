@@ -14,7 +14,7 @@ build:
 build/taxi_sim: tests/taxi_sim.c src/common/taxi_meter.c src/common/taxi_meter.h | build
 	$(CC) $(CFLAGS) -Isrc/common $(filter %.c,$^) -lm -o $@
 
-build/test-taxi-meter: tests/test_taxi_meter.c src/common/taxi_meter.c src/common/taxi_meter.h | build
+build/test-taxi-meter: tests/test_taxi_meter.c src/common/taxi_meter.c src/common/taxi_ride.c src/common/taxi_meter.h | build
 	$(CC) $(CFLAGS) -Isrc/common $(filter %.c,$^) -lm -o $@
 
 build/test-taxi-log: tests/test_taxi_log.c src/common/taxi_log.c src/common/taxi_log.h | build

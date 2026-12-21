@@ -16,7 +16,8 @@ const unsigned taxi_slot_model[TAXI_SLOTS] = {
     TAXI_MODEL_FARE_HI0,                                  /* fare digit 0 (leftmost); 1..5 are slots 10..14 */
     TAXI_MODEL_DIST_HI,
     TAXI_MODEL_DRIVE_HI0, TAXI_MODEL_DRIVE_HI0 + 1, TAXI_MODEL_DRIVE_HI0 + 2,
-    TAXI_MODEL_LOW_HI0, TAXI_MODEL_LOW_HI0 + 1, TAXI_MODEL_LOW_HI0 + 2
+    TAXI_MODEL_LOW_HI0, TAXI_MODEL_LOW_HI0 + 1, TAXI_MODEL_LOW_HI0 + 2,
+    TAXI_MODEL_BTN_RESET
 };
 
 static double clampd(double v, double lo, double hi) { return v < lo ? lo : (v > hi ? hi : v); }
@@ -61,7 +62,10 @@ int taxi_action(taxi_meter *m, unsigned id) {
     case TAXI_ACT_SPORT: taxi_set_sport(m, !m->sport); return 1;
     case TAXI_ACT_RIDE:
         if (m->running) { m->running = 0; m->frame_index = 0; m->frame_accum_s = 0.0; }
-        else { taxi_reset_ride(m); m->running = 1; }
+        else m->running = 1;             /* v1.8.0: continues the fare on screen; 요금 리셋 starts over */
+        return 1;
+    case TAXI_ACT_RESET:
+        if (!m->running) taxi_reset_ride(m);   /* ignored during a ride (the button is drawn dimmed then) */
         return 1;
     default: return 0;
     }
@@ -186,6 +190,7 @@ void taxi_snapshot_build(const taxi_meter *m, taxi_snapshot *s) {
     img[5] = m->running ? TAXI_IMG_BTN_RIDE_STOP : TAXI_IMG_BTN_RIDE_START;
     img[6] = sp ? TAXI_IMG_LBL_WON_SPORT : TAXI_IMG_LBL_WON_NORMAL;
     img[7] = sp ? TAXI_IMG_FOOTER_SPORT : TAXI_IMG_FOOTER_NORMAL;
+    img[45] = m->running ? TAXI_IMG_BTN_RESET_DIM : TAXI_IMG_BTN_RESET;
 
     frac = base_phase ? m->base_progress : m->unit_progress;
     img[8] = (sp ? TAXI_IMG_GAUGE_SPORT : TAXI_IMG_GAUGE_NORMAL) + (unsigned)clampi((int)round_nearest(frac * 20.0), 0, 20);
@@ -239,7 +244,19 @@ void taxi_session_init(taxi_session *s) {
     memset(s, 0, sizeof *s);
     taxi_init(&s->meter);
     s->meter.running = 0;   /* v1.5: the app opens waiting; the ride button starts the meter */
+    s->saved_fare = -1;
 }
+
+int taxi_session_save_due(taxi_session *s, double speed_kmh, int valid) {
+    int was_moving = s->moving;
+    if (!valid) return TAXI_SAVE_NONE;
+    s->moving = finite_number(speed_kmh) && speed_kmh > 0.0;
+    if (!s->meter.running || s->moving) return TAXI_SAVE_NONE;
+    if (was_moving) return TAXI_SAVE_STOP;
+    return s->meter.fare_won != s->saved_fare ? TAXI_SAVE_FARE : TAXI_SAVE_NONE;
+}
+
+void taxi_session_saved(taxi_session *s) { s->saved_fare = s->meter.fare_won; }
 
 int taxi_speed_gate(int kph, int rpm, double *speed_kmh) {
     *speed_kmh = 0.0;

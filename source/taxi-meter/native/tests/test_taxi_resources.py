@@ -52,12 +52,13 @@ class TaxiResourcesTest(unittest.TestCase):
         self.assertTrue(shown <= set(models))
 
     def screen_buttons(self):
-        """The five hit areas on the meter picture (the OPTIONS button has no picture)."""
+        """The six hit areas on the meter picture (the OPTIONS button has no picture)."""
         return [b for b in self.xml.iter("button") if b.get("imageModel")]
 
     def test_buttons_raise_the_actions_the_plugin_handles(self):
         h = header_values()
-        screen = {h[k] for k in ("TAXI_ACT_NIGHT", "TAXI_ACT_LATE", "TAXI_ACT_OUT", "TAXI_ACT_SPORT", "TAXI_ACT_RIDE")}
+        screen = {h[k] for k in ("TAXI_ACT_NIGHT", "TAXI_ACT_LATE", "TAXI_ACT_OUT", "TAXI_ACT_SPORT", "TAXI_ACT_RIDE",
+                                 "TAXI_ACT_RESET")}
         settings = {h["TAXI_ACT_SPORT_LINK"], h["TAXI_ACT_COPY_LOGS"], h["TAXI_ACT_UPDATE"]}
         declared = {int(a.get("id")) for a in self.xml.iter("raAction")}
         pressed = {int(b.get("action")) for b in self.screen_buttons()}
@@ -95,7 +96,8 @@ class TaxiResourcesTest(unittest.TestCase):
         pictures = {int(c.get("model")): box(c) for c in self.xml.iter("image")}
         h = header_values()
         under = {"TAXI_ACT_NIGHT": "TAXI_MODEL_BTN_NIGHT", "TAXI_ACT_LATE": "TAXI_MODEL_BTN_LATE", "TAXI_ACT_OUT": "TAXI_MODEL_BTN_OUT",
-                 "TAXI_ACT_SPORT": "TAXI_MODEL_BTN_SPORT", "TAXI_ACT_RIDE": "TAXI_MODEL_BTN_RIDE"}
+                 "TAXI_ACT_SPORT": "TAXI_MODEL_BTN_SPORT", "TAXI_ACT_RIDE": "TAXI_MODEL_BTN_RIDE",
+                 "TAXI_ACT_RESET": "TAXI_MODEL_BTN_RESET"}
         for button in self.screen_buttons():
             action = int(button.get("action"))
             name = next(n for n in under if h[n] == action)

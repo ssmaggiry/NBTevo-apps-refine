@@ -7,8 +7,9 @@
 extern "C" {
 #endif
 
-/* raAction ids sent by the five on-screen buttons (see TaxiMeter.xml). */
-enum { TAXI_ACT_NIGHT = 41, TAXI_ACT_LATE = 42, TAXI_ACT_OUT = 43, TAXI_ACT_SPORT = 44, TAXI_ACT_RIDE = 45 };
+/* raAction ids sent by the on-screen buttons (see TaxiMeter.xml). v1.8.0: 요금 리셋 (67) next to the ride button. */
+enum { TAXI_ACT_NIGHT = 41, TAXI_ACT_LATE = 42, TAXI_ACT_OUT = 43, TAXI_ACT_SPORT = 44, TAXI_ACT_RIDE = 45,
+       TAXI_ACT_RESET = 67 };
 
 /* Settings page (OPTIONS > 설정): hmiAction 46 opens state 101; its checkboxes raise 47, 48 and 49.
  * Checkboxes follow CarPlay Advanced's menu (raAction + raBoolModel, the plugin sets the tick itself). */
@@ -25,6 +26,7 @@ enum {
     TAXI_MODEL_LBL_DIST = 57, TAXI_MODEL_LBL_DRIVE = 58, TAXI_MODEL_LBL_LOW = 59,
     TAXI_MODEL_FOOTER = 60, TAXI_MODEL_GAUGE = 61, TAXI_MODEL_SPRITE = 62,
     TAXI_MODEL_SURCH = 63, TAXI_MODEL_NEXT_LBL = 64, TAXI_MODEL_NEXT_UNIT = 65,
+    TAXI_MODEL_BTN_RESET = 66,                        /* v1.8.0 */
     TAXI_MODEL_FARE0 = 70, TAXI_MODEL_DIST0 = 75, TAXI_MODEL_DRIVE0 = 80, TAXI_MODEL_LOW0 = 85,
     TAXI_MODEL_HIT = 90, TAXI_MODEL_NEXT_DIG0 = 95,   /* 95..98 */
     TAXI_MODEL_FARE_HI0 = 100,                        /* the leftmost of the six fare digits (the other five are FARE0..4) */
@@ -42,6 +44,7 @@ enum {
     TAXI_IMG_BTN_OUT_OFF = TAXI_IMG_BASE + 14, TAXI_IMG_BTN_OUT_ON = TAXI_IMG_BASE + 15,
     TAXI_IMG_BTN_SPORT_OFF = TAXI_IMG_BASE + 16, TAXI_IMG_BTN_SPORT_ON = TAXI_IMG_BASE + 17,
     TAXI_IMG_BTN_RIDE_STOP = TAXI_IMG_BASE + 20, TAXI_IMG_BTN_RIDE_START = TAXI_IMG_BASE + 21,
+    TAXI_IMG_BTN_RESET = TAXI_IMG_BASE + 22, TAXI_IMG_BTN_RESET_DIM = TAXI_IMG_BASE + 23,   /* v1.8.0: drawn by the layout tool, not in the art */
     TAXI_IMG_LBL_WON_NORMAL = TAXI_IMG_BASE + 30, TAXI_IMG_LBL_WON_SPORT = TAXI_IMG_BASE + 31,
     TAXI_IMG_LBL_DIST = TAXI_IMG_BASE + 32, TAXI_IMG_LBL_DRIVE = TAXI_IMG_BASE + 33, TAXI_IMG_LBL_LOW = TAXI_IMG_BASE + 34,
     TAXI_IMG_FOOTER_NORMAL = TAXI_IMG_BASE + 40, TAXI_IMG_FOOTER_SPORT = TAXI_IMG_BASE + 41,
@@ -88,7 +91,7 @@ typedef struct {
 } taxi_meter;
 
 /* Everything the screen shows, as one image id per slot. taxi_slot_model[i] is the RHMI model for slot i. */
-enum { TAXI_SLOTS = 45 };
+enum { TAXI_SLOTS = 46 };
 extern const unsigned taxi_slot_model[TAXI_SLOTS];
 
 typedef struct {
@@ -131,7 +134,9 @@ const char *taxi_mode_name(int mode);
 
 void taxi_init(taxi_meter *m);
 void taxi_reset_ride(taxi_meter *m);
-int taxi_action(taxi_meter *m, unsigned action_id);      /* 1 if the id is one of 41..45 */
+/* 1 if the id is one of the screen buttons (41..45, 67). v1.8.0: 운행 시작 continues the fare on screen (it no longer
+ * starts from 4,800 won); 요금 리셋 sets the base fare again and works only while the ride is ended. */
+int taxi_action(taxi_meter *m, unsigned action_id);
 void taxi_set_sport(taxi_meter *m, int on);
 double taxi_multiplier(const taxi_meter *m);
 /* valid == 0: no usable speed this step (link lost). The meter pauses (no distance, time or fare) but the
@@ -146,9 +151,25 @@ typedef struct {
     int started;
     unsigned shown[TAXI_SLOTS];
     double readout_s;          /* time of the last update of the "next" readout digits */
+    int moving;                /* v1.8.0: the last valid speed was above 0 */
+    int saved_fare;            /* v1.8.0: the fare at the last save (-1: none yet) */
 } taxi_session;
 
 void taxi_session_init(taxi_session *s);                  /* opens with the ride ended (waiting) */
+
+/* v1.8.0: the ride survives a power-off. The fare, distance, times, progress and surcharge buttons are kept as a few
+ * "key value" lines in the settings folder (the plugin writes them, see taxi_data_write in taxi_log.h). The ride
+ * comes back ended (waiting); 운행 시작 continues from it. */
+enum { TAXI_RIDE_TEXT_MAX = 256 };
+int taxi_ride_format(const taxi_meter *m, char *buf, unsigned size);   /* length, or -1 if it does not fit */
+int taxi_ride_parse(taxi_meter *m, const char *text);                  /* 1 restored; 0 unreadable, m untouched */
+/* While a ride runs: whether it should be saved now. TAXI_SAVE_STOP when the car comes to a stop (speed 0 after
+ * moving), TAXI_SAVE_FARE while it stands and the fare has gone up since the last save (waiting time), 0 otherwise:
+ * never while it drives. valid: as for taxi_tick. taxi_session_saved marks the fare on screen as saved (call it after
+ * any save). */
+enum { TAXI_SAVE_NONE = 0, TAXI_SAVE_FARE = 1, TAXI_SAVE_STOP = 2 };
+int taxi_session_save_due(taxi_session *s, double speed_kmh, int valid);
+void taxi_session_saved(taxi_session *s);
 
 /* What the DME's answers are worth (v1.5). kph -1 = no speed; rpm -1 = engine speed unknown (then the speed
  * is trusted as before). The meter counts only with TAXI_GATE_OK or TAXI_GATE_ENGINE_OFF (speed forced to 0:

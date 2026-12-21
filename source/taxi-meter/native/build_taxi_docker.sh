@@ -29,6 +29,7 @@ CF="-O2 -mno-unaligned-access -Wall -Wextra -Werror"
 # Common C (same sources and flags as build_taxi.sh)
 $GCC -std=c99 -include stddef.h $CF -fPIC -Isrc/common -c src/common/gauge_core.c -o out/core.o
 $GCC -std=c99 -include stddef.h $CF -fPIC -Isrc/common -c src/common/taxi_meter.c -o out/taxi_meter.o
+$GCC -std=c99 -include stddef.h $CF -fPIC -Isrc/common -c src/common/taxi_ride.c -o out/taxi_ride.o
 $GCC -std=c99 -include stddef.h $CF -fPIC -Isrc/common -c src/common/taxi_log.c -o out/taxi_log.o
 $GCC -std=c99 -include stddef.h $CF -fPIC -Isrc/common -c src/common/taxi_update.c -o out/taxi_update.o
 
@@ -48,7 +49,7 @@ done
 # Plugin: bmw::* framework symbols stay undefined (resolved inside HmiMain3D).
 VER=$(head -n 1 VERSION | tr -d "\r ")
 $GXX -std=gnu++98 -D_QNX_SOURCE "-DTAXI_VERSION=\"$VER\"" $CF -fno-exceptions -fPIC -shared -Isrc/common -Isrc/ipc -Isdk \
-    src/plugins/taxi_deck.cpp out/core.o out/taxi_meter.o out/taxi_log.o out/taxi_update.o -Wl,--no-as-needed \
+    src/plugins/taxi_deck.cpp out/core.o out/taxi_meter.o out/taxi_ride.o out/taxi_log.o out/taxi_update.o -Wl,--no-as-needed \
     out/stubs/libAppFramework.A.so out/stubs/libCoreFramework.A.so -lm -lsocket -lstdc++ -lc \
     -Wl,-soname,libTaxiMeter.so -o out/libTaxiMeter.so
 need=$($T-readelf -d out/libTaxiMeter.so | sed -n "s/.*Shared library: \[\(.*\)\]/\1/p" | sort | tr "\n" " ")

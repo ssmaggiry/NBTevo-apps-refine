@@ -159,6 +159,16 @@ int main(void) {
     /* the same package again: the backup gets a new name, nothing is overwritten */
     CHECK(run(version, detail) == TAXI_UPD_OK);
     snprintf(p, sizeof p, "%s/id5/PluginBackups/TaxiMeter-20261208-160000-1/TaxiMeter.xml", base); CHECK(contains(p, "new"));
+    /* v1.7.3: the older backup is removed; other apps' backups and other names stay */
+    snprintf(p, sizeof p, "%s/id5/PluginBackups/TaxiMeter-20261208-160000", base); CHECK(access(p, F_OK) != 0);
+    snprintf(p, sizeof p, "mkdir -p %s/id5/PluginBackups/MhdMaps-20261201-120000 %s/id5/PluginBackups/TaxiMeter-20261101-000000/sub "
+             "&& touch %s/id5/PluginBackups/MhdMaps-20261201-120000/a %s/id5/PluginBackups/TaxiMeter-20261101-000000/sub/b", base, base, base, base);
+    sh(p);
+    CHECK(run(version, detail) == TAXI_UPD_OK && strstr(detail, "2 older backups removed"));
+    snprintf(p, sizeof p, "%s/id5/PluginBackups/TaxiMeter-20261101-000000", base); CHECK(access(p, F_OK) != 0);
+    snprintf(p, sizeof p, "%s/id5/PluginBackups/TaxiMeter-20261208-160000-1", base); CHECK(access(p, F_OK) != 0);
+    snprintf(p, sizeof p, "%s/id5/PluginBackups/TaxiMeter-20261208-160000/TaxiMeter.xml", base); CHECK(contains(p, "new"));  /* the name was free again */
+    snprintf(p, sizeof p, "%s/id5/PluginBackups/MhdMaps-20261201-120000/a", base); CHECK(access(p, F_OK) == 0);
 
     /* v1.7.2: where the package can be on the stick */
     make_installed();                                   /* the old name, as v1.7.1 and before wanted it */

@@ -59,10 +59,110 @@ static void test_ride_button(void) {
     snap(&m, &s);
     CHECK(s.image[5] == TAXI_IMG_BTN_RIDE_START);
     { double d = m.dist_m; run(&m, 60, 10); CHECK(m.dist_m == d); }
-    taxi_action(&m, TAXI_ACT_RIDE);
-    CHECK(m.running && m.dist_m == 0.0 && m.fare_won == 4800);
+    {   /* v1.8.0: starting again goes on from the fare on screen */
+        int fare = m.fare_won; double d = m.dist_m;
+        taxi_action(&m, TAXI_ACT_RIDE);
+        CHECK(m.running && m.dist_m == d && m.fare_won == fare);
+    }
     snap(&m, &s);
-    CHECK(s.image[5] == TAXI_IMG_BTN_RIDE_STOP);
+    CHECK(s.image[5] == TAXI_IMG_BTN_RIDE_STOP && s.image[45] == TAXI_IMG_BTN_RESET_DIM);
+}
+
+static void test_reset_button(void) {
+    taxi_meter m; taxi_snapshot s;
+    taxi_init(&m);
+    taxi_action(&m, TAXI_ACT_OUT);
+    run(&m, 60, 200);
+    CHECK(m.fare_won > 4800);
+    CHECK(taxi_action(&m, TAXI_ACT_RESET));          /* during a ride: ignored */
+    CHECK(m.running && m.fare_won > 4800 && m.dist_m > 0.0);
+    taxi_action(&m, TAXI_ACT_RIDE);                  /* end the ride */
+    snap(&m, &s);
+    CHECK(s.image[45] == TAXI_IMG_BTN_RESET);
+    taxi_action(&m, TAXI_ACT_RESET);
+    CHECK(!m.running && m.fare_won == 4800 && m.dist_m == 0.0 && m.drive_s == 0.0 && m.low_s == 0.0 &&
+          m.unit_progress == 0.0 && m.base_progress == 0.0);
+    CHECK(m.out);                                    /* the surcharge buttons stay as they are */
+    taxi_action(&m, TAXI_ACT_RIDE);
+    run(&m, 60, 20);
+    CHECK(m.running && m.fare_won == 5100 && m.dist_m > 330.0 && m.dist_m < 340.0);   /* 1.2x, no base distance */
+}
+
+static void test_ride_save_and_restore(void) {
+    taxi_meter m, r; char text[TAXI_RIDE_TEXT_MAX], bad[TAXI_RIDE_TEXT_MAX]; int n;
+    taxi_init(&m);
+    taxi_action(&m, TAXI_ACT_LATE);
+    taxi_action(&m, TAXI_ACT_SPORT);
+    run(&m, 47, 600);
+    run(&m, 0, 17);
+    n = taxi_ride_format(&m, text, sizeof text);
+    CHECK(n > 0 && n < (int)sizeof text);
+    CHECK(taxi_ride_format(&m, text, 20) == -1);
+    taxi_ride_format(&m, text, sizeof text);
+    taxi_init(&r);
+    CHECK(taxi_ride_parse(&r, text));
+    CHECK(!r.running && r.fare_won == m.fare_won && r.late && !r.night && !r.out && r.sport && !r.fx_active);
+    CHECK(fabs(r.dist_m - m.dist_m) < 0.001 && fabs(r.drive_s - m.drive_s) < 0.001 && fabs(r.low_s - m.low_s) < 0.001);
+    CHECK(fabs(r.unit_progress - m.unit_progress) < 1e-6 && fabs(r.base_progress - m.base_progress) < 1e-6);
+    {   /* the restored ride goes on exactly like the original one */
+        r.running = 1;
+        run(&m, 33, 300); run(&r, 33, 300);
+        CHECK(r.fare_won == m.fare_won);
+    }
+    {   /* anything odd: nothing restored, the meter untouched */
+        static const char *const broken[] = {
+            "", "taxi-ride 2\nfare 5000\n", "fare 5000\n",
+            "taxi-ride 1\nfare 5000\ndist_m 1\ndrive_s 1\nlow_s 1\nbase 0\nunit 0\nnight 0\nlate 0\nout 0\n",   /* no sport */
+            "taxi-ride 1\nfare 5050\ndist_m 1\ndrive_s 1\nlow_s 1\nbase 0\nunit 0\nnight 0\nlate 0\nout 0\nsport 0\n",
+            "taxi-ride 1\nfare 4700\ndist_m 1\ndrive_s 1\nlow_s 1\nbase 0\nunit 0\nnight 0\nlate 0\nout 0\nsport 0\n",
+            "taxi-ride 1\nfare 5000\ndist_m -1\ndrive_s 1\nlow_s 1\nbase 0\nunit 0\nnight 0\nlate 0\nout 0\nsport 0\n",
+            "taxi-ride 1\nfare 5000\ndist_m nan\ndrive_s 1\nlow_s 1\nbase 0\nunit 0\nnight 0\nlate 0\nout 0\nsport 0\n",
+            "taxi-ride 1\nfare 5000\ndist_m 1\ndrive_s 1\nlow_s 1\nbase 0\nunit 1\nnight 0\nlate 0\nout 0\nsport 0\n",
+            "taxi-ride 1\nfare 5000\ndist_m 1\ndrive_s 1\nlow_s 1\nbase 0\nunit 0\nnight 1\nlate 1\nout 0\nsport 0\n",
+            "taxi-ride 1\nfare 5000\ndist_m 1\ndrive_s 1\nlow_s 1\nbase 0\nunit 0\nnight 2\nlate 0\nout 0\nsport 0\n",
+            "taxi-ride 1\nfare 5000\ndist_m 1x\ndrive_s 1\nlow_s 1\nbase 0\nunit 0\nnight 0\nlate 0\nout 0\nsport 0\n",
+            "taxi-ride 1\nfare 5000\ndist_m 1\ndrive_s 1\nlow_s 1\nbase 0\nunit 0\nnight 0\nlate 0\nout 0\nsport 0\nfare 99999900\n",
+            0 };
+        int i;
+        for (i = 0; broken[i]; ++i) {
+            taxi_init(&r); r.fare_won = 7700;
+            CHECK(!taxi_ride_parse(&r, broken[i]) && r.fare_won == 7700 && r.running);
+        }
+        CHECK(!taxi_ride_parse(&r, 0));
+        /* CRLF, blank lines and keys a later version may add are fine */
+        snprintf(bad, sizeof bad, "taxi-ride 1\r\nfare 123400\r\n\nextra 5\ndist_m 1\ndrive_s 2\nlow_s 3\nbase 1\nunit 0.5\n"
+                                  "night 0\nlate 0\nout 1\nsport 0");
+        taxi_init(&r);
+        CHECK(taxi_ride_parse(&r, bad) && r.fare_won == 123400 && r.out && r.unit_progress == 0.5 && !r.running);
+    }
+}
+
+static void test_save_points(void) {
+    taxi_session s; double t = 0.0; int i, stops = 0, fares = 0, due;
+    taxi_session_init(&s);
+    CHECK(s.saved_fare == -1);
+    CHECK(taxi_session_save_due(&s, 0, 1) == TAXI_SAVE_NONE);          /* waiting: nothing to save */
+    taxi_action(&s.meter, TAXI_ACT_RIDE);
+    taxi_session_saved(&s);                                            /* the plugin saves on the button */
+    CHECK(taxi_session_save_due(&s, 0, 1) == TAXI_SAVE_NONE);
+    for (i = 0; i < 3000; ++i) {                                       /* 5 min of driving: never saved */
+        t += 0.1; taxi_session_tick(&s, t, 50, 1);
+        CHECK(taxi_session_save_due(&s, 50, 1) == TAXI_SAVE_NONE);
+    }
+    CHECK(taxi_session_save_due(&s, 0, 0) == TAXI_SAVE_NONE);          /* a lost sample says nothing */
+    t += 0.1; taxi_session_tick(&s, t, 0, 1);
+    CHECK(taxi_session_save_due(&s, 0, 1) == TAXI_SAVE_STOP);          /* the car stops */
+    taxi_session_saved(&s);
+    for (i = 0; i < 1200; ++i) {                                       /* stands 2 min: once per 100 won */
+        t += 0.1; taxi_session_tick(&s, t, 0, 1);
+        due = taxi_session_save_due(&s, 0, 1);
+        if (due == TAXI_SAVE_STOP) ++stops;
+        if (due == TAXI_SAVE_FARE) { ++fares; taxi_session_saved(&s); }
+    }
+    CHECK(stops == 0 && fares == 4);                                   /* 30 s per 100 won */
+    CHECK(s.saved_fare == s.meter.fare_won);
+    taxi_action(&s.meter, TAXI_ACT_RIDE);                              /* ended: nothing more */
+    CHECK(taxi_session_save_due(&s, 30, 1) == TAXI_SAVE_NONE && taxi_session_save_due(&s, 0, 1) == TAXI_SAVE_NONE);
 }
 
 static void test_digits(void) {
@@ -371,6 +471,9 @@ int main(void) {
     test_multiplier_combinations();
     test_low_speed_time_fare();
     test_ride_button();
+    test_reset_button();
+    test_ride_save_and_restore();
+    test_save_points();
     test_digits();
     test_sport_transform_and_horse();
     test_gauge_and_remaining_distance();
