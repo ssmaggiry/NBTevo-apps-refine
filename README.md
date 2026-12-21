@@ -5,7 +5,7 @@ BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
 
 | 앱 | 폴더 | 최신 버전 |
 |---|---|---|
-| 택시 미터기 (TaxiMeter) | [`source/taxi-meter/`](source/taxi-meter/) | [v1.8.0](releases/taxi-meter/) |
+| 택시 미터기 (TaxiMeter) | [`source/taxi-meter/`](source/taxi-meter/) | [v1.8.0](../../releases/tag/taxi-meter-v1.8.0) |
 | MHD+ Suite Refine (MhdMaps) | [`source/mhd-suite-refine/`](source/mhd-suite-refine/) | [v1.5.4](../../releases/tag/mhd-suite-refine-v1.5.4) |
 
 ## 설치는 Windows 인스톨러로
