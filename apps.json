@@ -41,7 +41,6 @@
       "ssh_install": "carplay-advanced",
       "usb_name": "CPA_Refine_v{version}",
       "usb_hint": "CPA_own v1.7에서 처음 올릴 때만: USB의 폴더 이름을 CPA_own_v1.8로 바꾸세요 (다음부터는 그대로)",
-      "dev_only": true,
       "note": "인스톨러(v1.2.0~)로 설치하거나, 차의 CarPlay Advanced 메뉴에서 USB로 설치·업데이트"
     },
     {

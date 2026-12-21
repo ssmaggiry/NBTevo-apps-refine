@@ -7,6 +7,7 @@ BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
 |---|---|---|
 | 택시 미터기 (TaxiMeter) | [`source/taxi-meter/`](source/taxi-meter/) | [v1.8.0](../../releases/tag/taxi-meter-v1.8.0) |
 | MHD+ Suite Refine (MhdMaps) | [`source/mhd-suite-refine/`](source/mhd-suite-refine/) | [v1.5.4](../../releases/tag/mhd-suite-refine-v1.5.4) |
+| CPA Refine (CarPlay 길 안내 → HUD, **G30 전용**) | (배포본만) | [v1.3.5](../../releases/tag/cpa-refine-v1.3.5) |
 
 ## 설치는 Windows 인스톨러로
 [Releases](../../releases)의 **`NBTevo-Installer.exe`** 하나로 앱 설치·업데이트·이전 버전으로 롤백·제거·헤드유닛 재시작, 원하는 버전을 PC·USB에 저장(USB 업데이트용)까지 할 수 있습니다.
@@ -93,6 +94,28 @@ sh tests/run.sh               # 로그·USB 업데이트 모듈 테스트 (gcc�
 sh build_refine_docker.sh     # ARM 빌드(플러그인 + 워커 2개) → deploy/ = MhdMaps/ + SHA256SUMS + README_ko.txt
 ```
 자세한 내용은 [`source/mhd-suite-refine/README_KO.md`](source/mhd-suite-refine/README_KO.md)를 보세요.
+
+## CPA Refine (CarPlay 길 안내 → HUD)
+> **BMW G30 전용** (NBTEvo_ID5_2403, 이더넷 KOMBI, 순정 HUD). 다른 차·다른 펌웨어에는 설치하지 마세요.
+
+CarPlay 내비의 길 안내(회전 그림, 거리, 도로명)를 순정 HUD에 보여 주는 CarPlayMenu 플러그인입니다. 목적지 없이 달릴 때도 CarPlay 안내음(카메라·방지턱)이 나오고, 경로 안내가 없을 때는 HUD에 지금 듣는 곡(커버·곡목·아티스트·진행 바)을 보여 줍니다(HUD 위젯, 메뉴에서 끌 수 있음).
+기반은 CPA_own v2.0(PirouetteFlip, 원본 st1ng nbtevo-carplay-advanced)이며, 라이선스는 PolyForm Noncommercial 1.0.0입니다(zip 안의 `LICENSE`, `NOTICE`). 판매 금지.
+
+### 내려받기
+[Releases](../../releases)에서 `cpa-refine-v<버전>.zip`을 받아 압축을 풉니다(같은 파일이 [`releases/cpa-refine/`](releases/cpa-refine/)에도 있습니다).
+```
+CPA_Refine_v1.3.5/
+├─ plugin/              앱 파일
+├─ carplay-advanced.sh  설치 스크립트
+├─ SHA256SUMS, VERSION.txt, LICENSE, NOTICE
+└─ README_ko.txt        설치·업데이트 안내
+```
+
+### 설치·업데이트
+- 인스톨러(v1.2.0~): [연결] → CPA Refine [설치]. 설치 스크립트를 SSH로 실행합니다.
+- USB: 압축을 푼 폴더를 그대로 USB 맨 위에 넣고, CarPlay를 연결한 상태에서 **Media/Radio > CarPlay Advanced > Update & Logs > USB에서 업데이트 설치**. 모든 파일을 SHA256SUMS와 비교한 뒤 설치하고, 성공하면 헤드유닛이 저절로 다시 시작합니다(주차 상태에서).
+- 차에 CPA_own v1.7이 있을 때 처음 한 번만 폴더 이름을 `CPA_own_v1.8`로 바꿔 넣으세요.
+- 자세한 메뉴 설명과 되돌리기 방법은 zip 안의 `README_ko.txt`를 보세요.
 
 ## 크레딧
 화면·통신 공통 코드 일부와 MHD+ Suite Refine은 [iDriveDeck](https://github.com/inotbarnacle/iDriveDeck)(MIT 라이선스)에서 가져왔습니다 → [`source/taxi-meter/LICENSE-iDriveDeck.txt`](source/taxi-meter/LICENSE-iDriveDeck.txt), [`source/mhd-suite-refine/LICENSE`](source/mhd-suite-refine/LICENSE)
