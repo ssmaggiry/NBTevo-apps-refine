@@ -4,10 +4,11 @@
 #   git clone https://github.com/luka-dev/qnx65-armv7-toolchain.git ~/qnx65
 #   (cd ~/qnx65 && ./host-scripts/qnx-run.sh build 4.9)
 #   sh build_refine_docker.sh
-# Result:
-#   deploy/MhdMaps/          files to copy over Plugins/MhdMaps by WinSCP (first time, from v1.4 or the original)
-#   deploy/MhdMaps_update/   put this folder at the top of a USB stick for OPTIONS > USB에서 업데이트 설치
-# The iDriveDeck workers (mhd-maps-qnx, exhaust-flap-worker-qnx) are not built here: the installed ones are kept.
+# Result (v1.5.4, the common release structure): deploy/ = MhdMaps/ + SHA256SUMS + README_ko.txt
+#   MhdMaps/ goes over Plugins/MhdMaps by WinSCP (first install); deploy/ as it is onto a USB stick for
+#   OPTIONS > USB에서 업데이트 설치.
+# v1.5.4: the two workers (mhd-maps-qnx, exhaust-flap-worker-qnx) are built here from the iDriveDeck sources in
+# src/workers (MIT, unchanged), so MhdMaps no longer needs iDriveDeck on the car.
 set -eu
 cd "$(dirname "$0")"                          # mhd-suite-refine, mounted as /src
 IMG="${QNX_IMAGE:-qnx65-armv7-toolchain:4.9}"
@@ -24,6 +25,13 @@ CF="-O2 -mno-unaligned-access -Wall -Wextra -Werror"
 
 $GCC -std=c99 -include stddef.h $CF -fPIC -Isrc/common -c src/common/mhd_log.c -o out/mhd_log.o
 $GCC -std=c99 -include stddef.h $CF -fPIC -Isrc/common -c src/common/mhd_update.c -o out/mhd_update.o
+
+# Workers (iDriveDeck sources, same flags as its build.sh): DME map / Max Cooling and the exhaust flap
+$GCC -std=c99 -include stddef.h $CF -Isrc/common -c src/common/gauge_core.c -o out/gauge_core.o
+for w in mhd_maps:mhd-maps-qnx exhaust_flap:exhaust-flap-worker-qnx; do
+  $GCC -std=c99 -include stddef.h $CF -Isrc/common src/workers/${w%%:*}_worker.c out/gauge_core.o \
+      src/common/diag_link.c src/common/most/*.c -lm -lsocket -o out/${w#*:}
+done
 
 # Empty stand-ins carrying only the framework sonames (same NEEDED list as the iDriveDeck plugins);
 # on the car the real libraries, already loaded by HmiMain3D, are used.
@@ -46,6 +54,10 @@ echo "== load check =="
 bad=0
 $T-readelf -h out/libMhdMaps.so | grep -E "Class|Machine"
 echo "   NEEDED: $need"
+for f in out/mhd-maps-qnx out/exhaust-flap-worker-qnx; do
+  echo "-- $f: $($T-readelf -h "$f" | grep -E "Class|Machine" | tr -s " " | tr "\n" " ")"
+  $T-readelf -h "$f" | grep -q "Machine:.*ARM" || { echo "   FAIL $f is not ARM"; bad=1; }
+done
 echo "-- framework symbols left for HmiMain3D to resolve: $($T-nm -D -u out/libMhdMaps.so | grep -c "_ZN3bmw" || true)"
 $T-nm -D --defined-only out/libMhdMaps.so | grep -q " pluginAppInfo$" && echo "-- pluginAppInfo exported" || { echo "pluginAppInfo missing" >&2; exit 1; }
 for v in $($T-readelf -V out/libMhdMaps.so | grep -oE "(GLIBCXX|CXXABI)_[0-9.]+" | sort -u); do
@@ -58,10 +70,11 @@ done
 chown -R "$HOST_UID:$HOST_GID" out
 '
 
-# Install folder and USB update package
-rm -rf deploy; mkdir -p deploy/MhdMaps deploy/MhdMaps_update/MhdMaps
-for d in deploy/MhdMaps deploy/MhdMaps_update/MhdMaps; do
-  cp out/libMhdMaps.so plugin/MhdMaps.xml plugin/MhdMaps.manifest plugin/MhdMaps_ALL_Images.zip plugin/VERSION "$d"/
-done
-(cd deploy/MhdMaps_update && sha256sum MhdMaps/* > SHA256SUMS && sha256sum -c SHA256SUMS)
-echo "ready: deploy/MhdMaps (WinSCP) and deploy/MhdMaps_update (USB), version $(head -n 1 plugin/VERSION)"
+# v1.5.4: deploy/ itself is the package (MhdMaps/ + SHA256SUMS + README_ko.txt)
+rm -rf deploy; mkdir -p deploy/MhdMaps
+cp out/libMhdMaps.so out/mhd-maps-qnx out/exhaust-flap-worker-qnx plugin/MhdMaps.xml plugin/MhdMaps.manifest \
+   plugin/MhdMaps_ALL_Images.zip plugin/VERSION deploy/MhdMaps/
+chmod 755 deploy/MhdMaps/mhd-maps-qnx deploy/MhdMaps/exhaust-flap-worker-qnx
+(cd deploy && sha256sum MhdMaps/* > SHA256SUMS && sha256sum -c SHA256SUMS)
+python3 make_packages.py --readme "$(head -n 1 plugin/VERSION | tr -d '\r ')" > deploy/README_ko.txt
+echo "ready: deploy/ (MhdMaps/ + SHA256SUMS + README_ko.txt), version $(head -n 1 plugin/VERSION)"

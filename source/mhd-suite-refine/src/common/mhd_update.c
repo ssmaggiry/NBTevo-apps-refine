@@ -128,8 +128,8 @@ void mhd_read_version(const char *dir, char *out, unsigned size) {
 }
 
 static const char *const kRequired[] = {"libMhdMaps.so", "MhdMaps.xml", "MhdMaps.manifest", "MhdMaps_ALL_Images.zip", 0};
-/* May be in the package; when not, the installed copy is carried over (the workers come from iDriveDeck,
- * gateway-ip.txt from its installer). */
+/* v1.5.4 packages carry their own workers (built from the iDriveDeck sources in src/workers, so MhdMaps also runs
+ * without iDriveDeck). A package without them (v1.5.3 and earlier) still keeps the installed ones; gateway-ip.txt is always kept. */
 static const char *const kOptional[] = {"mhd-maps-qnx", "exhaust-flap-worker-qnx", 0};
 static const char *const kCarry[] = {"mhd-maps-qnx", "exhaust-flap-worker-qnx", "gateway-ip.txt", 0};
 enum { MAX_FILES = 12 };
@@ -226,6 +226,42 @@ static void remove_tree(const char *dir, const entry *e, int n) {   /* only the 
     int i;
     for (i = 0; i < n; ++i) { fmt(p, sizeof p, "%s/%s", dir, e[i].name); unlink(p); }
     rmdir(dir);
+}
+
+/* v1.5.4: after a good install only the newest backup (the version just replaced) stays in PluginBackups: the older
+ * MhdMaps-<time> folders are removed (until v1.5.3 every update left one there for good). Only folders named
+ * MhdMaps-... are touched, and only the files and folders inside them (two levels: a plugin folder is flat). */
+static void rm_rf(const char *dir, int depth) {
+    DIR *d = opendir(dir);
+    struct dirent *de;
+    char p[700];
+    if (d) {
+        while ((de = readdir(d)) != 0) {
+            if (!strcmp(de->d_name, ".") || !strcmp(de->d_name, "..")) continue;
+            fmt(p, sizeof p, "%s/%s", dir, de->d_name);
+            if (is_dir(p)) { if (depth < 2) rm_rf(p, depth + 1); }
+            else unlink(p);
+        }
+        closedir(d);
+    }
+    rmdir(dir);
+}
+static int prune_backups(const char *backups, const char *keep) {
+    DIR *d = opendir(backups);
+    struct dirent *de;
+    char names[64][128], p[700];
+    int n = 0, i, gone = 0;
+    if (!d) return 0;
+    while ((de = readdir(d)) != 0 && n < 64)
+        if (!strncmp(de->d_name, "MhdMaps-", 8) && strlen(de->d_name) < sizeof names[0]) fmt(names[n++], sizeof names[0], "%s", de->d_name);
+    closedir(d);
+    for (i = 0; i < n; ++i) {
+        fmt(p, sizeof p, "%s/%s", backups, names[i]);
+        if (!strcmp(p, keep) || !is_dir(p)) continue;
+        rm_rf(p, 0);
+        if (!is_dir(p)) ++gone;
+    }
+    return gone;
 }
 
 /* v1.5.3: the package is any folder holding SHA256SUMS and MhdMaps/VERSION, at the stick's top or up to two folders
@@ -404,6 +440,8 @@ mhd_update_result mhd_update_from_usb(const mhd_update_paths *p, char *version, 
         return MHD_UPD_SWAP;
     }
     mhd_read_version(live, version, version_size);
-    fmt(detail, detail_size, "installed %s from %s; previous version in %s", version, pkg, backup);
+    i = prune_backups(p->backups, backup);
+    fmt(detail, detail_size, "installed %s from %s; previous version in %s; %d older backup%s removed", version, pkg, backup,
+        i, i == 1 ? "" : "s");
     return MHD_UPD_OK;
 }

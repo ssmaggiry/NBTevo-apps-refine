@@ -3,15 +3,15 @@
 /* MHD+ Suite Refine (MhdMaps) update from a USB stick, run by the plugin (no SSH, no root). Adapted from
  * TaxiMeter's taxi_update (same author). Plain C99 + POSIX, host-tested.
  *
- * The stick holds, at its top (or one level down, as a zip unpacks):
- *   MhdMaps_update/SHA256SUMS     "<sha256>  MhdMaps/<file>" for every file below
- *   MhdMaps_update/MhdMaps/       libMhdMaps.so MhdMaps.xml MhdMaps.manifest MhdMaps_ALL_Images.zip VERSION,
- *                                 optionally mhd-maps-qnx and exhaust-flap-worker-qnx
+ * The stick holds a folder (any name, at its top or up to two levels down; the highest VERSION wins) with:
+ *   SHA256SUMS     "<sha256>  MhdMaps/<file>" for every file below
+ *   MhdMaps/       libMhdMaps.so MhdMaps.xml MhdMaps.manifest MhdMaps_ALL_Images.zip VERSION,
+ *                  mhd-maps-qnx and exhaust-flap-worker-qnx (always from v1.5.4; optional for older packages)
  * Nothing on the head unit changes unless every check passes: every required file listed and present, no other
  * names, every SHA-256 equal, the binaries 32-bit ARM ELF, the manifest names MhdMaps with connector 103.
  * Then: copy to <data>/stage, hash again, carry over the installed workers and gateway-ip.txt when the package has
  * none, move the live folder to PluginBackups/MhdMaps-<time>, move the stage into Plugins. If the last move fails the
- * backup goes back. */
+ * backup goes back. v1.5.4: after a good install only that newest MhdMaps-<time> backup is kept. */
 
 #ifdef __cplusplus
 extern "C" {
