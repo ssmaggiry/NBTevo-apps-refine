@@ -1,0 +1,41 @@
+# Deletes one GitHub Release and its tag. Actions > Delete release > Run workflow.
+#   tag:     the release's exact tag, e.g. cpa-refine-v1.3.5
+#   confirm: the same tag again
+# Nothing else is touched: the zip in releases/ and the other releases stay. It cannot be undone.
+name: Delete release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "tag of the release to delete, <app>-v<version>"
+        required: true
+      confirm:
+        description: "the same tag again"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-release
+  cancel-in-progress: false
+
+jobs:
+  delete:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      TAG: ${{ inputs.tag }}
+      CONFIRM: ${{ inputs.confirm }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Check inputs
+        run: |
+          [ "$TAG" = "$CONFIRM" ] || { echo "tag and confirm differ" >&2; exit 1; }
+          echo "$TAG" | grep -Eq '^[a-z0-9-]+-v[0-9][0-9A-Za-z._-]*$' || { echo "tag must look like <app>-v<version>" >&2; exit 1; }
+          gh release view "$TAG" --json tagName,name,targetCommitish,assets --jq '.tagName, .targetCommitish, (.assets[] | .name + " " + .digest)'
+
+      - name: Delete the release and its tag
+        run: gh release delete "$TAG" --yes --cleanup-tag
