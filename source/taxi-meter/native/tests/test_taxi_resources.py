@@ -85,9 +85,36 @@ class TaxiResourcesTest(unittest.TestCase):
         for c in page[0].iter("checkbox"):
             self.assertIn(int(c.get("model")), bools)
         texts = {int(m.get("id")) for m in self.xml.iter("raDataModel")}
-        self.assertIn(h["TAXI_TEXT_STATUS"], texts)
+        self.assertEqual(texts, {h["TAXI_TEXT_STATUS"], h["TAXI_TEXT_VERSION"]})
+        # v1.8.1: a page shows six rows; the owner's order: three checkboxes, the message line (empty at rest), notice, version
+        rows = [(c.tag, int(c.get("model") or c.get("action"))) for c in page[0].find("components")]
+        self.assertEqual(rows, [("checkbox", h["TAXI_BOOL_SPORT_LINK"]), ("checkbox", h["TAXI_BOOL_COPY_LOGS"]),
+                                ("checkbox", h["TAXI_BOOL_UPDATE"]), ("label", h["TAXI_TEXT_STATUS"]),
+                                ("button", h["TAXI_ACT_NOTICE"]), ("label", h["TAXI_TEXT_VERSION"])])
         ids = [int(c.get("id")) for c in self.xml.iter() if c.get("id") and c.tag in ("image", "button", "checkbox", "label")]
         self.assertEqual(len(ids), len(set(ids)), "component ids must be unique")
+
+    def test_notice_page_opens_from_the_settings(self):
+        h = header_values()
+        go = {int(a.get("id")): int(a.get("target")) for a in self.xml.iter("hmiAction")}
+        self.assertEqual(go[h["TAXI_ACT_NOTICE"]], h["TAXI_STATE_NOTICE"])
+        page = [s for s in self.xml.iter("hmiState") if int(s.get("id")) == h["TAXI_STATE_NOTICE"]]
+        self.assertEqual(len(page), 1)
+        self.assertEqual(int(page[0].get("parentId")), h["TAXI_STATE_SETTINGS"])
+        self.assertEqual([int(c.get("model")) for c in page[0].iter("image")], [h["TAXI_MODEL_NOTICE"]])
+        ids = [int(a.get("id")) for a in self.xml.iter() if a.tag in ("hmiAction", "raAction")]
+        self.assertEqual(len(ids), len(set(ids)))
+        models = [int(m.get("id")) for m in self.xml.iter() if m.tag in ("imageIdModel", "raBoolModel", "raDataModel")]
+        self.assertEqual(len(models), len(set(models)))
+
+    def test_messages_fit_the_settings_line(self):
+        # about 36 characters fit; %s: a version such as 10.10.10, %d: up to two digits
+        src = read("src", "plugins", "taxi_deck.cpp")
+        texts = re.findall(r'(?:status\(|snprintf\(text, sizeof text, )"([^"]*)"', src[src.index("bool onSportLink"):src.index("public:")])
+        self.assertGreater(len(texts), 12)
+        for t in texts:
+            if not t.startswith(("TaxiMeter v", "%s (")):
+                self.assertLessEqual(len(t.replace("%s", "10.10.10").replace("%d", "9")), 36, t)
 
     def test_each_button_sits_on_its_picture(self):
         def box(comp):

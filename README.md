@@ -5,7 +5,7 @@ BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
 
 | 앱 | 폴더 | 최신 버전 |
 |---|---|---|
-| 택시 미터기 (TaxiMeter) | [`source/taxi-meter/`](source/taxi-meter/) | [v1.8.0](../../releases/tag/taxi-meter-v1.8.0) |
+| 택시 미터기 (TaxiMeter) | [`source/taxi-meter/`](source/taxi-meter/) | [v1.8.1](../../releases/tag/taxi-meter-v1.8.1) |
 | MHD+ Suite Refine (MhdMaps) | [`source/mhd-suite-refine/`](source/mhd-suite-refine/) | [v1.5.4](../../releases/tag/mhd-suite-refine-v1.5.4) |
 | CPA Refine (CarPlay 길 안내 → HUD, **G30 전용**) | (배포본만) | [v1.3.6](../../releases/tag/cpa-refine-v1.3.6) |
 
@@ -54,6 +54,8 @@ ENET 케이블을 연결하고 Bavarian SSH로 SSH를 연 뒤 실행하세요. �
 한국 택시 미터기처럼 요금·거리·시간을 보여 주는 장난용 앱입니다. 차속은 진단 통로로 1초에 한 번 읽고, 드라이브 모드(SPORT 계열)에 따라 할증을 자동으로 켤 수 있습니다.
 
 v1.8.0부터 헤드유닛을 꺼도 마지막 요금·거리·시간을 기억하고, 다시 켜서 **운행 시작**을 누르면 그 요금에서 이어 갑니다. 처음부터 다시 세려면 운행을 끝낸 뒤 운행 버튼 오른쪽의 **요금 리셋**을 누릅니다(운행 중에는 흐리게 보이고 동작하지 않음).
+
+v1.8.1에서 바뀐 점: 설정 화면에 **유상 운송 금지 안내**(여객자동차 운수사업법 제90조)를 넣고 드라이브 모드 표시 줄을 뺐습니다. 로그는 최근 3번 시동분만 남기고, USB에 이미 있는 로그는 다시 복사하지 않습니다.
 
 내려받기: [`releases/taxi-meter/`](releases/taxi-meter/) 또는 [Releases](../../releases)의 `taxi-meter-v<버전>.zip`. 설치·업데이트는 [위 공통 안내](#설치업데이트삭제-세-앱-공통)를 따릅니다.
 
