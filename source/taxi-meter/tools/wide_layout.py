@@ -125,6 +125,46 @@ def reset_button(size, enabled, px):
     return im
 
 
+NOTICE_LINES = [[("면허 없이 유상으로 승객을 운송한 자는", 0)],
+                [("“여객자동차 운수사업법 제90조 1호, 8호”에 따라", 0)],
+                [("2년 이하의 징역", 1), (" 또는 ", 0), ("2천만 원 이하의 벌금", 1), ("에", 0)],
+                [("처해질 수 있습니다.", 0)]]
+NOTICE_END = "철컹철컹…"
+
+
+def notice_page(size):
+    """v1.8.1 유상 운송 금지 안내: the page's text as one clear picture (the car reads Korean sent at run time as Latin-1).
+    The owner's wording and layout (2026-12-22); the page's title is the state's own text."""
+    w, hh = size
+    bold = next(p for p in FONT_CANDS if os.path.exists(p))
+    regular = bold.replace("Bold", "Regular")
+    if not os.path.exists(regular):
+        regular = bold
+    def kr(path, px):
+        if path.endswith(".ttc"):
+            for i in range(8):
+                try:
+                    f = ImageFont.truetype(path, px * SS, index=i)
+                except OSError:
+                    break
+                if "KR" in " ".join(f.getname()):
+                    return f
+        return ImageFont.truetype(path, px * SS)
+    fonts = [kr(regular, 38), kr(bold, 38)]
+    cols = [(238, 238, 238, 255), (255, 180, 60, 255)]
+    im = Image.new("RGBA", (w * SS, hh * SS), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    for n, parts in enumerate(NOTICE_LINES):
+        x = 28 * SS
+        for text, hot in parts:
+            d.text((x, (76 + 66 * n) * SS), text, font=fonts[hot], fill=cols[hot], anchor="ls")
+            x += d.textlength(text, font=fonts[hot])
+        if x > (w - 16) * SS:
+            raise SystemExit("notice page: a line is too wide")
+    d.text(((w - 28) * SS, (hh - 28) * SS), NOTICE_END, font=fonts[1], fill=cols[1], anchor="rs")
+    return im.resize((w, hh), Image.LANCZOS)
+
+
 def wide(h, comps, zin, shift, need):
     art = lambda iid: Image.open(io.BytesIO(zin.read(f"{iid - shift}.png"))).convert("RGBA")
     base = h["TAXI_IMG_BASE"]

@@ -3,7 +3,7 @@
 
   python3 tests/test_taxi_worker.py build/taxi-worker-host
 
-Checks: one speed read per second and the connection given back after each one, a taxi_frame per second,
+Checks: one speed read per second (engine speed every 5 s, v1.8.1) and the connection given back after each one, a taxi_frame per second,
 BUSY while another app holds the diagnostic lease (127.0.0.1:42861), DOWN with no gateway, and the MOST watch
 (no DSI on a PC: "no access", drive mode / gear stay unknown). v1.7.0: the DME probe and mode.txt are gone.
 """
@@ -124,6 +124,9 @@ def main():
         with gw.lock:
             pids = [t for t, e, u in gw.requests if e == 0x12 and u == b"\x01\x0d"]
             conns = gw.connections
+        with gw.lock:
+            rpms = [t for t, e, u in gw.requests if e == 0x12 and u == b"\x01\x0c"]
+        check(len(rpms) == 2 and rpms[1] - rpms[0] > 4.5, f"steady speed: engine speed asked every 5 s ({len(rpms)} in {pids[-1] - pids[0]:.1f} s)")
         gaps = [b - a for a, b in zip(pids, pids[1:])]
         check(gaps and min(gaps) > 0.8, f"speed asked about once a second (min gap {min(gaps):.2f} s)")
         check(conns >= len(pids) - 1, f"connection given back after every cycle ({conns} connects, {len(pids)} reads)")
@@ -139,12 +142,33 @@ def main():
         check(any(f[2] == OK for f in got), "speed back once the lease is free")
 
         # engine off, the DME still reporting a speed (what the car showed): rpm 0 goes to the plugin
-        gw.speed, gw.rpm = 37, 0
+        # v1.8.1: asked at once for an impossible speed (255) or a jump, else within 5 s
+        def settle():                                     # steady 42 km/h, 1650 rpm; returns when a reading just happened
+            gw.speed, gw.rpm = 42, 1650
+            frames(rx, 1.2)
+            with gw.lock: n = sum(u == b"\x01\x0c" for _, _, u in gw.requests)
+            for _ in range(8):
+                frames(rx, 1.0)
+                with gw.lock: m = sum(u == b"\x01\x0c" for _, _, u in gw.requests)
+                if m > n: return
+        settle()
+        gw.speed, gw.rpm = 255, 0
+        got = [f for f in frames(rx, 2.5) if f[2] == OK and f[1] == 255]
+        check(got and all(f[5] == 0 for f in got), "engine off, speed 255: rpm 0 in the same sample")
+        settle()
+        gw.speed, gw.rpm = 80, 0
+        got = [f for f in frames(rx, 2.5) if f[2] == OK and f[1] == 80]
+        check(got and all(f[5] == 0 for f in got), "speed jump 42 -> 80: rpm asked at once")
+        gw.speed, gw.rpm = 80, 900
         got = [f for f in frames(rx, 2.5) if f[2] == OK]
-        check(got and all(f[1] == 37 and f[5] == 0 for f in got), "engine off: speed 37 with rpm 0 reported")
+        check(got and got[-1][5] == 900, "engine seen running again within a sample while the car moves")
+        settle()
+        gw.speed, gw.rpm = 37, 0                          # no jump: up to 5 s late, the owner's trade
+        got = [f for f in frames(rx, 7.0) if f[2] == OK]
+        check(got and got[-1][1] == 37 and got[-1][5] == 0, "engine off without a jump: rpm 0 within 5 s")
         gw.rpm = None
         got = [f for f in frames(rx, 2.5) if f[2] == OK]
-        check(got and all(f[5] == -1 for f in got), "rpm not given: reported -1, speed still OK")
+        check(got and got[-1][5] == -1 and got[-1][1] == 37, "rpm not given: reported -1, speed still OK")
         gw.speed, gw.rpm = 42, 1650
 
     finally:

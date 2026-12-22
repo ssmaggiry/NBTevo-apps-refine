@@ -3,6 +3,7 @@
  * Same diagnostic path as iDriveDeck's LaunchDeck / ShiftDeck worker (diag_link.c: the head unit's MOST tunnel to
  * the DME, or HSFZ to the gateway, sharing the loopback lease with the other decks), but a taxi meter needs little:
  *   - OBD PID 0x0D once a second (--interval), then the lease is given back at once, so other apps get the link;
+ *   - v1.8.1: OBD PID 0x0C (engine speed) every 5 s, and at once when the speed looks odd (rpm_due);
  *   - every second a taxi_frame with the speed and why it is missing (busy / no link / refused);
  *   - --most-watch (v1.6.2): what the iDrive itself receives over MOST (drive mode, gear), read-only, changes
  *     logged to <log-dir>/probe.log. v1.7.0: the drive mode (CF0), gear (228) and gear program (D09) also go to
@@ -203,6 +204,18 @@ static int read_rpm(struct diag_link *link) {
     return n == 4 ? (reply[2] << 8 | reply[3]) / 4 : -1;
 }
 
+/* v1.8.1 (the owner, 2026-12-21): the engine speed only tells a stopped engine (the DME then reports a made-up speed), so
+ * it is asked every TAXI_RPM_POLL_MS instead of every second. Asked at once when it is unknown, when the speed is not a
+ * real one (over TAXI_SPEED_MAX_KMH: 255 with the engine off), when it jumps, and when the car moves while the engine was
+ * last seen off. In between the last value goes out. */
+static int rpm_due(uint64_t now, uint64_t asked, int rpm, int kph, int last_kph) {
+    const int jump = kph > last_kph ? kph - last_kph : last_kph - kph;
+    if (rpm < 0 || last_kph < 0) return 1;
+    if (kph > TAXI_SPEED_MAX_KMH || jump >= TAXI_SPEED_JUMP_KMH) return 1;
+    if (rpm == 0 && kph > 0) return 1;
+    return now - asked + 100 >= TAXI_RPM_POLL_MS;   /* 100 ms: the cycles are not exact */
+}
+
 int main(int argc, char **argv) {
     struct diag_link_cfg cfg = {0, 6801, DIAG_AUTO, DIAG_LOOP, "taxideck", 1};
     struct diag_link link;
@@ -210,6 +223,8 @@ int main(int argc, char **argv) {
     const char *log_dir = "/var/opt/hmi/data/ID5/TaxiMeter/logs";
     unsigned udp_port = TAXI_DRIVE_PORT, interval = TAXI_POLL_MS, cycles = 0, count = 0;
     int sock, active, i, watch = 0, lost;
+    int last_rpm = -1, last_kph = -1;                                    /* the last good samples; -1 after a lost one */
+    uint64_t rpm_asked = 0;
     const pid_t parent = getppid();
     for (i = 1; i < argc; ++i) {
         if (!strcmp(argv[i], "--host") && i + 1 < argc && !cfg.host) cfg.host = argv[++i];
@@ -257,13 +272,17 @@ int main(int argc, char **argv) {
         int busy = 0;
         if (link_up_wait(&link, &busy)) {
             rc = read_speed(&link, &kph, &status);
-            if (rc == 0 && status == TAXI_LINK_OK) rpm = read_rpm(&link);
+            if (rc == 0 && status == TAXI_LINK_OK) {
+                if (rpm_due(start, rpm_asked, last_rpm, kph, last_kph)) { last_rpm = read_rpm(&link); rpm_asked = start; }
+                rpm = last_rpm;
+            }
             if (rc == -1) { status = TAXI_LINK_DOWN; kph = -1; }
             /* Give the link back after every cycle: a waiting app does not have to wait out our pause. */
             if (!diag_link_on_most(&link)) diag_link_drop(&link);
         } else if (busy) {
             status = TAXI_LINK_BUSY;
         }
+        last_kph = status == TAXI_LINK_OK ? kph : -1;
         f.transport = diag_link_on_most(&link) ? TAXI_VIA_MOST : status == TAXI_LINK_OK || status == TAXI_LINK_REFUSED ? TAXI_VIA_HSFZ : TAXI_VIA_NONE;
         f.sampled_ms = bd_mono_ms();
         f.kph = kph;

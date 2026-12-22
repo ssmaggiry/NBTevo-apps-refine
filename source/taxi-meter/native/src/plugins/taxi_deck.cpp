@@ -5,8 +5,9 @@
 // fare reset) are selectable screen buttons that raise raActions 41..45 and 67. All fare logic lives in taxi_meter.c, which has host tests.
 // OPTIONS > 설정 (state 101): "드라이브 모드 연동" (v1.7.0: the drive mode the iDrive receives over MOST, read by the
 // worker; the SPORT family switches sports+ on, other modes off, see applySportLink; while linked the sports+ button
-// only marks the log, see markTap), "로그를 USB에 복사" (taxi_log.c: the last 5 starts' logs) and
+// only marks the log, see markTap), "로그를 USB에 복사" (taxi_log.c: the last 3 starts' logs) and
 // "USB에서 업데이트 설치" (taxi_update.c, on a thread of its own; the user restarts iDrive afterwards).
+// "유상 운송 금지 안내" (v1.8.1) opens state 111, one picture; the HMI does that by itself (hmiAction 68).
 // v1.8.0: the ride is kept in TAXI_DATA_DIR/ride (saveRide) and comes back, ended, at the next start; 운행 시작 goes on
 // from it and the 요금 리셋 button (raAction 67, only while the ride is ended) starts over at 4,800 won.
 #include "plugin_factory.h"
@@ -39,7 +40,7 @@ const char kTaxiGateway[] = "/var/opt/hmi/data/ID5/Plugins/TaxiMeter/gateway-ip.
 const char kPrefSportLink[] = "sport_link";
 const char kRideFile[] = "ride";                              // v1.8.0: the saved ride (taxi_ride_format)
 const uint64_t kWorkerSilentMs = 15000;                      // no frame this long: the worker counts as gone
-const uint64_t kStatusHoldMs = 10000;                        // a message stays this long before the scan/mode line
+const uint64_t kStatusHoldMs = 10000;                        // a message on the settings page stays this long
 const char kProbeLog[] = TAXI_DATA_DIR "/logs/probe.log";
 const uint64_t kBackgroundLimitMs = 3ull * 60 * 60 * 1000;   // a ride left running with the screen closed stops after 3 h
 const unsigned kTickMs = 5000;            // the copy checkbox shows its tick this long, as in CarPlay Advanced
@@ -91,8 +92,7 @@ class TaxiDeck : public bmw::PluginApp {
     uint64_t hidden_since_;              // when the screen was closed during a ride (0: not in the background)
     bool background_stopped_;            // the 3 h limit was reached: paused until the screen is opened again
     uint64_t heard_ms_;                  // when the worker last sent anything (alive check, v1.6.1)
-    uint64_t status_hold_until_;         // the scan / mode line waits until a message has been read
-    char shown_info_[64];                // the scan / mode line on screen
+    uint64_t status_until_;              // the message on the settings page is cleared then (0: stays)
     int logged_kph_, logged_rpm_state_, logged_gate_;   // v1.5 speed/rpm log: last values written (-2: none yet)
     unsigned mark_no_;                   // v1.7.0: marks since this start (#1, #2, ...)
     unsigned mark_taps_;                 // taps in the open mark (0: none open)
@@ -110,33 +110,14 @@ class TaxiDeck : public bmw::PluginApp {
     void note(const char* level, const char* text) { taxi_log_line(&log_, level, text); }
     // The car's HMI reads strings sent at run time as Latin-1 (v1.4 showed Korean as mojibake on the car, fine in
     // IDEmu), so status lines are English ASCII; anything else is replaced by '?' as a last guard.
-    // v1.7.0: the settings page shows about 36 characters per line, so a message is a status line and an optional
-    // hint line below it, above the version.
-    void status(const char* text, const char* hint = "") {
-        statusRaw(text);
-        setText(TAXI_TEXT_HINT, hint);
-        status_hold_until_ = bd_mono_ms() + kStatusHoldMs;
-        shown_info_[0] = 0;
+    // The settings page shows about 36 characters per line. v1.8.1: one line for messages (the hint line made room for
+    // the notice button), empty at rest: a message goes after kStatusHoldMs, unless keep is set.
+    void status(const char* text, bool keep = false) {
+        setText(TAXI_TEXT_STATUS, text);
+        status_until_ = text[0] && !keep ? bd_mono_ms() + kStatusHoldMs : 0;
     }
     bool modeKnown(uint64_t now) const {
         return sport_link_ && frame_.sampled_ms && now - frame_.sampled_ms < TAXI_STALE_MS && frame_.mode != TAXI_MODE_UNKNOWN;
-    }
-    // With 드라이브 모드 연동 on: the signal watch state, or the mode it reads.
-    void showLinkInfo(uint64_t now) {
-        if (!sport_link_ || now < status_hold_until_) return;
-        char text[64] = "";
-        const bool fresh = frame_.sampled_ms && now - frame_.sampled_ms < TAXI_STALE_MS;
-        if (modeKnown(now))
-            snprintf(text, sizeof text, "Drive mode: %s", taxi_mode_name(frame_.mode));
-        else if (fresh && frame_.probe_pct == 101) snprintf(text, sizeof text, "Signal watch: connecting");
-        else if (fresh && frame_.probe_pct == 102) snprintf(text, sizeof text, "Signal watch: no reply yet");
-        else if (fresh && frame_.probe_pct == 103) snprintf(text, sizeof text, "Signal watch: no mode yet");
-        else if (fresh && frame_.probe_pct == 104) snprintf(text, sizeof text, "Signal watch: no access");
-        if (strcmp(text, shown_info_)) {
-            snprintf(shown_info_, sizeof shown_info_, "%s", text);
-            statusRaw(text);
-            setText(TAXI_TEXT_HINT, "");
-        }
     }
     // v1.7.0: while the drive mode is linked the sports+ button only marks the log. Taps within kMarkGroupMs are
     // one mark ("x2" = the plus mode, "x3" = individual, by the user's own convention); each tap flips the button
@@ -190,7 +171,6 @@ class TaxiDeck : public bmw::PluginApp {
         safe[i] = 0;
         updateModel(model, bmw::BasicString<char>(safe));
     }
-    void statusRaw(const char* text) { setText(TAXI_TEXT_STATUS, text); }
 
     // v1.8.0: writes the ride to TAXI_DATA_DIR/ride. Called when the car stops during a ride, when the fare goes up
     // while it stands, on every button and when the screen closes or the plugin ends; never while driving.
@@ -416,7 +396,7 @@ class TaxiDeck : public bmw::PluginApp {
 
     bool onUpdate(const bmw::Parcel&) {
         updateModel(TAXI_BOOL_UPDATE, false);
-        if (g_update.state != 0) { status("Update in progress, please wait"); return true; }
+        if (g_update.state != 0) { status("Update in progress, please wait", true); return true; }
         updating_ = true;
         stopChild();                      // the worker binary is replaced too
         g_update.state = 1;
@@ -435,29 +415,25 @@ class TaxiDeck : public bmw::PluginApp {
             return true;
         }
         note("INFO", "update from USB started");
-        status("Checking USB update...");
+        status("Checking USB update...", true);
         return true;
     }
 
     void updateFinished() {
         const taxi_update_result r = g_update.result;
         char text[200];
-        const char* hint = "";
         switch (r) {
-        case TAXI_UPD_OK:
-            snprintf(text, sizeof text, "Installed v%s", g_update.version);
-            hint = "Park, hold volume knob to restart";
-            break;
+        case TAXI_UPD_OK: snprintf(text, sizeof text, "Installed v%s, restart iDrive", g_update.version); break;
         case TAXI_UPD_NO_STICK: snprintf(text, sizeof text, "USB not found"); break;
         case TAXI_UPD_NOT_FOUND: snprintf(text, sizeof text, "No TaxiMeter package on USB"); break;
         case TAXI_UPD_NOT_ARM:
-        case TAXI_UPD_WRONG_APP: snprintf(text, sizeof text, "Not a TaxiMeter update"); hint = "Nothing changed"; break;
+        case TAXI_UPD_WRONG_APP: snprintf(text, sizeof text, "Not a TaxiMeter update (no change)"); break;
         case TAXI_UPD_COPY: snprintf(text, sizeof text, "Copy failed (no change)"); break;
-        case TAXI_UPD_SWAP_RESTORED: snprintf(text, sizeof text, "Replace failed"); hint = "Old version kept"; break;
-        case TAXI_UPD_SWAP: snprintf(text, sizeof text, "Replace failed"); hint = "Do not restart - check via SSH"; break;
+        case TAXI_UPD_SWAP_RESTORED: snprintf(text, sizeof text, "Replace failed, old version kept"); break;
+        case TAXI_UPD_SWAP: snprintf(text, sizeof text, "Failed: do not restart, check SSH"); break;
         default: snprintf(text, sizeof text, "Update check failed (no change)"); break;
         }
-        status(text, hint);
+        status(text, r == TAXI_UPD_OK || r == TAXI_UPD_SWAP);        // these two stay: they say what to do next
         if (r == TAXI_UPD_OK) updateModel(TAXI_BOOL_UPDATE, true);   // stays ticked until the restart
         char line[320];
         snprintf(line, sizeof line, "update: %s", g_update.detail);
@@ -470,13 +446,13 @@ class TaxiDeck : public bmw::PluginApp {
     bool onCopyLogs(const bmw::Parcel&) {
         updateModel(TAXI_BOOL_COPY_LOGS, false);
         note("INFO", "copy logs to USB");
-        int count = 0;
-        char where[128], text[160], hint[64] = "";
-        const taxi_usb_result r = taxi_log_copy_usb(&log_, 0, 0, &count, where, sizeof where);
-        if (r == TAXI_USB_OK && count > 0) {
-            const char* folder = strrchr(where, '/');
-            snprintf(text, sizeof text, "Logs copied: %d files", count);
-            snprintf(hint, sizeof hint, "USB: %s", folder ? folder + 1 : where);
+        int count = 0, same = 0;
+        char where[128], text[160];
+        const taxi_usb_result r = taxi_log_copy_usb(&log_, 0, 0, &count, &same, where, sizeof where);
+        if (r == TAXI_USB_OK && (count > 0 || same > 0)) {
+            if (count == 0) snprintf(text, sizeof text, "Logs already on USB: %d files", same);
+            else if (same > 0) snprintf(text, sizeof text, "Logs copied: %d new, %d on USB", count, same);
+            else snprintf(text, sizeof text, "Logs copied: %d files", count);
             updateModel(TAXI_BOOL_COPY_LOGS, true);
             tick_until_ = bd_mono_ms() + kTickMs;
         } else if (r == TAXI_USB_NO_STICK) {
@@ -486,10 +462,10 @@ class TaxiDeck : public bmw::PluginApp {
         } else {
             snprintf(text, sizeof text, "Copy failed: USB is read-only");
         }
-        status(text, hint);
+        status(text);
         char line[300];
         snprintf(line, sizeof line, "%s (%s)", text, where);
-        note(r == TAXI_USB_OK && count > 0 ? "INFO" : "ERROR", r == TAXI_USB_OK && count > 0 ? line : text);
+        note(r == TAXI_USB_OK && (count > 0 || same > 0) ? "INFO" : "ERROR", r == TAXI_USB_OK && (count > 0 || same > 0) ? line : text);
         return true;
     }
 
@@ -499,10 +475,9 @@ public:
         : PluginApp(d, name, maj, min, version, cfg, res), socket_(-1), child_(-1), generation_(0),
           visible_(false), retry_at_(0), opened_(0), good_ms_(0), applied_mode_(TAXI_MODE_UNKNOWN), sport_link_(false), was_live_(false), link_logged_up_(false), worker_failed_(false),
           tick_until_(0), stopped_(-1), exit_noted_(0), updating_(false), hidden_since_(0),
-          background_stopped_(false), heard_ms_(0), status_hold_until_(0), logged_kph_(-2), logged_rpm_state_(-2),
+          background_stopped_(false), heard_ms_(0), status_until_(0), logged_kph_(-2), logged_rpm_state_(-2),
           logged_gate_(-2), mark_no_(0), mark_taps_(0), mark_last_(0), blink_until_(0), noted_cf0_(-1),
           ride_ready_(false), ride_save_failed_(false) {
-        shown_info_[0] = 0;
         version_[0] = 0;
         memset(&frame_, 0, sizeof frame_); good_ms_ = 0;
         memset(&log_, 0, sizeof log_);
@@ -516,7 +491,7 @@ public:
         memset(&frame_, 0, sizeof frame_); good_ms_ = 0;
         taxi_session_init(&session_);
         ride_ready_ = false;
-        taxi_log_open(&log_, TAXI_DATA_DIR);   // this start's log; the four before are kept as .1 .. .4
+        taxi_log_open(&log_, TAXI_DATA_DIR);   // this start's log; the two before are kept as .1 and .2
         taxi_read_version(kPluginDir, version_, sizeof version_);
         if (!strcmp(version_, "?")) taxi_read_version(kPluginDirRo, version_, sizeof version_);
         if (!strcmp(version_, "?")) snprintf(version_, sizeof version_, "%s", TAXI_VERSION);   // set by the build
@@ -572,7 +547,6 @@ public:
             snprintf(text, sizeof text, "TaxiMeter v%s", version_);
             updateModel(TAXI_TEXT_VERSION, bmw::BasicString<char>(text));
             status("");
-            setText(TAXI_TEXT_HINT, "");
         }
         applied_mode_ = TAXI_MODE_UNKNOWN;
         redraw(true);
@@ -627,7 +601,7 @@ public:
         }
         step(now);
         markTick(now);
-        showLinkInfo(now);
+        if (status_until_ && now >= status_until_) status("");
         postPoll();
         return true;
     }

@@ -14,10 +14,11 @@ enum { TAXI_ACT_NIGHT = 41, TAXI_ACT_LATE = 42, TAXI_ACT_OUT = 43, TAXI_ACT_SPOR
 /* Settings page (OPTIONS > 설정): hmiAction 46 opens state 101; its checkboxes raise 47, 48 and 49.
  * Checkboxes follow CarPlay Advanced's menu (raAction + raBoolModel, the plugin sets the tick itself). */
 enum { TAXI_ACT_SETTINGS = 46, TAXI_ACT_SPORT_LINK = 47, TAXI_ACT_COPY_LOGS = 48, TAXI_ACT_UPDATE = 49,
-       TAXI_STATE_SETTINGS = 101 };
+       TAXI_STATE_SETTINGS = 101,
+       TAXI_ACT_NOTICE = 68, TAXI_STATE_NOTICE = 111 };   /* v1.8.1: 유상 운송 금지 안내, a page with one picture */
 enum { TAXI_BOOL_SPORT_LINK = 91, TAXI_BOOL_COPY_LOGS = 92, TAXI_TEXT_STATUS = 93, TAXI_BOOL_UPDATE = 94,
        TAXI_TEXT_VERSION = 99,     /* the last line of the settings page */
-       TAXI_TEXT_HINT = 110 };     /* v1.7.0: the line between the status and the version */
+       TAXI_MODEL_NOTICE = 111 };  /* the picture of the notice page (v1.8.1; 110 was the hint line, gone) */
 
 /* imageIdModel ids used by TaxiMeter.xml. */
 enum {
@@ -60,6 +61,7 @@ enum {
     TAXI_IMG_NEXTDIG_NORMAL = TAXI_IMG_BASE + 530, TAXI_IMG_NEXTDIG_SPORT = TAXI_IMG_BASE + 545, /* +0..9, +10 blank */
     TAXI_IMG_NEXTUNIT_NORMAL = TAXI_IMG_BASE + 560, TAXI_IMG_NEXTUNIT_SPORT = TAXI_IMG_BASE + 561,
     TAXI_IMG_NEXTUNIT_BLANK = TAXI_IMG_BASE + 562,   /* the readout is shown only while the base distance runs: afterwards label +1, digits +10, this */
+    TAXI_IMG_NOTICE = TAXI_IMG_BASE + 570,           /* v1.8.1: the notice page, drawn by the layout tool */
     TAXI_IMG_HIT = TAXI_IMG_BASE + 900                                                         /* 1x1 transparent */
 };
 

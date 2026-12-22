@@ -18,6 +18,7 @@
       <raAction id="47" />
       <raAction id="48" />
       <raAction id="49" />
+      <hmiAction id="68" target="111" />
     </actions>
     <models>
       <imageIdModel id="50" imageId="60000" />
@@ -70,11 +71,11 @@
       <imageIdModel id="89" imageId="60200" />
       <imageIdModel id="66" imageId="60023" />
       <imageIdModel id="90" imageId="60900" />
+      <imageIdModel id="111" imageId="60570" />
       <raBoolModel id="91" />
       <raBoolModel id="92" />
       <raBoolModel id="94" />
       <raDataModel id="93" modelType="Richtext" />
-      <raDataModel id="110" modelType="Richtext" />
       <raDataModel id="99" modelType="Richtext" />
     </models>
     <hmiStates>
@@ -629,8 +630,22 @@
           <checkbox id="311" action="48" model="92" text="로그를 USB에 복사" />
           <checkbox id="313" action="49" model="94" text="USB에서 업데이트 설치" />
           <label id="312" model="93" />
-          <label id="315" model="110" />
+          <button id="316" action="68" text="유상 운송 금지 안내" />
           <label id="314" model="99" />
+        </components>
+      </hmiState>
+      <hmiState id="111" parentId="101" text="유상 운송 금지 안내">
+        <components>
+          <image id="320" model="111">
+            <properties>
+              <property id="20" value="16" />
+              <property id="21" value="11" />
+              <property id="9" value="1227" />
+              <property id="10" value="454" />
+              <property id="2" value="false" />
+              <property id="3" value="true" />
+            </properties>
+          </image>
         </components>
       </hmiState>
     </hmiStates>

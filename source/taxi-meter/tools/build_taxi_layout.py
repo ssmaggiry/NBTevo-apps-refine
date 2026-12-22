@@ -198,6 +198,12 @@ def main():
                 img = img.quantize(colors=256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
             put(iid, img)
         put(hit_id, Image.new("RGBA", (1, 1), (0, 0, 0, 0)))
+        sys.path.insert(0, HERE)                          # v1.8.1: the notice page is one picture (also in --layout classic)
+        import wide_layout
+        notice_id = h["TAXI_IMG_BASE"] + off("TAXI_IMG_NOTICE")
+        nx, ny, nx1, ny1 = wide_layout.PANEL
+        notice = wide_layout.notice_page((nx1 - nx, ny1 - ny))
+        put(notice_id, notice.quantize(colors=256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE))
     size = os.path.getsize(os.path.join(out, "TaxiMeter_ALL_Images.zip"))
     # HmiMain3D (CHmiIntegrator::addResourceToPluginApplication) rejects a resource file over 1,024,000 bytes and then
     # shows no picture at all ("resource file too large!"). Keep a margin.
@@ -217,15 +223,16 @@ def main():
     # ShiftDeck's settings label (raDataModel Richtext, text set by the plugin)
     L += [f'      <hmiAction id="{h["TAXI_ACT_SETTINGS"]}" target="{h["TAXI_STATE_SETTINGS"]}" />',
           f'      <raAction id="{h["TAXI_ACT_SPORT_LINK"]}" />', f'      <raAction id="{h["TAXI_ACT_COPY_LOGS"]}" />',
-          f'      <raAction id="{h["TAXI_ACT_UPDATE"]}" />']
+          f'      <raAction id="{h["TAXI_ACT_UPDATE"]}" />',
+          f'      <hmiAction id="{h["TAXI_ACT_NOTICE"]}" target="{h["TAXI_STATE_NOTICE"]}" />']
     L += ["    </actions>", "    <models>"]
     for name, mid, *_ in placed:
         L.append(f'      <imageIdModel id="{mid}" imageId="{init[mid]}" />')
     L.append(f'      <imageIdModel id="{h["TAXI_MODEL_HIT"]}" imageId="{init[h["TAXI_MODEL_HIT"]]}" />')
+    L.append(f'      <imageIdModel id="{h["TAXI_MODEL_NOTICE"]}" imageId="{notice_id}" />')
     L += [f'      <raBoolModel id="{h["TAXI_BOOL_SPORT_LINK"]}" />', f'      <raBoolModel id="{h["TAXI_BOOL_COPY_LOGS"]}" />',
           f'      <raBoolModel id="{h["TAXI_BOOL_UPDATE"]}" />',
           f'      <raDataModel id="{h["TAXI_TEXT_STATUS"]}" modelType="Richtext" />',
-          f'      <raDataModel id="{h["TAXI_TEXT_HINT"]}" modelType="Richtext" />',
           f'      <raDataModel id="{h["TAXI_TEXT_VERSION"]}" modelType="Richtext" />']
     L += ["    </models>", "    <hmiStates>", '      <hmiState id="100" text="Taxi Meter">']
     L.append("        <optionComponents>")
@@ -256,8 +263,15 @@ def main():
           f'          <checkbox id="311" action="{h["TAXI_ACT_COPY_LOGS"]}" model="{h["TAXI_BOOL_COPY_LOGS"]}" text="로그를 USB에 복사" />',
           f'          <checkbox id="313" action="{h["TAXI_ACT_UPDATE"]}" model="{h["TAXI_BOOL_UPDATE"]}" text="USB에서 업데이트 설치" />',
           f'          <label id="312" model="{h["TAXI_TEXT_STATUS"]}" />',
-          f'          <label id="315" model="{h["TAXI_TEXT_HINT"]}" />',
+          f'          <button id="316" action="{h["TAXI_ACT_NOTICE"]}" text="유상 운송 금지 안내" />',
           f'          <label id="314" model="{h["TAXI_TEXT_VERSION"]}" />', "        </components>", "      </hmiState>"]
+    # v1.8.1: the notice page (운송법), a picture only, as RoadJet's page; BACK returns to the settings
+    L += [f'      <hmiState id="{h["TAXI_STATE_NOTICE"]}" parentId="{h["TAXI_STATE_SETTINGS"]}" text="유상 운송 금지 안내">',
+          "        <components>", f'          <image id="320" model="{h["TAXI_MODEL_NOTICE"]}">', "            <properties>",
+          f'              <property id="20" value="{nx}" />', f'              <property id="21" value="{ny}" />',
+          f'              <property id="9" value="{nx1 - nx}" />', f'              <property id="10" value="{ny1 - ny}" />',
+          '              <property id="2" value="false" />', '              <property id="3" value="true" />',
+          "            </properties>", "          </image>", "        </components>", "      </hmiState>"]
     L += ["    </hmiStates>", "  </pluginApp>", "</pluginApps>"]
     xml_text = "\n".join(L) + "\n"
     ET.fromstring(xml_text.encode("utf-8"))
@@ -301,6 +315,9 @@ def main():
                 _, _, X, Y, W, H = by_name[nm]
                 d.rectangle([X - 1, Y - 1, X + W, Y + H], outline=(0, 200, 230, 255))
             canvas.convert("RGB").save(os.path.join(a.preview, f"preview_{scen}.png"))
+        canvas = Image.new("RGBA", (max(AX * 2 + AW, 1280), max(AY * 2 + AH, 480)), (8, 10, 14, 255))
+        canvas.alpha_composite(notice, (nx, ny))
+        canvas.convert("RGB").save(os.path.join(a.preview, "preview_notice.png"))
     print("written to", out)
 
 
