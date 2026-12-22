@@ -7,7 +7,7 @@ BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
 |---|---|---|
 | 택시 미터기 (TaxiMeter) | [`source/taxi-meter/`](source/taxi-meter/) | [v1.8.1](../../releases/tag/taxi-meter-v1.8.1) |
 | MHD+ Suite Refine (MhdMaps) | [`source/mhd-suite-refine/`](source/mhd-suite-refine/) | [v1.5.4](../../releases/tag/mhd-suite-refine-v1.5.4) |
-| CPA Refine (CarPlay 길 안내 → HUD, **G30 전용**) | (배포본만) | [v1.3.6](../../releases/tag/cpa-refine-v1.3.6) |
+| CPA Refine (CarPlay 길 안내 → HUD, **G30 전용**) | (배포본만) | [v1.4.1](../../releases/tag/cpa-refine-v1.4.1) |
 
 ## 설치는 Windows 인스톨러로
 [Releases](../../releases)의 **`NBTevo-Installer.exe`** 하나로 앱 설치·업데이트·이전 버전으로 롤백·제거·헤드유닛 재시작, 원하는 버전을 PC·USB에 저장(USB 업데이트용)까지 할 수 있습니다.
@@ -87,7 +87,7 @@ sh build_refine_docker.sh     # ARM 빌드(플러그인 + 워커 2개) → deplo
 ## CPA Refine (CarPlay 길 안내 → HUD)
 > **BMW G30 전용** (NBTEvo_ID5_2403, 이더넷 KOMBI, 순정 HUD). 다른 차·다른 펌웨어에는 설치하지 마세요.
 
-CarPlay 내비의 길 안내(회전 그림, 거리, 도로명)를 순정 HUD에 보여 주는 CarPlayMenu 플러그인입니다. 목적지 없이 달릴 때도 CarPlay 안내음(카메라·방지턱)이 나오고, 경로 안내가 없을 때는 HUD에 지금 듣는 곡(커버·곡목·아티스트·진행 바)을 보여 줍니다(HUD 위젯, 메뉴에서 끌 수 있음).
+CarPlay 내비의 길 안내(회전 그림, 거리, 도로명)를 순정 HUD에 보여 주는 CarPlayMenu 플러그인입니다. 목적지 없이 달릴 때도 CarPlay 안내음(카메라·방지턱)이 나오고, 경로 안내가 없을 때는 HUD에 지금 듣는 곡(커버·곡목·아티스트·진행 바)을 보여 줍니다(HUD 위젯, 메뉴에서 끌 수 있음). v1.4.1부터는 스포츠 모드에서 RPM 게이지와 시프트 라이트로 바뀝니다(메뉴에서 끄거나 항상 켤 수 있음, 레드존 4500~7000 선택).
 기반은 CPA_own v2.0(PirouetteFlip, 원본 st1ng nbtevo-carplay-advanced)이며, 라이선스는 PolyForm Noncommercial 1.0.0입니다(zip 안의 `LICENSE`, `NOTICE`). 판매 금지.
 
 내려받기: [Releases](../../releases)의 `cpa-refine-v<버전>.zip`(같은 파일이 [`releases/cpa-refine/`](releases/cpa-refine/)에도 있음). 설치·업데이트는 [위 공통 안내](#설치업데이트삭제-세-앱-공통)를 따릅니다(인스톨러 v1.2.0부터). 메뉴 설명과 되돌리기 방법은 zip 안의 `README_ko.txt`를 보세요.
