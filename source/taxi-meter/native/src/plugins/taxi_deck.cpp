@@ -41,6 +41,7 @@ const char kPrefSportLink[] = "sport_link";
 const char kRideFile[] = "ride";                              // v1.8.0: the saved ride (taxi_ride_format)
 const uint64_t kWorkerSilentMs = 15000;                      // no frame this long: the worker counts as gone
 const uint64_t kStatusHoldMs = 10000;                        // a message on the settings page stays this long
+const char kLinkFile[] = TAXI_DATA_DIR "/link";                // v1.8.2: the diagnostic path that worked last (the worker's)
 const char kProbeLog[] = TAXI_DATA_DIR "/logs/probe.log";
 const uint64_t kBackgroundLimitMs = 3ull * 60 * 60 * 1000;   // a ride left running with the screen closed stops after 3 h
 const unsigned kTickMs = 5000;            // the copy checkbox shows its tick this long, as in CarPlay Advanced
@@ -84,6 +85,7 @@ class TaxiDeck : public bmw::PluginApp {
     bool sport_link_;
     bool was_live_;
     bool link_logged_up_;                 // v1.7.1: last link line written was "up"
+    bool wait_noted_;                     // v1.8.2: no speed since the screen was opened: noted once
     bool worker_failed_;
     uint64_t tick_until_;
     pid_t stopped_;                      // the worker we stopped ourselves (its end is not an error)
@@ -327,6 +329,14 @@ class TaxiDeck : public bmw::PluginApp {
                                         frame_.transport == TAXI_VIA_HSFZ ? "speed link up (gateway HSFZ)" : "speed link up");
             if (live) link_logged_up_ = true;   // v1.7.1: "link up" only after a logged loss (or the first time)
             was_live_ = live;
+            wait_noted_ = true;               // from here on a loss is logged above
+        }
+        if (!live && !wait_noted_ && now - opened_ > TAXI_STALE_MS + 2000) {
+            wait_noted_ = true;               // v1.8.2: a start without a speed left nothing in the log before
+            char text[128];
+            snprintf(text, sizeof text, "no speed 5 s after opening: %s", lossReason());
+            note("WARN", text);
+            link_logged_up_ = false;          // so the link coming up is logged with its time
         }
         applySportLink(now);
         taxi_session_tick(&session_, static_cast<double>(now) / 1000.0, live ? speed : 0, live ? 1 : 0);
@@ -348,6 +358,7 @@ class TaxiDeck : public bmw::PluginApp {
                 memset(&frame_, 0, sizeof frame_); good_ms_ = 0;
                 retry_at_ = 0;
                 opened_ = bd_mono_ms();
+                wait_noted_ = false;
                 taxi_session_resume(&session_);   // the time the screen was closed without a ride is not charged
             }
             redraw(true);
@@ -473,7 +484,7 @@ public:
     TaxiDeck(bmw::IDispatcher& d, bmw::BasicString<char> name, unsigned maj, unsigned min,
              bmw::RHMIInterfaceVersion version, const bmw::Bundle& cfg, const bmw::Bundle& res)
         : PluginApp(d, name, maj, min, version, cfg, res), socket_(-1), child_(-1), generation_(0),
-          visible_(false), retry_at_(0), opened_(0), good_ms_(0), applied_mode_(TAXI_MODE_UNKNOWN), sport_link_(false), was_live_(false), link_logged_up_(false), worker_failed_(false),
+          visible_(false), retry_at_(0), opened_(0), good_ms_(0), applied_mode_(TAXI_MODE_UNKNOWN), sport_link_(false), was_live_(false), link_logged_up_(false), wait_noted_(false), worker_failed_(false),
           tick_until_(0), stopped_(-1), exit_noted_(0), updating_(false), hidden_since_(0),
           background_stopped_(false), heard_ms_(0), status_until_(0), logged_kph_(-2), logged_rpm_state_(-2),
           logged_gate_(-2), mark_no_(0), mark_taps_(0), mark_last_(0), blink_until_(0), noted_cf0_(-1),
@@ -566,11 +577,12 @@ public:
             char port[8];
             snprintf(port, sizeof port, "%u", static_cast<unsigned>(TAXI_DRIVE_PORT));
             const char* worker = access(kTaxiWorker, X_OK) == 0 || access(kTaxiWorkerRo, X_OK) != 0 ? kTaxiWorker : kTaxiWorkerRo;
-            const char* plain[] = {worker, "--host", gateway.host(), "--udp-port", port, "--interval", "1000", 0};
+            const char* plain[] = {worker, "--host", gateway.host(), "--udp-port", port, "--interval", "1000",
+                                   "--link-file", kLinkFile, 0};
             // v1.7.0: with the drive mode linked the worker watches what the iDrive receives over MOST (drive mode,
             // gear), read-only, and reports it in every frame.
             const char* watching[] = {worker, "--host", gateway.host(), "--udp-port", port, "--interval", "1000",
-                                      "--most-watch", "--log-dir", TAXI_DATA_DIR "/logs", 0};
+                                      "--link-file", kLinkFile, "--most-watch", "--log-dir", TAXI_DATA_DIR "/logs", 0};
             const char** args = sport_link_ ? watching : plain;
             child_ = launch(args, -1);
             heard_ms_ = now;                 // grace until its first frame

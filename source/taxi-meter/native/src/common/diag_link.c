@@ -250,7 +250,7 @@ int diag_link_up(struct diag_link *l) {
     uint64_t now = bd_mono_ms();
     if (l->on_most) return !l->lost;
     if (l->fd >= 0) return 1;
-    if (l->cfg.host && now >= l->retry_at) {
+    if (l->cfg.host && !l->most_first && now >= l->retry_at) {
         if (session) l->lock = reserve_gateway();
         if (!session || l->lock >= 0) {
             l->fd = diag_hsfz_connect(l->cfg.host, l->cfg.port);
@@ -266,9 +266,10 @@ int diag_link_up(struct diag_link *l) {
     /* Once HSFZ has connected, this process stays on it. */
     if (l->most_usable && !l->hsfz_seen && l->cfg.transport != DIAG_HSFZ && diag_running &&
         now >= l->most_retry_at &&
-        (!l->cfg.host || l->hsfz_fails >= (oneshot ? 1u : (unsigned)LOOP_FAILS_TO_MOST))) {
+        (!l->cfg.host || l->most_first || l->hsfz_fails >= (oneshot ? 1u : (unsigned)LOOP_FAILS_TO_MOST))) {
         int opened = open_most(l);
         if (opened == 1) { l->on_most = 1; return 1; }
+        l->most_first = 0;
         if (opened < 0) {
             l->most_retry_at = bd_mono_ms()+MOST_GAUGE_RETRY_MS;
             return 0;

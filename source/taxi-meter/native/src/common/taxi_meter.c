@@ -90,17 +90,31 @@ static void advance_fx(taxi_meter *m, double dt) {
     }
 }
 
+/* The horse's pace; rate: 131 m units per second. */
+static void gallop(taxi_meter *m, double rate, double dt) {
+    if (m->running && rate > 0.0002) {
+        double base_rate = (60.0 / 3.6) / TAXI_UNIT_DIST_M;      /* 60 km/h is normal pace */
+        double eff = clampd((rate / base_rate) * (m->sport ? 1.3 : 1.0), 0.15, 12.0);
+        double interval = clampd(0.100 / eff, 0.040, 0.600);   /* at most 25 sprite changes a second */
+        m->frame_accum_s += dt;
+        if (m->frame_accum_s >= interval) { m->frame_index = (m->frame_index + 1) % TAXI_SPRITE_FRAMES; m->frame_accum_s = 0.0; }
+    } else {
+        m->frame_index = 0;
+        m->frame_accum_s = 0.0;
+    }
+}
+
 void taxi_tick(taxi_meter *m, double speed_kmh, double dt_s, int valid) {
     double dt = finite_number(dt_s) ? maxd(0.0, dt_s) : 0.0;
     double speed = finite_number(speed_kmh) ? maxd(0.0, speed_kmh) : 0.0;
     double mult = taxi_multiplier(m);
     double visual_units = 0.0;   /* progress of this step in 131 m units, for the horse's pace */
-    double rate;
 
     advance_fx(m, dt);
     if (!valid) {
-        m->frame_index = 0;
-        m->frame_accum_s = 0.0;
+        /* v1.8.2: no speed yet, or lost: nothing is charged, but the horse walks as it does at a standstill (a frozen
+         * horse during a ride looked broken on the car). */
+        gallop(m, mult / TAXI_UNIT_TIME_S, dt);
         return;
     }
     if (m->running) {
@@ -130,17 +144,7 @@ void taxi_tick(taxi_meter *m, double speed_kmh, double dt_s, int valid) {
         visual_units = (moved / TAXI_UNIT_DIST_M + (low ? dt / TAXI_UNIT_TIME_S : 0.0)) * mult;
     }
 
-    rate = dt > 0.0 ? visual_units / dt : 0.0;
-    if (m->running && rate > 0.0002) {
-        double base_rate = (60.0 / 3.6) / TAXI_UNIT_DIST_M;      /* 60 km/h is normal pace */
-        double eff = clampd((rate / base_rate) * (m->sport ? 1.3 : 1.0), 0.15, 12.0);
-        double interval = clampd(0.100 / eff, 0.040, 0.600);   /* at most 25 sprite changes a second */
-        m->frame_accum_s += dt;
-        if (m->frame_accum_s >= interval) { m->frame_index = (m->frame_index + 1) % TAXI_SPRITE_FRAMES; m->frame_accum_s = 0.0; }
-    } else {
-        m->frame_index = 0;
-        m->frame_accum_s = 0.0;
-    }
+    gallop(m, dt > 0.0 ? visual_units / dt : 0.0, dt);
 }
 
 static unsigned fare_digit(int d, int sport) {

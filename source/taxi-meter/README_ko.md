@@ -51,11 +51,12 @@ iDriveDeck 저장소 없이 이 폴더만으로 빌드·설치합니다.
 - v1.7.1: CF0 07·08 바로잡음(07 ECO PRO, 08 ECO), 처음 보는 모드 값은 ADAPTIVE로(할증 끔, 값은 로그에), 설정 화면 상태 줄을 `Drive mode: …`로(할증 표시 삭제), 시동 끈 뒤 DME가 주는 255 km/h를 정상 정차로 처리(ERROR 안 남김), 끊김 없이 반복되던 `speed link up` 줄 제거, 로그 줄에 CF0 값 표시
 - v1.8.0: 요금 기억(헤드유닛을 꺼도 정지 전 요금·거리·시간을 저장, 운행 시작 시 이어 감), 운행 버튼 옆 요금 리셋 버튼(운행 종료 상태에서만)
 - v1.8.1: 설정 화면에 유상 운송 금지 안내, 드라이브 모드 표시 줄 삭제, 로그 3번 시동분만 보관(예전 `.3`·`.4`는 지움)·중복 복사 안 함·짧은 시동 이어 쓰기, RPM은 5초마다(차속이 이상하면 바로)
+- v1.8.2: 지난번에 차속을 받은 경로(MOST 또는 게이트웨이)를 기억해 그 경로부터 연결(실차에서 앱을 열고 9~10초 걸리던 것), 운행 중에는 차속이 없어도 말이 정차 때처럼 천천히 움직임(요금·거리·시간은 멈춤), 앱을 열고 5초 안에 차속이 없으면 로그에 이유 기록
 - v1.7.3: USB 업데이트 성공 후 `PluginBackups`의 예전 `TaxiMeter-<시각>` 백업을 지우고 최신 1개(방금 교체한 이전 버전)만 남김. 다른 앱 백업은 건드리지 않음
 - v1.7.2: ADAPTIVE를 CF0 `0A`로 고정(실차 마킹), 처음 보는 값은 OTHER(할증 끔, 로그 WARN), USB 업데이트가 폴더 이름 없이 패키지를 찾음(압축 푼 폴더를 그대로 USB에), Windows 설치기·`uninstall.sh`·`mode.txt` 읽기 제거
 
 ## 차속 받는 방식 (v1.5)
-- LaunchDeck과 같은 진단 경로(헤드유닛 MOST 터널 → DME, 안 되면 게이트웨이 HSFZ `169.254.21.3:6801`), 워커는 `native/src/workers/taxi_worker.c` (설치 이름은 v1.3과 같은 `shift-deck-qnx`)
+- LaunchDeck과 같은 진단 경로(게이트웨이 HSFZ `169.254.21.3:6801`를 5번 시도, 안 되면 헤드유닛 MOST 터널 → DME. v1.8.2부터 지난번에 MOST로 받았으면 MOST부터; 기억 파일 `/var/opt/hmi/data/ID5/TaxiMeter/link`, 그 경로로 15번 못 받으면 지움), 워커는 `native/src/workers/taxi_worker.c` (설치 이름은 v1.3과 같은 `shift-deck-qnx`)
 - 1초에 1번만 차속(OBD 0x0D)을 묻고 매번 진단 통로를 바로 돌려줌 → ShiftDeck·BoostDeck 등과 함께 써도 방해가 적음
 - v1.5: 차속을 받으면 이어서 엔진 회전수(OBD 0x0C)도 물음
   - v1.8.1: 회전수는 5초마다 (전에는 1초). 차속이 250 km/h를 넘거나, 1초에 20 km/h 이상 바뀌거나, 시동이 꺼진 상태에서 차속이 나오면 바로 물음. 그 밖에는 시동을 끈 것을 최대 5초 늦게 앎
@@ -64,7 +65,7 @@ iDriveDeck 저장소 없이 이 폴더만으로 빌드·설치합니다.
   - DME가 RPM을 안 주면 예전처럼 차속만 사용
   - 로그에 `speed <km/h>, rpm <rpm>` 줄을 바뀔 때만 기록(시동 켜짐/꺼짐, 10 km/h 이상 변화, 무시한 값)
 - 앱을 열면 대기 상태(운행 종료)로 시작 → **운행 시작** 버튼으로 미터기 작동
-- 3초 동안 차속이 없으면 요금 일시정지. 로그에 이유 기록: `diagnostics busy (another app holds the link)` / `no reply from the gateway / MOST tunnel` / `the DME answered without a speed`
+- 3초 동안 차속이 없으면 요금 일시정지(말은 천천히 움직임). 로그에 이유 기록: `diagnostics busy (another app holds the link)` / `no reply from the gateway / MOST tunnel` / `the DME answered without a speed`
 
 ## 헤드유닛 화면 규칙 (IDEmu에서 측정, 빌드 도구가 자동으로 지킴)
 - 이미지 묶음(`TaxiMeter_ALL_Images.zip`)은 1,024,000 바이트 이하 — 넘으면 이미지가 전부 안 나옴("resource file too large!"). 말 애니메이션은 256색 PNG로 저장
