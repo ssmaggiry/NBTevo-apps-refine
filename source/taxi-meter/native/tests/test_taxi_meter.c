@@ -283,6 +283,31 @@ static void test_invalid_speed_pauses_the_meter(void) {
     CHECK(m.dist_m >= 0.0);
 }
 
+/* v1.8.2: without a speed the horse walks at its standstill pace during a ride, and lies still once the ride is ended. */
+static void test_horse_walks_without_speed(void) {
+    int sport, i;
+    for (sport = 0; sport < 2; ++sport) {
+        taxi_meter lost, still, ended;
+        int steps = 0, last = 0;
+        taxi_init(&lost);
+        taxi_set_sport(&lost, sport);
+        still = lost;
+        for (i = 0; i < 400; ++i) {                               /* 10 s in the plugin's 25 ms ticks */
+            taxi_tick(&lost, 0.0, 0.025, 0);
+            taxi_tick(&still, 0.0, 0.025, 1);
+            CHECK(lost.frame_index == still.frame_index);
+            if (lost.frame_index != last) { ++steps; last = lost.frame_index; }
+        }
+        CHECK(steps >= 20);
+        CHECK(lost.fare_won == TAXI_BASE_FARE_WON && lost.dist_m == 0.0 && lost.drive_s == 0.0 && lost.low_s == 0.0 &&
+              lost.unit_progress == 0.0);
+        ended = lost;
+        taxi_action(&ended, TAXI_ACT_RIDE);
+        for (i = 0; i < 400; ++i) taxi_tick(&ended, 0.0, 0.025, 0);
+        CHECK(!ended.running && ended.frame_index == 0);
+    }
+}
+
 static void test_text_pieces(void) {
     taxi_meter m; taxi_snapshot s;
     taxi_init(&m);
@@ -482,6 +507,7 @@ int main(void) {
     test_horse_rests_when_the_ride_is_ended();
     test_readout_is_quantised_and_throttled();
     test_invalid_speed_pauses_the_meter();
+    test_horse_walks_without_speed();
     test_session_steps_and_changes();
     test_every_slot_has_a_distinct_model();
     test_app_opens_waiting();

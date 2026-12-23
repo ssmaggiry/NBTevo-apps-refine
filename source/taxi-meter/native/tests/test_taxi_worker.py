@@ -213,6 +213,22 @@ def main():
                           "--udp-port", str(udp), "--cycles", "3"], stderr=subprocess.PIPE)
     got = frames(rx, 3.5); w.wait(5)
     check(got and all(f[2] == DOWN and f[1] == -1 for f in got), f"DOWN with no gateway ({[f[2] for f in got]})")
+
+    # v1.8.2: the path that worked last. "most" remembered, but no DSI here: the gateway is used in the next cycle and
+    # replaces the note; without any speed the note is forgotten after 15 cycles, not before
+    link = os.path.join(tmp, "link")
+    def auto(port, cycles, interval="250"):
+        drain()
+        return subprocess.Popen([WORKER, "--host", "127.0.0.1", "--port", str(port), "--udp-port", str(udp), "--interval", interval,
+                                 "--link-file", link, "--cycles", str(cycles)], stderr=subprocess.PIPE)
+    open(link, "w").write("most\n")
+    w = auto(gw.port, 4); got = frames(rx, 2.0); w.wait(5)
+    check(got and any(f[2] == OK and f[4] == 1 for f in got[:3]), f"MOST remembered but gone: gateway at once ({[f[2] for f in got]})")
+    check(open(link).read() == "hsfz\n", "the gateway is remembered instead")
+    for cycles, kept in ((14, True), (15, False)):
+        open(link, "w").write("most\n")
+        w = auto(port, cycles); w.wait(30)
+        check(os.path.exists(link) == kept, f"no speed for {cycles} cycles: note {'kept' if kept else 'forgotten'}")
     print("probe.log:\n" + open(os.path.join(tmp, "probe.log")).read())
     if fails:
         print(f"{len(fails)} check(s) failed"); sys.exit(1)

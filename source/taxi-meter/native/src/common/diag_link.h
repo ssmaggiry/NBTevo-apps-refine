@@ -14,6 +14,8 @@ struct diag_link {
     struct diag_link_cfg cfg;
     int fd, lock;                     /* HSFZ connection and lease lock, -1 when closed */
     int on_most, most_usable, lost, gauge_most_lock;
+    int most_first;                   /* TaxiMeter v1.8.2: set after init (DIAG_AUTO) to try MOST before HSFZ; cleared
+                                         when MOST does not open, then the usual order goes on */
     int hsfz_seen;                    /* HSFZ has connected: never switch to MOST */
     unsigned hsfz_fails;              /* failed HSFZ connects in a row */
     uint64_t retry_at, lease_until, most_retry_at;

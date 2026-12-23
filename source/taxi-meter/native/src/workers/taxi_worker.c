@@ -9,10 +9,12 @@
  *     logged to <log-dir>/probe.log. v1.7.0: the drive mode (CF0), gear (228) and gear program (D09) also go to
  *     the plugin in every taxi_frame; the DME probe (0x22 over D000-DFFF, no answer on the car) and mode.txt are
  *     gone. --probe, --probe-file and --mode-file are still accepted and ignored (older plugins pass them).
+ *   - --link-file (v1.8.2): the path that last gave a speed ("most" / "hsfz"). "most" there: MOST is tried first, instead
+ *     of after five failed gateway connects (9-10 s without a speed on the car, 2026-12-23);
  *   - one worker only: a second one exits before it logs or touches the link.
  *
  *   shift-deck-qnx --host <IPv4|auto> --udp-port 42891 [--port 6801] [--interval 1000] [--transport auto|hsfz|most]
- *                  [--most-watch] [--log-dir DIR] [--cycles N]
+ *                  [--most-watch] [--log-dir DIR] [--link-file FILE] [--cycles N]
  */
 #define _POSIX_C_SOURCE 200809L
 #include "gauge_core.h"
@@ -180,6 +182,30 @@ static int link_up_wait(struct diag_link *l, int *busy) {
     }
 }
 
+/* ---------- the path that worked last (v1.8.2) ---------- */
+enum { LINK_FORGET_CYCLES = 15 };         /* remembered MOST, but no speed at all for this many cycles: forget it */
+
+static int link_was_most(const char *path) {
+    char word[8] = "";
+    FILE *f = path ? fopen(path, "r") : 0;
+    if (!f) return 0;
+    if (fscanf(f, "%7s", word) != 1) word[0] = 0;
+    fclose(f);
+    return !strcmp(word, "most");
+}
+
+static void link_remember(const char *path, int most) {
+    char tmp[272];
+    FILE *f;
+    int ok;
+    if (!path || snprintf(tmp, sizeof tmp, "%s.new", path) >= (int)sizeof tmp) return;
+    f = fopen(tmp, "w");
+    if (!f) return;
+    ok = fputs(most ? "most\n" : "hsfz\n", f) >= 0;
+    if (fclose(f) != 0) ok = 0;
+    if (!ok || rename(tmp, path) != 0) remove(tmp);
+}
+
 /* ---------- speed ---------- */
 /* status: 0 ok (kph set), else taxi_link_status. -1 when the link was lost. */
 static int read_speed(struct diag_link *link, int *kph, int *status) {
@@ -225,6 +251,8 @@ int main(int argc, char **argv) {
     int sock, active, i, watch = 0, lost;
     int last_rpm = -1, last_kph = -1;                                    /* the last good samples; -1 after a lost one */
     uint64_t rpm_asked = 0;
+    const char *link_file = 0;
+    int remembered, noted = 0;                                           /* noted: this run's path is in the file */
     const pid_t parent = getppid();
     for (i = 1; i < argc; ++i) {
         if (!strcmp(argv[i], "--host") && i + 1 < argc && !cfg.host) cfg.host = argv[++i];
@@ -236,6 +264,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--most-watch")) watch = 1;
         else if (!strcmp(argv[i], "--probe-file") && i + 1 < argc) ++i;
         else if (!strcmp(argv[i], "--log-dir") && i + 1 < argc) log_dir = argv[++i];
+        else if (!strcmp(argv[i], "--link-file") && i + 1 < argc) link_file = argv[++i];
         else if (!strcmp(argv[i], "--mode-file") && i + 1 < argc) ++i;
         else if (!strcmp(argv[i], "--speed-only")) {}                      /* v1.3 plugin argument */
         else if (!strcmp(argv[i], "--transport") && i + 1 < argc && !strcmp(argv[i + 1], "auto")) ++i;
@@ -256,6 +285,8 @@ int main(int argc, char **argv) {
     }
     diag_link_signals();
     diag_link_init(&link, &cfg);
+    remembered = link_was_most(link_file);
+    link.most_first = remembered && cfg.transport == DIAG_AUTO;
     sock = socket(AF_INET, SOCK_DGRAM, 0);
     if (sock < 0) { close(active); return 1; }
     memset(&dest, 0, sizeof dest);
@@ -283,6 +314,11 @@ int main(int argc, char **argv) {
             status = TAXI_LINK_BUSY;
         }
         last_kph = status == TAXI_LINK_OK ? kph : -1;
+        if (status == TAXI_LINK_OK && !noted) {                          /* written once a run, and only when it changed */
+            const int most = diag_link_on_most(&link);
+            if (most != remembered) link_remember(link_file, most);
+            noted = 1;
+        }
         f.transport = diag_link_on_most(&link) ? TAXI_VIA_MOST : status == TAXI_LINK_OK || status == TAXI_LINK_REFUSED ? TAXI_VIA_HSFZ : TAXI_VIA_NONE;
         f.sampled_ms = bd_mono_ms();
         f.kph = kph;
@@ -296,6 +332,10 @@ int main(int argc, char **argv) {
         if (sendto(sock, &f, sizeof f, 0, (struct sockaddr *)&dest, sizeof dest) != (ssize_t)sizeof f) break;
         diag_link_tick(&link);
         ++count;
+        if (remembered && !noted && count == LINK_FORGET_CYCLES) {       /* the next start tries the gateway first again */
+            remove(link_file);
+            remembered = 0;
+        }
         elapsed = bd_mono_ms() - start;
         if (diag_running && elapsed < interval) poll(0, 0, (int)(interval - elapsed));
     }

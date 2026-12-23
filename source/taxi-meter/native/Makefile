@@ -29,6 +29,9 @@ build/test-most-watch: tests/test_most_watch.c src/common/most/most_watch.c src/
 build/test-taxi-child: tests/test_taxi_child.c src/common/taxi_child.h | build
 	$(CC) $(CFLAGS) -Isrc/common tests/test_taxi_child.c -o $@
 
+build/test-diag-link: tests/test_diag_link.c src/common/diag_link.c src/common/diag_link.h src/common/gauge_core.c | build
+	$(CC) -std=c99 -include stddef.h -O2 -Wall -Wextra -Werror -Isrc/common $(filter %.c,$^) -lm -o $@
+
 # Plugin with the target's language flags (C++98, no exceptions).
 check-plugin: src/plugins/taxi_deck.cpp
 	$(CXX) -std=gnu++98 -Wall -Wextra -Werror -fno-exceptions -fsyntax-only -Isdk -Isrc/common -Isrc/ipc $<
@@ -37,16 +40,17 @@ check-worker:
 	for f in src/workers/taxi_worker.c src/common/gauge_core.c src/common/taxi_log.c src/common/taxi_update.c src/common/diag_link.c src/common/most/*.c; do \
 	  $(CC) -std=c99 -include stddef.h -Wall -Wextra -Werror -fsyntax-only -Isrc/common -Isrc/ipc -Isrc/workers $$f || exit 1; done
 
-test: build/taxi-worker-host build/test-most-watch build/test-taxi-child build/test-taxi-meter build/test-taxi-log build/test-taxi-update build/taxi_sim check-plugin check-worker
+test: build/taxi-worker-host build/test-diag-link build/test-most-watch build/test-taxi-child build/test-taxi-meter build/test-taxi-log build/test-taxi-update build/taxi_sim check-plugin check-worker
 	./build/test-taxi-meter
 	./build/test-taxi-log
 	./build/test-taxi-update
 	./build/test-taxi-child
 	./build/test-most-watch
+	./build/test-diag-link
 	$(PYTHON) -B tests/test_taxi_resources.py
 	$(PYTHON) -B tests/test_taxi_worker.py build/taxi-worker-host
 
-build/taxi-worker-host: src/workers/taxi_worker.c src/common/diag_link.c src/common/gauge_core.c src/ipc/taxi_frame.h
+build/taxi-worker-host: src/workers/taxi_worker.c src/common/diag_link.c src/common/gauge_core.c src/common/diag_link.h src/ipc/taxi_frame.h
 	@mkdir -p build
 	$(CC) -std=c99 -include stddef.h -O2 -Wall -Wextra -Werror -Isrc/common -Isrc/ipc -Isrc/workers src/workers/taxi_worker.c \
 	  src/common/gauge_core.c src/common/diag_link.c src/common/most/*.c -lm -ldl -lpthread -o $@
