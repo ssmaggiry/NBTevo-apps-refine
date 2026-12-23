@@ -7,7 +7,7 @@ BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
 |---|---|---|
 | 택시 미터기 (TaxiMeter) | [`source/taxi-meter/`](source/taxi-meter/) | [v1.8.2](../../releases/tag/taxi-meter-v1.8.2) |
 | MHD+ Suite Refine (MhdMaps) | [`source/mhd-suite-refine/`](source/mhd-suite-refine/) | [v1.5.4](../../releases/tag/mhd-suite-refine-v1.5.4) |
-| CPA Refine (CarPlay 길 안내 → HUD, **G30 전용**) | (배포본만) | [v1.4.2](../../releases/tag/cpa-refine-v1.4.2) |
+| CPA Refine (CarPlay 길 안내 → HUD, **G30 전용**) | (배포본만) | [v1.4.5](../../releases/tag/cpa-refine-v1.4.5) |
 
 ## 설치는 Windows 인스톨러로
 [Releases](../../releases)의 **`NBTevo-Installer.exe`** 하나로 앱 설치·업데이트·이전 버전으로 롤백·제거·헤드유닛 재시작, 원하는 버전을 PC·USB에 저장(USB 업데이트용)까지 할 수 있습니다.
