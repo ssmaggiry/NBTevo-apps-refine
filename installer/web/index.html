@@ -428,7 +428,7 @@ async function poll() {
   try { st = await api('state'); } catch (e) { $('busy').textContent = updating ? '새 버전으로 다시 시작하는 중…' : '프로그램이 종료되었습니다'; return; }
   if (pageVer && pageVer !== st.version) { location.reload(); return; } // another version answers now
   pageVer = st.version; updating = st.busy === '인스톨러 업데이트';
-  $('ver').textContent = 'v' + st.version;
+  $('ver').textContent = 'v' + st.version + (st.label || '');
   $('busy').textContent = st.busy ? st.busy + ' 중…' : '';
   const c = $('conn');
   if (st.connected) { c.className = 'pill ok'; c.textContent = '연결됨 · ' + st.node + (st.via ? ' → hu-omap' : ''); }

@@ -19,6 +19,10 @@ on:
         description: "asset name (empty = file name)"
         required: false
         default: ""
+      title:
+        description: "release title (empty = tag), e.g. NBTevo Installer v1.4.0_빌드 by burrow"
+        required: false
+        default: ""
       notes:
         description: "release notes (Markdown)"
         required: false
@@ -61,6 +65,7 @@ jobs:
           FILE: ${{ inputs.file }}
           TAG: ${{ inputs.tag }}
           ASSET: ${{ inputs.asset }}
+          TITLE: ${{ inputs.title }}
           NOTES: ${{ inputs.notes }}
           PRE: ${{ inputs.prerelease }}
           GH_TOKEN: ${{ github.token }}
@@ -70,5 +75,5 @@ jobs:
           sum=$(sha256sum "/tmp/asset/$name" | cut -d" " -f1)
           printf '%s\n\nSHA-256 (%s): %s\n' "$NOTES" "$name" "$sum" > /tmp/notes.md
           flag=""; [ "$PRE" = "true" ] && flag="--prerelease"
-          gh release create "$TAG" "/tmp/asset/$name" --target "$GITHUB_SHA" --title "$TAG" --notes-file /tmp/notes.md $flag
+          gh release create "$TAG" "/tmp/asset/$name" --target "$GITHUB_SHA" --title "${TITLE:-$TAG}" --notes-file /tmp/notes.md $flag
           gh release view "$TAG" --json url,assets --jq '.url, (.assets[] | .name + " " + (.size|tostring))'

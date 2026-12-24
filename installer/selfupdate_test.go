@@ -35,7 +35,7 @@ func TestSelfUpdate(t *testing.T) {
 	build := func(ver string) []byte {
 		out := filepath.Join(tmp, "build-"+ver+ext)
 		c := exec.Command("go", "build", "-mod=vendor", "-o", out, "-ldflags",
-			"-X main.Version="+ver+" -X main.releaseAPI="+web.URL+"/rel.json -X main.releaseDownload="+web.URL+"/", ".")
+			"-X main.Version="+ver+" -X 'main.Label=_빌드 by burrow' -X main.releaseAPI="+web.URL+"/rel.json -X main.releaseDownload="+web.URL+"/", ".")
 		if b, err := c.CombinedOutput(); err != nil {
 			t.Fatalf("%v\n%s", err, b)
 		}
