@@ -87,4 +87,4 @@ Go 1.23 이상. 필요한 라이브러리(golang.org/x/crypto, x/sys)는 `vendor
 ```sh
 sh installer/build.sh        # → installer/out/NBTevo-Installer.exe
 ```
-버전은 `main.go`의 `Version`입니다. 화면에는 그 뒤에 `_Test`가 붙고, 공개용은 `sh installer/build.sh release`로 만들어 `_빌드 by burrow`가 붙습니다. 태그·파일 이름·버전 비교에는 숫자만 씁니다.
+버전은 `main.go`의 `Version`입니다. 화면에는 그 뒤에 `_Test`가 붙고, 공개용은 `sh installer/build.sh release`로 만들어 `_build by burrow`가 붙습니다. 태그·파일 이름·버전 비교에는 숫자만 씁니다.
