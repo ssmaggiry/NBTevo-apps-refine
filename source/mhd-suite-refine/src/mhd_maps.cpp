@@ -38,6 +38,7 @@ const char kBackupsDir[] = "/var/opt/hmi/data/ID5/PluginBackups";
 #ifndef MHD_VERSION
 #define MHD_VERSION "?"
 #endif
+static const char kReleaseLabel[] = "_build by burrow";   // after the version on the settings page
 // OPTIONS > MHD+ SUITE SETTING (see MhdMaps.xml)
 const unsigned kActCopyLogs = 48u, kActUpdate = 49u;
 const unsigned kBoolCopyLogs = 92u, kBoolUpdate = 94u, kTextStatus = 93u, kTextHint = 98u, kTextVersion = 99u;   // v1.5.2: hint line between status and version
@@ -268,12 +269,14 @@ class MhdMaps : public bmw::PluginApp {
     bool onCopyLogs(const bmw::Parcel&) {
         updateModel(kBoolCopyLogs, false);
         note("INFO", "copy logs to USB");
-        int count = 0;
+        int count = 0, same = 0;
         char where[128], text[160], hint[64] = "";
-        const mhd_usb_result r = mhd_log_copy_usb(&log_, 0, 0, &count, where, sizeof where);
-        if (r == MHD_USB_OK && count > 0) {
+        const mhd_usb_result r = mhd_log_copy_usb(&log_, 0, 0, &count, &same, where, sizeof where);
+        if (r == MHD_USB_OK && (count > 0 || same > 0)) {
             const char* folder = strrchr(where, '/');
-            snprintf(text, sizeof text, "Logs copied: %d files", count);
+            if (count == 0) snprintf(text, sizeof text, "Logs already on USB: %d files", same);
+            else if (same > 0) snprintf(text, sizeof text, "Logs copied: %d new, %d on USB", count, same);
+            else snprintf(text, sizeof text, "Logs copied: %d files", count);
             snprintf(hint, sizeof hint, "USB: %s", folder ? folder + 1 : where);
             updateModel(kBoolCopyLogs, true);
             postKey(kTickClear, kTickMs);
@@ -287,7 +290,7 @@ class MhdMaps : public bmw::PluginApp {
         status(text, hint);
         char line[300];
         snprintf(line, sizeof line, "%s%s%s", text, hint[0] ? " - " : "", where);
-        note(r == MHD_USB_OK && count > 0 ? "INFO" : "ERROR", r == MHD_USB_OK && count > 0 ? line : text);
+        note(r == MHD_USB_OK && (count > 0 || same > 0) ? "INFO" : "ERROR", r == MHD_USB_OK && (count > 0 || same > 0) ? line : text);
         return true;
     }
 
@@ -352,7 +355,7 @@ public:
           used_(0), pendingKind_(0u), pendingValue_(0u), map_(1u), valve_(0u), coolingOn_(false),
           bootTries_(0u), bootDone_(true), noticePending_(false), visible_(false), updating_(false) {
         version_[0] = 0;
-        mhd_log_open(&log_, MHD_DATA_DIR);   // this start's log; the four before are kept as .1 .. .4
+        mhd_log_open(&log_, MHD_DATA_DIR);   // this start's log; the two before are kept as .1 and .2
         mhd_read_version(kPluginDir, version_, sizeof version_);
         if (!strcmp(version_, "?")) mhd_read_version(kPluginDirRo, version_, sizeof version_);
         if (!strcmp(version_, "?")) snprintf(version_, sizeof version_, "%s", MHD_VERSION);
@@ -393,7 +396,9 @@ public:
         updateModel(kBoolUpdate, false);
         {
             char text[64];
-            snprintf(text, sizeof text, "MHD+ Suite Refine v%s", version_);
+            // Shown only: VERSION, tags and the update check keep the plain number. A test build shows "_Test" alone.
+            // "Suite" is left out so the row stays within the 36 characters the car shows.
+            snprintf(text, sizeof text, "MHD+ Refine v%s%s", version_, strstr(version_, "_Test") ? "" : kReleaseLabel);
             updateModel(kTextVersion, bmw::BasicString<char>(text));
         }
         showTiles(); // state lives in the constructor, so reopening the menu keeps it

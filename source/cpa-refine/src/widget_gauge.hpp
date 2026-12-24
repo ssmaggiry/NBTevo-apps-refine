@@ -18,7 +18,7 @@ struct GaugeView {
     bool flashOn;   // the blinking phase over the last threshold
     unsigned shift[2];  // the first light from, all blinking from (rpm; the default 3250, 5525: menu page 741)
     unsigned red;       // the red zone from (the menu's level; the yellow zone from shift[1]); 0: no zones
-    bool hold;            // 1.4.4_Test: over shift[1] but no blinking: just shifted up, or the RPM is falling (RpmTrack)
+    bool hold;            // 1.4.4_Test: over shift[1] but no blinking: the RPM is falling, or fell after an upshift (RpmTrack)
     const uint8_t* bar;   // plugin/gauge_bar.png (277 x 160 RGBA: the fixed gauge), or 0: the built-in one
 };
 
@@ -88,20 +88,22 @@ inline int easeBar(int was16, int rpm, unsigned dt) {
 
 // 1.4.4_Test (the owner, 2026-12-23: the RPM behind the rev counter, the lights still blinking after an upshift). The car gives the RPM
 // about ten times a second. Between two values it is carried on along its last slope, a little ahead for the way to the HUD (kLead, a
-// guess: that part cannot be measured here), never more than kMost away from the last value. The blinking stops at an upshift and
-// comes back when the RPM climbs again in the new gear; it also stops while the RPM falls.
+// guess: that part cannot be measured here), never more than kMost away from the last value. The blinking stops while the RPM falls,
+// and after an upshift's fall it stays off until the RPM climbs again in the new gear.
+// 1.4.6 (the car's log of 2026-12-24): driving.gear says the new gear 0.4 .. 0.7 s before the RPM falls. The blinking used to stop at the
+// gear, came back 0.3 s later as the RPM still climbed and stopped again: now the gear only arms the hold and the fall starts it.
 struct RpmTrack {
-    enum { kLead = 60, kAhead = 160, kMost = 250, kFall = -100 };
-    unsigned t, tHold;       // the last value's time; the upshift's
+    enum { kLead = 60, kAhead = 160, kMost = 250, kFall = -100, kArm = 1500 };
+    unsigned t, tUp, tHold;  // the last value's time; the upshift's; the start of the fall after it
     int rpm, slope;          // the last value (< 0: none); rpm in 100 ms
-    int gear, low;           // 1..8 (0: not known); the lowest value since the upshift
-    bool held;
+    int gear, low;           // 1..8 (0: not known); the lowest value since the fall began
+    bool armed, held;        // an upshift whose fall has not come yet; that fall came
 
-    void reset() { t = tHold = 0; rpm = -1; slope = gear = low = 0; held = false; }
+    void reset() { t = tUp = tHold = 0; rpm = -1; slope = gear = low = 0; armed = held = false; }
     // gearNow as GaugeView.gear; true: an upshift just now
     bool feed(unsigned now, unsigned at, int value, int gearNow) {
         bool up = false;
-        if (value < 0) { rpm = -1; slope = 0; held = false; }
+        if (value < 0) { rpm = -1; slope = 0; armed = held = false; }
         else if (rpm < 0 || at != t) {
             unsigned dt = at - t;
             slope = rpm >= 0 && dt >= 30u && dt <= 400u ? (value - rpm) * 100 / (int)dt : 0;
@@ -111,13 +113,18 @@ struct RpmTrack {
         }
         if (gearNow >= 1 && gearNow <= 8) {
             if (gear && gearNow > gear) {
-                up = held = true;
-                tHold = now;
-                low = value;
-                if (slope > 0) slope = 0;
-            } else if (gear && gearNow < gear) held = false;
+                up = armed = true;
+                tUp = now;
+            } else if (gear && gearNow < gear) armed = held = false;
             gear = gearNow;
         } else gear = 0;
+        if (armed && now - tUp >= (unsigned)kArm) armed = false;
+        if (armed && slope <= kFall) {
+            armed = false;
+            held = true;
+            tHold = now;
+            low = value;
+        }
         unsigned d = now - tHold;
         if (held && ((d >= 300u && rpm >= low + 100) || d >= 1500u)) held = false;
         return up;
