@@ -89,7 +89,7 @@ func TestAppBackupRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	g := s.group("taxi-meter")
-	if g.Installed != "1.8.0" || len(g.Backups) != 3 || g.Backups[0].Version != "1.8.2" {
+	if g.Installed != "1.8.0" || len(g.Backups) != 2 || g.Backups[0].Version != "1.8.1" { // no USB stick: 1.8.2 is not kept (usbkeep_test.go: with one)
 		t.Errorf("%+v", g)
 	}
 	for _, c := range [][2]string{{"x-boostdeck", "BoostDeck"}, {"dir:WarmDeck", "WarmDeck"}, {"mhd-suite-refine", "MhdMaps"}} {
