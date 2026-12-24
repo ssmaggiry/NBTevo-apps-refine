@@ -1,10 +1,10 @@
 package main
 
-// Installer 1.4.0: the apps' folders kept in PluginBackups (made by installs, removals and the apps' own USB updates), listed in the
+// Installer 1.4.1: the apps' folders kept in PluginBackups (made by installs, removals and the apps' own USB updates), listed in the
 // remove tab: bring one back, delete one, or keep only the newest of an installed app. Every folder there is listed, also of apps that
 // are not in apps.json. CPA Refine is not here: its script keeps its own backups in carplay-advanced-backups.
 //
-// Since 1.4.0 the installer itself leaves nothing there: old folders go to the USB stick in the head unit or are deleted (usbkeep.go).
+// Since 1.4.1 the installer itself leaves nothing there: old folders go to the USB stick in the head unit or are deleted (usbkeep.go).
 // The copies on the stick are in the same list.
 //
 // Folder names: <plugin>-<yyyymmdd-hhmmss>[-removed|-replaced|-<n>]. The installer and the taxi meter write Korean time, MHD's USB

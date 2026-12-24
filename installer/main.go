@@ -20,9 +20,9 @@ import (
 	"time"
 )
 
-var Version = "1.4.0" // the installer's own version (release tag installer-v<version>)
+var Version = "1.4.1" // the installer's own version (release tag installer-v<version>)
 
-// Label follows the version on the screen only ("1.4.0_Test"); tags, file names and every version comparison use Version alone.
+// Label follows the version on the screen only ("1.4.1_Test"); tags, file names and every version comparison use Version alone.
 // "sh build.sh release" sets the release label.
 var Label = "_Test"
 
@@ -62,7 +62,7 @@ type server struct {
 	dev        devListing
 	repoDirs   map[string][]devFile // app id -> releases/<app>/ files of the public repository
 	drives     []Drive
-	appBackups []backupGroup // 1.4.0: PluginBackups (appbackups.go)
+	appBackups []backupGroup // 1.4.1: PluginBackups (appbackups.go)
 	huUSB      string        // the USB stick in the head unit when it was last read, "" = none
 }
 

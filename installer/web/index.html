@@ -289,7 +289,7 @@ function renderApps() {
       return card(a, tag, body);
     }).join('') : '<div class="hint">헤드유닛에 이 목록의 앱이 없습니다.</div>';
   }
-  // 1.4.0: the apps' folders kept in PluginBackups: bring one back, delete one, keep only the newest
+  // 1.4.1: the apps' folders kept in PluginBackups: bring one back, delete one, keep only the newest
   if (conn) {
     const bks = st.appBackups || [], dis = busy ? 'disabled' : '';
     rm += `<div class="box"><div class="row"><h3 style="margin:0">백업된 앱</h3><span class="tag ${st.huUsb ? 'cur' : 'off'}" style="margin:0">헤드유닛 USB ${st.huUsb ? '꽂혀 있음' : '없음'}</span><span style="flex:1"></span><button class="sec sm" id="bkrefresh" ${dis}>다시 읽기</button></div>

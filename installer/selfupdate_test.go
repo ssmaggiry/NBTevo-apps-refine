@@ -1,6 +1,6 @@
 package main
 
-// The self-update end to end with real programs (also on Windows, .github/workflows/installer-test.yml): v1.4.0 and v9.9.9 built
+// The self-update end to end with real programs (also on Windows, .github/workflows/installer-test.yml): v1.4.1 and v9.9.9 built
 // from this source, a stand-in release server, the update started through the page's API.
 
 import (
@@ -42,7 +42,7 @@ func TestSelfUpdate(t *testing.T) {
 		b, _ := os.ReadFile(out)
 		return b
 	}
-	oldExe, newExe := build("1.4.0"), build("9.9.9")
+	oldExe, newExe := build("1.4.1"), build("9.9.9")
 	broken := append([]byte{}, newExe[:2048]...) // starts like an exe, cannot run
 
 	var asset, rel []byte
@@ -57,8 +57,8 @@ func TestSelfUpdate(t *testing.T) {
 		wantLog string
 	}{
 		{"update", newExe, false, "9.9.9", ""},
-		{"wrong checksum", newExe, true, "1.4.0", "SHA-256과 맞지 않음"},
-		{"new version does not start", broken, false, "1.4.0", "되돌림"},
+		{"wrong checksum", newExe, true, "1.4.1", "SHA-256과 맞지 않음"},
+		{"new version does not start", broken, false, "1.4.1", "되돌림"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			var z bytes.Buffer
@@ -116,7 +116,7 @@ func TestSelfUpdate(t *testing.T) {
 					}
 				}
 			}
-			wait("start", func() bool { st, _ := state(); return st.Version == "1.4.0" })
+			wait("start", func() bool { st, _ := state(); return st.Version == "1.4.1" })
 			if st, all := state(); st.Update == nil || st.Update.Version != "9.9.9" {
 				t.Fatalf("no notice: %s", all)
 			}

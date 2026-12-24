@@ -1,6 +1,6 @@
 package main
 
-// Installer 1.4.0: the installer updates itself. A newer "installer-v<version>" Release of the public repository shows a notice; [지금
+// Installer 1.4.1: the installer updates itself. A newer "installer-v<version>" Release of the public repository shows a notice; [지금
 // 업데이트] downloads its asset (a zip with the exe, or the exe), checks size and SHA-256 against GitHub's own record, swaps the file
 // (Windows lets a running exe be renamed, not overwritten) and starts the new one on the same address. The old program ends only
 // after the new one has answered; otherwise the old file comes back and goes on.

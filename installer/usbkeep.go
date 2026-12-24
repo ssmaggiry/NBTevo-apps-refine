@@ -1,6 +1,6 @@
 package main
 
-// Installer 1.4.0: where an app's previous folder goes after an install, a removal or a restore. With a USB stick in the head unit it
+// Installer 1.4.1: where an app's previous folder goes after an install, a removal or a restore. With a USB stick in the head unit it
 // is copied to <stick>/hu-app-backup/, every file compared, and only then deleted from the head unit; without a stick it is deleted.
 // Until the job has succeeded the folder stays in PluginBackups, so that a failure can still be undone.
 //

@@ -1,6 +1,6 @@
 package main
 
-// Installer 1.4.0: removal of the apps installed by their own script (CPA Refine): "carplay-advanced.sh uninstall" on the head unit.
+// Installer 1.4.1: removal of the apps installed by their own script (CPA Refine): "carplay-advanced.sh uninstall" on the head unit.
 // The script takes only its boot-hook line out of /bin/start_screen.sh, moves the app (and its settings, unless they are kept) to
 // /var/opt/carplay-advanced-backups/<time>-uninstall, removes its links and rolls everything back on an error. That folder's
 // "originals" is never touched here. The script used is the installed version's own copy on the head unit (checked against its
