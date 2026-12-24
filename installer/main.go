@@ -36,6 +36,9 @@ type logLine struct {
 type server struct {
 	hu HU
 
+	web  *http.Server // the page (selfupdate.go hands its address over)
+	addr string
+
 	mu        sync.Mutex
 	busy      string // name of the running job
 	log       []logLine
@@ -447,18 +450,6 @@ func (s *server) state() map[string]any {
 		}
 		apps = append(apps, v)
 	}
-	var upd map[string]string
-	if p := s.catalog.InstallerTagPrefix; p != "" {
-		best := Version
-		for _, r := range s.releases {
-			if strings.HasPrefix(r.Tag, p) && !r.Draft && !r.Prerelease {
-				if v := strings.TrimPrefix(r.Tag, p); verLess(best, v) {
-					best = v
-					upd = map[string]string{"version": v, "url": r.HTMLURL}
-				}
-			}
-		}
-	}
 	connected := s.hu.Connected()
 	node := ""
 	if connected {
@@ -467,7 +458,7 @@ func (s *server) state() map[string]any {
 	return map[string]any{
 		"version": Version, "busy": s.busy, "log": s.log, "connected": connected, "node": node,
 		"via": strings.TrimSpace(s.hu.on), "host": s.host, "needPassword": s.needPw, "apps": apps,
-		"online": s.online, "releaseError": s.relErr, "update": upd,
+		"online": s.online, "releaseError": s.relErr, "update": s.newerInstaller(),
 		"dev":    map[string]any{"on": devOn, "repo": s.devRepo, "err": s.dev.Err, "files": len(s.dev.Files), "builds": len(s.dev.Artifacts)},
 		"drives": s.drives, "saveRoot": saveRoot(), "backup": s.backupView(),
 	}
@@ -476,7 +467,11 @@ func (s *server) state() map[string]any {
 func (s *server) routes() http.Handler {
 	mux := http.NewServeMux()
 	sub, _ := fs.Sub(webFS, "web")
-	mux.Handle("/", http.FileServer(http.FS(sub)))
+	files := http.FileServer(http.FS(sub))
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store") // the next version's page must not come from the browser's cache
+		files.ServeHTTP(w, r)
+	})
 	mux.HandleFunc("/preview/", s.servePreview) // <img> cannot send X-Installer; read-only, pictures listed in apps.json only
 
 	mux.HandleFunc("/api/state", func(w http.ResponseWriter, r *http.Request) {
@@ -925,6 +920,14 @@ func (s *server) routes() http.Handler {
 		writeJSON(w, map[string]bool{"ok": true})
 	})
 
+	mux.HandleFunc("/api/self-update", func(w http.ResponseWriter, r *http.Request) {
+		if err := s.start("인스톨러 업데이트", s.selfUpdate); err != nil {
+			httpErr(w, err)
+			return
+		}
+		writeJSON(w, map[string]bool{"ok": true})
+	})
+
 	mux.HandleFunc("/api/quit", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]bool{"ok": true})
 		go func() { time.Sleep(300 * time.Millisecond); s.hu.Close(); os.Exit(0) }()
@@ -949,6 +952,7 @@ func main() {
 
 	fmt.Printf("NBTevo Apps Installer v%s\n", Version)
 	s := &server{}
+	go cleanOldExe()
 	s.loadCfg()
 	s.refreshReleases(false)
 	if s.online {
@@ -982,5 +986,6 @@ func main() {
 			}
 		}
 	}()
-	http.Serve(ln, s.routes())
+	s.serve(ln)
+	select {}
 }

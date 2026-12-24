@@ -80,7 +80,7 @@ PC에 남는 것: `%APPDATA%\NBTevoInstaller\` (저장한 비밀번호·토큰, 
 - v1.2.0 기능 `ssh_install`: `"carplay-advanced"`이면 SSH로 앱의 설치 스크립트를 실행해 설치합니다(명령은 인스톨러 안에 고정, apps.json에서 받지 않음). 예전 인스톨러가 잘못 설치하지 않도록 `usb_only: true`는 그대로 둡니다.
 - v1.1.0 기능(`usb_only`, `usb_name`, `usb_hint`, `installed_dir`, `external`, `removable`, `warn`, `replaces`)을 쓰는 앱은 `apps` 대신 **`more_apps`**에 넣습니다. v1.0.0 인스톨러는 `more_apps`를 읽지 않아서, 그 앱들을 잘못 설치하지 않습니다.
 - zip 안에는 `<플러그인>/`(manifest와 `VERSION` 포함)과 `SHA256SUMS`가 있어야 합니다. 이 저장소의 배포 구조 그대로입니다.
-- 인스톨러 자신의 새 버전은 `installer-v<버전>` 태그로 올립니다. 실행 중인 인스톨러보다 높으면 화면 위에 알림이 뜹니다.
+- 인스톨러 자신의 새 버전은 `installer-v<버전>` 태그로 올립니다(`NBTevo-Installer.exe`가 든 zip). 실행 중인 인스톨러보다 높으면 화면 위에 알림이 뜨고, v1.4.0부터는 **[지금 업데이트]** 로 바로 바꿉니다: 내려받아 GitHub에 기록된 SHA-256과 비교 → 실행 파일 교체 → 새 버전으로 다시 시작. 새 버전이 시작되지 않으면 이전 버전으로 되돌립니다. v1.3.0 이하는 알림만 뜨므로 한 번은 직접 받아야 합니다.
 
 ## 빌드
 Go 1.23 이상. 필요한 라이브러리(golang.org/x/crypto, x/sys)는 `vendor/`에 들어 있어 인터넷 없이 빌드됩니다.

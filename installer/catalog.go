@@ -26,8 +26,9 @@ import (
 const (
 	repo       = "ssmaggiry/NBTevo-apps-refine"
 	catalogURL = "https://raw.githubusercontent.com/" + repo + "/main/apps.json"
-	releaseAPI = "https://api.github.com/repos/" + repo + "/releases?per_page=100"
 )
+
+var releaseAPI = "https://api.github.com/repos/" + repo + "/releases?per_page=100" // a var for the update test (-ldflags -X)
 
 //go:embed apps.json
 var embeddedCatalog []byte
@@ -106,9 +107,10 @@ func parseCatalog(b []byte) (Catalog, error) {
 }
 
 type Asset struct {
-	Name string `json:"name"`
-	URL  string `json:"browser_download_url"`
-	Size int64  `json:"size"`
+	Name   string `json:"name"`
+	URL    string `json:"browser_download_url"`
+	Size   int64  `json:"size"`
+	Digest string `json:"digest"` // "sha256:<hex>", from GitHub
 }
 
 type Release struct {
@@ -118,6 +120,7 @@ type Release struct {
 	Prerelease bool    `json:"prerelease"`
 	Published  string  `json:"published_at"`
 	Assets     []Asset `json:"assets"`
+	Body       string  `json:"body"`
 }
 
 func (a *App) backupDir() string {
