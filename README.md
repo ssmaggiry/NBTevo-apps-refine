@@ -10,7 +10,7 @@ BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
 | CPA Refine (CarPlay 길 안내 → HUD, **G30 전용**) | [`source/cpa-refine/`](source/cpa-refine/) | [v1.4.6](../../releases/tag/cpa-refine-v1.4.6) |
 
 ## 설치는 Windows 인스톨러로
-[Releases](../../releases/tag/installer-v1.3.0)의 **`NBTevo-Installer-v1.3.0.zip`** 을 받아 압축을 풀고 `NBTevo-Installer.exe`를 실행하면, 이 파일 하나로 앱 설치·업데이트·이전 버전으로 롤백·제거·헤드유닛 재시작, 원하는 버전을 PC·USB에 저장(USB 업데이트용)까지 할 수 있습니다.
+[Releases](../../releases/tag/installer-v1.3.0)의 **`NBTevo-Installer-v1.3.0.zip`** 을 받아 압축을 풀고 `NBTevo-Installer.exe`를 실행하면, 이 파일 하나로 앱 설치·업데이트·제거·헤드유닛 재시작, 원하는 버전을 PC·USB에 저장(USB 업데이트용)까지 할 수 있습니다.
 ENET 케이블을 연결하고 Bavarian SSH로 SSH를 연 뒤 실행하세요. 루트 비밀번호는 자동으로 입력하고, 새로 릴리즈된 버전은 자동으로 목록에 나옵니다.
 → 사용법: [`installer/README_ko.md`](installer/README_ko.md)
 
@@ -21,7 +21,7 @@ ENET 케이블을 연결하고 Bavarian SSH로 SSH를 연 뒤 실행하세요. �
 ## 설치·업데이트·삭제 (세 앱 공통)
 
 ### 내려받기
-[Releases](../../releases)에서 `<앱>-v<버전>.zip`을 받아 압축을 풉니다(같은 파일이 [`releases/`](releases/)에도 있습니다). Releases에는 최신 버전만 두고, 이전 버전 zip은 [`releases/`](releases/) 폴더에 있습니다. 안에는 앱 폴더, `SHA256SUMS`(파일 검사 목록), `README_ko.txt`(설치·업데이트 안내)가 들어 있습니다.
+[Releases](../../releases)에서 `<앱>-v<버전>.zip`을 받아 압축을 풉니다(같은 파일이 [`releases/`](releases/)에도 있습니다). 두 곳 모두 최신 버전만 둡니다. 안에는 앱 폴더, `SHA256SUMS`(파일 검사 목록), `README_ko.txt`(설치·업데이트 안내)가 들어 있습니다.
 
 ### 처음 설치
 - **인스톨러**: [연결] → 앱 [설치] → [헤드유닛 재시작]. 세 앱 모두 됩니다(CPA는 인스톨러 v1.2.0부터).
