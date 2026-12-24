@@ -6,11 +6,11 @@ BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
 | 앱 | 폴더 | 최신 버전 |
 |---|---|---|
 | 택시 미터기 (TaxiMeter) | [`source/taxi-meter/`](source/taxi-meter/) | [v1.8.2](../../releases/tag/taxi-meter-v1.8.2) |
-| MHD+ Suite Refine (MhdMaps) | [`source/mhd-suite-refine/`](source/mhd-suite-refine/) | [v1.5.4](../../releases/tag/mhd-suite-refine-v1.5.4) |
-| CPA Refine (CarPlay 길 안내 → HUD, **G30 전용**) | [`source/cpa-refine/`](source/cpa-refine/) | [v1.4.5](../../releases/tag/cpa-refine-v1.4.5) |
+| MHD+ Suite Refine (MhdMaps) | [`source/mhd-suite-refine/`](source/mhd-suite-refine/) | [v1.5.5](../../releases/tag/mhd-suite-refine-v1.5.5) |
+| CPA Refine (CarPlay 길 안내 → HUD, **G30 전용**) | [`source/cpa-refine/`](source/cpa-refine/) | [v1.4.6](../../releases/tag/cpa-refine-v1.4.6) |
 
 ## 설치는 Windows 인스톨러로
-[Releases](../../releases/tag/installer-v1.3.0)의 **`NBTevo-Installer-v1.3.0.zip`** 을 받아 압축을 풀고 `NBTevo-Installer.exe`를 실행하면, 이 파일 하나로 앱 설치·업데이트·이전 버전으로 롤백·제거·헤드유닛 재시작, 원하는 버전을 PC·USB에 저장(USB 업데이트용)까지 할 수 있습니다.
+[Releases](../../releases/tag/installer-v1.3.0)의 **`NBTevo-Installer-v1.3.0.zip`** 을 받아 압축을 풀고 `NBTevo-Installer.exe`를 실행하면, 이 파일 하나로 앱 설치·업데이트·제거·헤드유닛 재시작, 원하는 버전을 PC·USB에 저장(USB 업데이트용)까지 할 수 있습니다.
 ENET 케이블을 연결하고 Bavarian SSH로 SSH를 연 뒤 실행하세요. 루트 비밀번호는 자동으로 입력하고, 새로 릴리즈된 버전은 자동으로 목록에 나옵니다.
 → 사용법: [`installer/README_ko.md`](installer/README_ko.md)
 
@@ -21,7 +21,7 @@ ENET 케이블을 연결하고 Bavarian SSH로 SSH를 연 뒤 실행하세요. �
 ## 설치·업데이트·삭제 (세 앱 공통)
 
 ### 내려받기
-[Releases](../../releases)에서 `<앱>-v<버전>.zip`을 받아 압축을 풉니다(같은 파일이 [`releases/`](releases/)에도 있습니다). 안에는 앱 폴더, `SHA256SUMS`(파일 검사 목록), `README_ko.txt`(설치·업데이트 안내)가 들어 있습니다.
+[Releases](../../releases)에서 `<앱>-v<버전>.zip`을 받아 압축을 풉니다(같은 파일이 [`releases/`](releases/)에도 있습니다). 두 곳 모두 최신 버전만 둡니다. 안에는 앱 폴더, `SHA256SUMS`(파일 검사 목록), `README_ko.txt`(설치·업데이트 안내)가 들어 있습니다.
 
 ### 처음 설치
 - **인스톨러**: [연결] → 앱 [설치] → [헤드유닛 재시작]. 세 앱 모두 됩니다(CPA는 인스톨러 v1.2.0부터).
@@ -69,6 +69,8 @@ v1.8.1에서 바뀐 점: 설정 화면에 **유상 운송 금지 안내**(여객
 
 **v1.5.4부터 단독 설치됩니다.** 차에 명령을 보내는 프로그램 2개(`mhd-maps-qnx`, `exhaust-flap-worker-qnx`)를 iDriveDeck 원본 소스(MIT)로 직접 빌드해 함께 넣었기 때문에 iDriveDeck이 없어도 됩니다. iDriveDeck이 설치된 차에서는 그 MHD+ Suite 자리를 대신합니다(다른 iDriveDeck 앱은 그대로). 맵 전환은 해당 튠이 올라간 차에서만 동작합니다.
 
+v1.5.5에서 바뀐 점: 로그는 최근 3번 시동분만 남기고, USB에 이미 있는 로그는 다시 복사하지 않습니다. 2분이 안 되는 짧은 시동은 앞 로그를 밀어내지 않습니다.
+
 v1.5.4에서 바뀐 점:
 - 화면을 쓸 수 있는 영역(가로 16~1243, 세로 11~465)까지 넓혀 타일이 커졌습니다.
 - USB 업데이트에 성공하면 `PluginBackups/`에 바로 이전 버전 하나만 남기고 오래된 MhdMaps 백업은 지웁니다.
@@ -94,7 +96,7 @@ CarPlay 내비의 길 안내(회전 그림, 거리, 도로명)를 순정 HUD에 
 
 내려받기: [Releases](../../releases)의 `cpa-refine-v<버전>.zip`(같은 파일이 [`releases/cpa-refine/`](releases/cpa-refine/)에도 있음). 설치·업데이트는 [위 공통 안내](#설치업데이트삭제-세-앱-공통)를 따릅니다(인스톨러 v1.2.0부터). 메뉴 설명과 되돌리기 방법은 zip 안의 `README_ko.txt`를 보세요.
 
-소스와 빌드 방법: [`source/cpa-refine/`](source/cpa-refine/) (v1.4.5)
+소스와 빌드 방법: [`source/cpa-refine/`](source/cpa-refine/) (v1.4.6)
 
 ## 크레딧
 화면·통신 공통 코드 일부와 MHD+ Suite Refine은 [iDriveDeck](https://github.com/inotbarnacle/iDriveDeck)(MIT 라이선스)에서 가져왔습니다 → [`source/taxi-meter/LICENSE-iDriveDeck.txt`](source/taxi-meter/LICENSE-iDriveDeck.txt), [`source/mhd-suite-refine/LICENSE`](source/mhd-suite-refine/LICENSE)

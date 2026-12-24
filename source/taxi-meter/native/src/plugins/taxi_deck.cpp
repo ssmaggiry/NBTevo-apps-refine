@@ -36,6 +36,7 @@ const char kPluginDirRo[] = "/opt/hmi/ID5/data/ro/Plugins/TaxiMeter";
 #ifndef TAXI_VERSION
 #define TAXI_VERSION "?"
 #endif
+static const char kReleaseLabel[] = "_build by burrow";   // after the version on the settings page
 const char kTaxiGateway[] = "/var/opt/hmi/data/ID5/Plugins/TaxiMeter/gateway-ip.txt";
 const char kPrefSportLink[] = "sport_link";
 const char kRideFile[] = "ride";                              // v1.8.0: the saved ride (taxi_ride_format)
@@ -555,7 +556,8 @@ public:
         updateModel(TAXI_BOOL_UPDATE, false);
         {
             char text[64];
-            snprintf(text, sizeof text, "TaxiMeter v%s", version_);
+            // Shown only: VERSION, tags and the update check keep the plain number. A test build shows "_Test" alone.
+            snprintf(text, sizeof text, "TaxiMeter v%s%s", version_, strstr(version_, "_Test") ? "" : kReleaseLabel);
             updateModel(TAXI_TEXT_VERSION, bmw::BasicString<char>(text));
             status("");
         }

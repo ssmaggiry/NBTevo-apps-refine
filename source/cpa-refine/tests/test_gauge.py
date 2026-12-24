@@ -110,17 +110,18 @@ int main() { int b = 0; for (int i = 0; i < 25; i++) { b = cpg::easeBar(b, 6000,
         self.assertGreater(v[5], 5500 * 16)  # there within a quarter of a second
 
     def test_track(self):
-        """1.4.4_Test (the owner's drive): the RPM carried on between two values, the blinking off at an upshift and while it falls"""
+        """1.4.4_Test (the owner's drive): the RPM carried on between two values, the blinking off at an upshift and while it falls.
+        1.4.6: the car says the new gear 0.5 s before the RPM falls: the blinking goes on, without a gap, until the fall"""
         tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, tmp, True)
         (tmp / 'k.cpp').write_text(r'''#include <stdio.h>
 #include "widget_gauge.hpp"
-int main() {  // 3rd at 1 rpm/ms to 6900, at 1000 ms into 4th: 250 ms down to 5464 (over the blinking's 5100), then up 0.7 rpm/ms
+int main() {  // 3rd at 1 rpm/ms to 6900, the gear 4 from 500 ms, the shift at 1000 ms: 250 ms down to 5464 (over the blinking's 5100), then up 0.7 rpm/ms
   cpg::RpmTrack k; k.reset(); int v = -1; unsigned at = 0;
   for (unsigned ms = 0; ms < 5000; ms += 10) {
     int r = ms < 1000 ? 5900 + (int)ms : ms < 1250 ? 6900 - (int)(ms - 1000) * 1436 / 250 : 5464 + (int)(ms - 1250) * 7 / 10;
     if (ms % 100 == 30) { v = r; at = 70000 + ms; }
-    bool up = k.feed(70000 + ms, at, v, ms < 1000 ? 3 : 4);
+    bool up = k.feed(70000 + ms, at, v, ms < 500 ? 3 : 4);
     printf("%u %d %d %d %d\n", ms, r, k.shown(70000 + ms), k.shown(70000 + ms) >= 5100 && !k.hold(), up);
   }
 }''')
@@ -128,9 +129,9 @@ int main() {  // 3rd at 1 rpm/ms to 6900, at 1000 ms into 4th: 250 ms down to 54
         rows = [tuple(map(int, l.split())) for l in subprocess.run([str(tmp / 'k')], capture_output=True, text=True, check=True).stdout.splitlines()]
         blink = {ms: b for ms, _, _, b, _ in rows}
         self.assertTrue(all(blink[ms] for ms in range(200, 1000, 10)))
-        self.assertFalse(any(blink[ms] for ms in range(1000, 1400, 10)))  # off with the upshift, though still over 5100
+        self.assertFalse(any(blink[ms] for ms in range(1040, 1400, 10)))  # off with the fall's first value, though still over 5100
         self.assertTrue(blink[1700])                                      # climbing in 4th: again
-        self.assertEqual([ms for ms, *_, up in rows if up], [1000])
+        self.assertEqual([ms for ms, *_, up in rows if up], [500])
         self.assertLess(max(abs(s - r) for ms, r, s, _, _ in rows if 200 <= ms < 1000), 100)  # steady climb: with the engine, not behind
         self.assertLess(max(abs(s - r) for ms, r, s, _, _ in rows if ms > 1500), 100)
         hold = lambda: self.render(6800, 4)

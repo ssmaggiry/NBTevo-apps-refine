@@ -86,6 +86,9 @@ def replace_logo(images_zip, png):
     buf = io.BytesIO()
     canvas.save(buf, "PNG")
     new_png = buf.getvalue()
+    if logo.size == (LOGO_W, LOGO_H):   # already the finished picture: as it is (pasting it again would thin its soft edges)
+        with open(png, "rb") as f:
+            new_png = f.read()
     out = io.BytesIO()
     with zipfile.ZipFile(io.BytesIO(images_zip)) as zin, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zout:
         if LOGO_ID not in zin.namelist():

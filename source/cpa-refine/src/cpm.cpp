@@ -2982,9 +2982,9 @@ bool appOnInit(bmw::PluginApp *self) {
   self->updateModel(usb::kModelCopy, false);
   self->updateModel(usb::kModelUpdate, false);
   if (kHudOnly) {  // CPA Refine 1.1.0
-    usb::setText(usb::kTextVersion, "CPA Refine v" CPA_VERSION);
+    usb::setText(usb::kTextVersion, "CPA Refine v" CPA_VERSION CPA_LABEL);
     usb::setText(usb::kTextBlankMain, " ");
-    usb::setText(usb::kTextVersionMain, "CPA Refine v" CPA_VERSION);
+    usb::setText(usb::kTextVersionMain, "CPA Refine v" CPA_VERSION CPA_LABEL);
     int sl = shiftLevel();  // 1.4.0_Test
     for (int k = 0; k < kShiftN; k++)
       self->updateModel(kShift[k].model, k == sl);
