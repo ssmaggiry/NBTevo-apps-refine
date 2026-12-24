@@ -928,14 +928,6 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("/api/backup", func(w http.ResponseWriter, r *http.Request) {
 		var req struct{ Do, Label, A, B, Name, Mode, Apps, Confirm string }
 		json.NewDecoder(r.Body).Decode(&req)
-		s.mu.Lock()
-		devOn := s.devToken != "" && s.devRepo != ""
-		s.mu.Unlock()
-		restoreOnly := map[string]bool{"preview": true, "restore": true, "plan": true}
-		if restoreOnly[req.Do] && !devOn {
-			httpErr(w, errors.New("복원은 아직 개발 저장소를 켠 경우에만 쓸 수 있음"))
-			return
-		}
 		if (req.Do == "restore" || req.Do == "emptytrash") && req.Confirm != "yes" {
 			httpErr(w, errors.New("yes 를 입력해야 진행합니다"))
 			return

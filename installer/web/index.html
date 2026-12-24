@@ -89,8 +89,20 @@
   <header>
     <h1>NBTevo Apps Installer</h1><span class="ver" id="ver"></span>
     <span class="sp"></span><span class="busy" id="busy"></span>
+    <button class="sec" id="devopen">저장소 토큰</button>
     <button class="sec" id="quit">종료</button>
   </header>
+
+  <section id="devbox" style="display:none">
+    <div class="row" style="margin-bottom:10px"><b>저장소 토큰</b><span class="hint" style="margin:0">비공개 개발 저장소</span><span class="pill" id="devpill">사용 안 함</span><span style="flex:1"></span><button class="sec sm" id="devclose">닫기</button></div>
+    <div class="row">
+      <input type="password" id="devtoken" placeholder="GitHub 토큰 (github_pat_…)" size="28">
+      <input type="text" id="devrepo" placeholder="저장소 (비우면 자동으로 찾음)" size="20">
+      <button id="devsave">저장</button>
+      <button class="sec" id="devclear">토큰 지우기</button>
+    </div>
+    <div class="hint">읽기 전용 토큰을 넣으면 개발 저장소의 확인된 zip(releases 폴더)과 GitHub Actions 빌드(미검증)도 버전 목록에 나옵니다. 토큰은 이 PC의 이 Windows 사용자만 풀 수 있게 암호화해 저장합니다.</div>
+  </section>
 
   <div class="banner" id="update"></div>
 
@@ -123,7 +135,6 @@
       <button data-tab="install">설치</button>
       <button data-tab="download">다운로드</button>
       <button data-tab="remove">제거</button>
-      <button data-tab="dev">개발 저장소</button>
     </div>
 
     <div class="pane" id="pane-install">
@@ -154,17 +165,6 @@
         <dt class="w">주의</dt><dd><b>carplay-advanced-backups 폴더는 직접 지우지 마세요.</b><br>순정 시스템 파일(originals)이 있어 CPA Refine을 삭제하거나 다시 설치할 때 씁니다.</dd>
         <dt>끝나면</dt><dd>③ 헤드유닛 재시작</dd>
       </dl>
-    </div>
-
-    <div class="pane" id="pane-dev">
-      <div class="row" style="margin-bottom:10px">비공개 개발 저장소 <span class="pill" id="devpill">사용 안 함</span></div>
-      <div class="row">
-        <input type="password" id="devtoken" placeholder="GitHub 토큰 (github_pat_…)" size="28">
-        <input type="text" id="devrepo" placeholder="저장소 (비우면 자동으로 찾음)" size="20">
-        <button id="devsave">저장</button>
-        <button class="sec" id="devclear">토큰 지우기</button>
-      </div>
-      <div class="hint">읽기 전용 토큰을 넣으면 개발 저장소의 확인된 zip(releases 폴더)과 GitHub Actions 빌드(미검증)도 버전 목록에 나옵니다. 토큰은 이 PC의 이 Windows 사용자만 풀 수 있게 암호화해 저장합니다.</div>
     </div>
     </div>
 
@@ -419,27 +419,27 @@ function bkPlanText(v, mode, apps) {
   return L.join('\n');
 }
 function renderBackup() {
-  const b = st.backup || {}, busy = !!st.busy, dev = (st.dev || {}).on;
-  if (!st.connected) { $('bk').innerHTML = '<div class="hint">먼저 ① 헤드유닛에 연결하고, 헤드유닛에 USB를 꽂으세요.</div>'; return; }
+  const b = st.backup || {}, busy = !!st.busy || !st.connected; // not connected: everything is shown, nothing can be pressed
   const list = b.list || [];
   bkSel = bkSel.filter(n => list.some(x => x.name === n));
-  let h = `<div class="row"><button class="sec" data-bk="read" ${busy ? 'disabled' : ''}>USB 다시 읽기</button>
+  let h = st.connected ? '' : '<div class="hint" style="margin:0 0 10px">먼저 ① 헤드유닛에 연결하고, 헤드유닛에 USB를 꽂으세요.</div>';
+  h += `<div class="row"><button class="sec" data-bk="read" ${busy ? 'disabled' : ''}>USB 다시 읽기</button>
     <span class="hint" style="margin:0">${b.read ? (b.usb ? `USB ${esc(b.usb)} · 빈 공간 ${esc(b.freeGB)} GB · 검증: ${esc(b.compare)}` : '헤드유닛에서 USB를 찾지 못했습니다') : '[USB 다시 읽기]를 누르면 USB의 백업 목록을 읽습니다'}</span>
     <span class="busy" id="bkprog"></span></div>`;
   if (b.read) h += `<div class="hint">${b.vinTail ? `이 차의 차대번호 끝 7자리: <b>${esc(b.vinTail)}</b> · 이 차에서 만든 백업만 복원할 수 있습니다` : '헤드유닛에서 차대번호를 찾지 못했습니다 · 백업은 되지만 복원은 할 수 없습니다'}</div>`;
   if (b.recheck) h += `<div class="box"><span class="warnline">직전 복원(${esc(b.recheck)})이 재시작 뒤에도 그대로인지 확인하세요.</span> <button data-bk="recheck" ${busy ? 'disabled' : ''}>복원 재확인</button></div>`;
   h += `<div class="box"><h3>새 백업</h3><div class="row"><select id="bklabel"><option value="pure">순정 (커스텀 앱 없음)</option><option value="apps_ok" selected>앱설치_정상 (앱 설치 후 정상 확인)</option><option value="other">기타 (작업 전 임시 등)</option></select>
     <button data-bk="backup" ${busy || !b.usb ? 'disabled' : ''}>백업 시작</button><span class="hint" style="margin:0">몇 분~수십 분 걸립니다. 끝날 때까지 시동을 유지하세요.</span></div></div>`;
-  h += `<div class="box"><h3>USB의 백업 ${list.length}개</h3>`;
+  h += `<div class="box"><h3>USB의 백업${b.read ? ` ${list.length}개` : ''}</h3>`;
   h += list.length ? `<table class="bk"><tr><th></th><th>날짜</th><th>라벨</th><th>파일</th><th>오류</th><th>경고</th><th>상태</th><th>차</th></tr>` + list.map(x => `<tr class="${(!x.complete || x.errors !== '0') ? 'bad' : ''} ${bkSel.includes(x.name) ? 'sel' : ''}">
       <td><input type="checkbox" data-bksel="${esc(x.name)}" ${bkSel.includes(x.name) ? 'checked' : ''}></td><td>${esc(x.when)}</td><td>${esc(({ pure: '순정', apps_ok: '앱설치_정상', pre_restore: '복원전_자동', other: '기타' })[x.label] || x.label)}</td>
-      <td>${esc(x.files)}</td><td>${esc(x.errors)}</td><td>${esc(x.warnings)}</td><td>${x.complete ? '완료' : '미완료'}</td><td>${({ this: '<span style="color:var(--ok)">이 차</span>', other: '<span style="color:var(--err)">다른 차</span>', none: '<span style="color:var(--dim)">정보 없음</span>' })[x.car] || ''}</td></tr>`).join('') + '</table>' : '<div class="hint">백업이 없습니다.</div>';
+      <td>${esc(x.files)}</td><td>${esc(x.errors)}</td><td>${esc(x.warnings)}</td><td>${x.complete ? '완료' : '미완료'}</td><td>${({ this: '<span style="color:var(--ok)">이 차</span>', other: '<span style="color:var(--err)">다른 차</span>', none: '<span style="color:var(--dim)">정보 없음</span>' })[x.car] || ''}</td></tr>`).join('') + '</table>' : `<div class="hint" style="margin:0 0 8px">${b.read ? '백업이 없습니다.' : '아직 읽지 않았습니다.'}</div>`;
   h += `<div class="row"><button class="sec" data-bk="compare" ${busy || bkSel.length !== 2 ? 'disabled' : ''}>두 백업 비교</button>`
-    + (dev ? `<button data-bk="preview" ${busy || bkSel.length !== 1 || (list.find(x => x.name === bkSel[0]) || {}).car !== 'this' ? 'disabled' : ''}>이 백업으로 복원…</button>` : '')
-    + `<span class="hint" style="margin:0">${dev ? '비교는 2개, 복원은 1개를 고르세요' : '비교는 2개를 고르세요 · 복원은 실차 확인 전이라 개발 저장소를 켠 경우에만 보입니다'}</span></div>`;
+    + `<button data-bk="preview" ${busy || bkSel.length !== 1 || (list.find(x => x.name === bkSel[0]) || {}).car !== 'this' ? 'disabled' : ''}>이 백업으로 복원…</button>`
+    + `<span class="hint" style="margin:0">비교는 2개, 복원은 1개를 고르세요</span></div>`;
   if ((b.trash || []).length) h += `<div class="row" style="margin-top:8px"><span class="hint" style="margin:0">USB 휴지통: ${b.trash.length}개 묶음 보관 중 (복원 때 지운 파일)</span><button class="danger" data-bk="emptytrash" ${busy ? 'disabled' : ''}>휴지통 비우기</button></div>`;
   h += '</div>';
-  if (dev && b.plan && b.plans) {
+  if (b.plan && b.plans) {
     const v = b.plans[bkMode] || {};
     const apps = bkMode === 'full' ? bkApps : 'keep';
     const sys = (v.changed || 0) + (v.perm || 0);
@@ -448,6 +448,7 @@ function renderBackup() {
       <div class="opt" ${bkMode === 'full' ? '' : 'style="opacity:.45"'}>백업 이후 생긴 파일(앱 등): <label><input type="radio" name="bkapps" value="keep" ${apps === 'keep' ? 'checked' : ''} ${bkMode === 'full' ? '' : 'disabled'}> 남겨 두기</label><label><input type="radio" name="bkapps" value="delete" ${apps === 'delete' ? 'checked' : ''} ${bkMode === 'full' ? '' : 'disabled'}> 삭제 (USB 휴지통으로)</label></div>
       <pre>${esc(bkPlanText(v, bkMode, apps))}</pre>
       ${sys ? `<div class="warnline">백업 이후 바뀐 파일 ${sys}개가 백업 상태로 돌아갑니다. 앱이 고친 시스템 파일이면 앱이 동작하지 않을 수 있습니다 → 복원 뒤 인스톨러로 다시 설치</div>` : ''}
+      <div class="warnline">복원은 헤드유닛의 파일을 백업 내용으로 덮어씁니다. 아직 실차에서 확인하지 않은 기능입니다.</div>
       <div class="row" style="margin-top:10px"><button class="sec" data-bk="plan">전체 목록 보기</button>
         <input type="text" id="bkyes" placeholder="yes 입력" size="10"><button class="danger" data-bk="restore" ${busy ? 'disabled' : ''}>복원 시작</button>
         <span class="hint" style="margin:0">자동 선백업 → 복원 → 검증. 실패하면 자동으로 되돌립니다.</span></div></div>`;
@@ -515,7 +516,7 @@ async function poll() {
   $('devsave').disabled = !!st.busy;
   const key = JSON.stringify([st.apps, st.appBackups, st.huUsb, st.busy, st.connected, st.online, drv.length]);
   if (key !== lastKey && document.activeElement.tagName !== 'SELECT') { lastKey = key; renderApps(); }
-  const bk = st.backup || {}, bkey = JSON.stringify([bk.read, bk.usb, bk.freeGB, bk.list, bk.trash, bk.plan, bk.plans, bk.recheck, st.busy, st.connected, (st.dev || {}).on]);
+  const bk = st.backup || {}, bkey = JSON.stringify([bk.read, bk.usb, bk.freeGB, bk.list, bk.trash, bk.plan, bk.plans, bk.recheck, st.busy, st.connected]);
   if (bkey !== bkKey && document.activeElement.id !== 'bkyes' && document.activeElement.tagName !== 'SELECT') { bkKey = bkey; renderBackup(); }
   if ($('bkprog')) $('bkprog').textContent = bk.progress ? '진행: ' + bk.progress : '';
   const lg = $('log');
@@ -534,6 +535,8 @@ $('pw').onkeydown = e => { if (e.key === 'Enter') $('pwgo').click(); };
 $('disconnect').onclick = () => run('disconnect', {});
 $('usbscan').onclick = () => run('drives', {});
 $('openfolder').onclick = () => run('openfolder', {});
+$('devopen').onclick = () => { const x = $('devbox').style; x.display = x.display === 'none' ? '' : 'none'; };
+$('devclose').onclick = () => { $('devbox').style.display = 'none'; };
 $('devsave').onclick = () => { run('dev', { Token: $('devtoken').value, Repo: $('devrepo').value }); $('devtoken').value = ''; };
 $('devclear').onclick = () => { if (confirm('이 PC에 저장한 개발 저장소 토큰을 지울까요?')) { $('devrepo').value = ''; run('dev-clear', {}); } };
 $('refresh').onclick = () => run('refresh', {});
