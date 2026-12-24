@@ -1,4 +1,6 @@
-# MHD+ Suite Refine v1.5.4
+# MHD+ Suite Refine v1.5.5
+
+설정 화면 맨 아래 줄은 `MHD+ Refine v1.5.5_build by burrow` (36자 제한 때문에 "Suite"를 뺌).
 
 iDriveDeck의 MHD+ Suite(MhdMaps)를 수정한 버전입니다. 원본은 MIT 라이선스(ID6 Apps contributors)이며 LICENSE 파일을 함께 둡니다.
 
@@ -26,6 +28,11 @@ iDriveDeck의 MHD+ Suite(MhdMaps)를 수정한 버전입니다. 원본은 MIT �
 
 ## 버전 규칙 (택시미터와 같음)
 - x.y.z: 자잘한 수정은 z, 기능 추가는 y, 완전히 새로 만들면 x
+
+## v1.5.5
+- 로그: 최근 3번 시동분만 남긴다(전에는 5번, 예전 `.3`·`.4`는 지움). USB에 이미 있는 같은 로그는 다시 복사하지 않고, 같은 로그의 짧은 사본은 새 사본으로 바꾼다. 2분이 안 되는 시동은 칸을 차지하지 않고 다음 시동이 같은 파일에 이어 쓴다(택시 v1.8.1과 같음).
+- 설정 화면 버전 줄에 `_build by burrow`.
+- PC 시험만 마침, 실차 확인 전.
 
 ## v1.5.4
 - **단독 설치**: DME 명령 프로그램 2개(`mhd-maps-qnx`, `exhaust-flap-worker-qnx`)를 iDriveDeck 원본 소스(MIT, `src/workers/UPSTREAM.md`)로 직접 빌드해 `MhdMaps/`에 넣는다. iDriveDeck이 없는 차에서도 동작하고, iDriveDeck이 있는 차에서도 그대로 쓸 수 있다(같은 진단 통신 순서 규칙).
@@ -55,7 +62,7 @@ iDriveDeck의 MHD+ Suite(MhdMaps)를 수정한 버전입니다. 원본은 MIT �
 - 로그를 USB 맨 위 "MHD Suite Refine Log" 폴더 안에 저장
 
 ## v1.5 추가: OPTIONS > MHD+ SUITE SETTING
-- 로그를 USB에 복사: 최근 5번 시동분 (USB의 MHD Suite Refine Log 폴더에 mhd_MMDD_HHMM_now.log, prev1~4)
+- 로그를 USB에 복사: 최근 3번 시동분 (v1.5.5부터; USB의 MHD Suite Refine Log 폴더에 mhd_MMDD_HHMM_now.log, prev1~2)
   - 기록 내용: 시작 버전, 저장된 맵, 맵/밸브/쿨링 요청과 DME 응답, 작업 프로그램 실행 실패, 업데이트 결과
 - USB에서 업데이트 설치: USB 맨 위의 MhdMaps_update 폴더로 교체 (SSH 불필요)
   - 모든 파일 SHA-256 검사, ARM 파일·매니페스트(MhdMaps, 103) 확인 후에만 교체
@@ -82,7 +89,7 @@ iDriveDeck의 MHD+ Suite(MhdMaps)를 수정한 버전입니다. 원본은 MIT �
     sh build_refine_docker.sh
 - 프레임워크 파일 필요 없음 (택시미터와 같은 방식)
 - 결과: deploy/ = MhdMaps/(처음 설치용, 워커 포함) + SHA256SUMS + README_ko.txt (그대로 USB 업데이트용)
-- 마지막에 "ready: ... version 1.5.4"이 나오면 성공. "load check FAILED"가 나오면 설치하지 말고 출력을 확인
+- 마지막에 "ready: ... version 1.5.5"이 나오면 성공. "load check FAILED"가 나오면 설치하지 말고 출력을 확인
 
 ## 2. IDEmu 확인
 - 시작 화면이 맵 1 진하게 / AUTO / OFF로 보이는지

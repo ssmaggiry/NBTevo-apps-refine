@@ -27,7 +27,9 @@ for var, path in zip(sys.argv[1::2], sys.argv[2::2]):
 # CPA Refine 1.1.4: G series only. Built: the HUD-only menu (libCarPlayMenu-hud.so, without hud.h), librghook-kombi.so, libcpprobe.so,
 # libcpreboot.so and the texts. No longer built: the full plugin (libCarPlayMenu.so, CarPlayMenu.xml, CarPlayMenu-tests.xml),
 # librghook.so / -most / -both (MOST), libcppinch.so (Connectivity's knob and touchpad hook) and libcpdiag.so (the owner's key).
-clang "${CF[@]}" -I. -DCPM_HUD_ONLY -DCPA_VERSION="\"$(cat VERSION)\"" -c src/cpm.cpp -o out/cpm-hud.o
+# the menu's version rows only: "_build by burrow" after a release's version, nothing after "_Test" (VERSION, folder and zip names stay plain)
+case "$(cat VERSION)" in *_Test) LABEL= ;; *) LABEL="_build by burrow" ;; esac
+clang "${CF[@]}" -I. -DCPM_HUD_ONLY -DCPA_VERSION="\"$(cat VERSION)\"" -DCPA_LABEL="\"$LABEL\"" -c src/cpm.cpp -o out/cpm-hud.o
 
 # soname stand-ins for QNX libc and the HMI's two frameworks. Two details make the outputs byte-identical to a link against the real
 # libraries: the frameworks define _end/_edata/__bss_start/__exidx_* (lld then adds its own to libCarPlayMenu.so, in this order), and their bmw:: functions are typed

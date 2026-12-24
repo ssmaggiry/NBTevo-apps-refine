@@ -26,6 +26,50 @@ static void make_dir(const char *path) {
     if (mkdir(path, 0755) != 0 && errno != EEXIST) { /* reported by the open below */ }
 }
 
+/* v1.5.5 (the owner, 2026-12-21: a few iDrive restarts in a row, as after a USB update, pushed the drive's log out of the kept ones):
+ * a start whose log spans under MHD_LOG_SHORT_S seconds (first to last line) does not take a place of its own; the next start
+ * goes on in the same file after a "--- next start" line. Nothing is lost: a quiet long start is only merged with the next one.
+ * Not for a log past half the cap (the next start must have room), nor one whose times cannot be read. */
+static long day_number(int y, int m, int d) {   /* days since 1970-01-01 (proleptic Gregorian) */
+    long era, yoe, doy, doe;
+    y -= m <= 2;
+    era = (y >= 0 ? y : y - 399) / 400;
+    yoe = y - era * 400;
+    doy = (153L * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+    doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return era * 146097 + doe - 719468;
+}
+
+static int line_time(const char *s, long *t) {   /* "YYYY-MM-DD HH:MM:SS ..." -> seconds */
+    int y, mo, d, h, mi, se, i;
+    static const char shape[] = "dddd-dd-dd dd:dd:dd";
+    for (i = 0; shape[i]; ++i)
+        if (shape[i] == 'd' ? !isdigit((unsigned char)s[i]) : s[i] != shape[i]) return 0;
+    if (sscanf(s, "%4d-%2d-%2d %2d:%2d:%2d", &y, &mo, &d, &h, &mi, &se) != 6) return 0;
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return 0;
+    *t = day_number(y, mo, d) * 86400L + h * 3600L + mi * 60L + se;
+    return 1;
+}
+
+static int short_start(const char *log) {
+    char line[512];
+    long first = 0, last = 0, t;
+    int have = 0;
+    struct stat st;
+    FILE *f;
+    if (stat(log, &st) != 0 || st.st_size == 0 || st.st_size > MHD_LOG_MAX_BYTES / 2) return 0;
+    f = fopen(log, "r");
+    if (!f) return 0;
+    while (fgets(line, sizeof line, f)) {
+        if (!line_time(line, &t)) continue;
+        if (!have) first = t;
+        last = t;
+        have = 1;
+    }
+    fclose(f);
+    return have && last >= first && last - first < MHD_LOG_SHORT_S;
+}
+
 int mhd_log_open(mhd_log *l, const char *dir) {
     char from[256], to[256], logs[224];
     int i;
@@ -36,6 +80,18 @@ int mhd_log_open(mhd_log *l, const char *dir) {
     fmt(l->log, sizeof l->log, "%s/mhd.log", logs);
     make_dir(dir);
     make_dir(logs);
+    for (i = MHD_LOG_KEEP; i < MHD_LOG_KEPT_BEFORE; ++i) {   /* v1.5.5 keeps 3 starts, older versions kept 5 */
+        fmt(to, sizeof to, "%s.%d", l->log, i);
+        unlink(to);
+    }
+    if (short_start(l->log)) {
+        f = fopen(l->log, "a");
+        if (!f) return 0;
+        fputs("--- next start (the start above ran under 2 minutes: kept in the same file) ---\n", f);
+        fclose(f);
+        l->ready = 1;
+        return 1;
+    }
     fmt(to, sizeof to, "%s.%d", l->log, MHD_LOG_KEEP - 1);
     unlink(to);
     for (i = MHD_LOG_KEEP - 2; i >= 0; --i) {
@@ -114,6 +170,71 @@ static int copy_file(const char *from, const char *to) {
     return ok;
 }
 
+/* v1.5.5 (the owner, 2026-12-21: every copy made all the logs again under a new name, so the stick filled with the same logs):
+ * how a log compares with a file already in the stick's log folder.
+ * 1: the same bytes; 2: the stick's file is a shorter start of the log (the same log, copied while it was still being written). */
+static int compare_copy(const char *log, const char *copy) {
+    char a[2048], b[2048];
+    size_t na, nb;
+    int r = 1;
+    FILE *fa = fopen(log, "rb"), *fb;
+    if (!fa) return 0;
+    fb = fopen(copy, "rb");
+    if (!fb) { fclose(fa); return 0; }
+    for (;;) {
+        na = fread(a, 1, sizeof a, fa);
+        nb = fread(b, 1, sizeof b, fb);
+        if (memcmp(a, b, na < nb ? na : nb) != 0) { r = 0; break; }
+        if (na == nb) { if (na == 0) break; continue; }
+        if (nb < na && fread(b, 1, 1, fb) == 0) r = 2;   /* the copy ended first: it is a start of the log */
+        else r = 0;
+        break;
+    }
+    if (r == 2 && (ferror(fa) || ferror(fb))) r = 0;
+    fclose(fa);
+    fclose(fb);
+    return r;
+}
+
+/* Looks through folder's mhd_*.log files for log. Returns 1 when one holds the same bytes, 2 when one is a shorter start of it
+ * (its path in older, to be replaced by the new copy), else 0. */
+static int find_copy(const char *folder, const char *log, char *older, unsigned older_size) {
+    DIR *d = opendir(folder);
+    struct dirent *e;
+    struct stat ls, cs;
+    int found = 0;
+    if (older_size) older[0] = 0;
+    if (!d) return 0;
+    if (stat(log, &ls) != 0) { closedir(d); return 0; }
+    while ((e = readdir(d)) != 0) {
+        char p[320];
+        size_t n = strlen(e->d_name);
+        int r;
+        if (strncmp(e->d_name, "mhd_", 4) || n < 5 || strcmp(e->d_name + n - 4, ".log")) continue;
+        fmt(p, sizeof p, "%s/%s", folder, e->d_name);
+        if (stat(p, &cs) != 0 || !S_ISREG(cs.st_mode) || cs.st_size > ls.st_size) continue;
+        if (cs.st_size == 0 && ls.st_size != 0) continue;
+        r = compare_copy(log, p);
+        if (r == 1) { found = 1; break; }
+        if (r == 2 && !found) { found = 2; fmt(older, older_size, "%s", p); }
+    }
+    closedir(d);
+    return found;
+}
+
+/* Copies log to to unless the folder holds it already (++*same). A shorter copy of the same log is removed once the new copy is
+ * written. Returns 1 when a file was written. */
+static int copy_new(const char *folder, const char *log, const char *to, int *same) {
+    char older[320];
+    int r;
+    if (access(log, R_OK) != 0) return 0;
+    r = find_copy(folder, log, older, sizeof older);
+    if (r == 1) { ++*same; return 0; }
+    if (!copy_file(log, to)) return 0;
+    if (r == 2 && strcmp(older, to)) unlink(older);
+    return 1;
+}
+
 /* Writable stick folder: a test file can be made and removed. */
 int mhd_usb_writable(const char *mount) {
     char t[256];
@@ -164,10 +285,11 @@ int mhd_usb_mounts(const char *const *roots, char mounts[][128], int max) {
 }
 
 mhd_usb_result mhd_log_copy_usb(const mhd_log *l, const char *const *roots, const char *stamp, int *count,
-                                  char *where, unsigned where_size) {
+                                  int *same, char *where, unsigned where_size) {
     char mounts[8][128], ts[16], from[256], to[256];
-    int n, m, i, copied = 0, any_log = 0;
+    int n, m, i, copied = 0, any_log = 0, already = 0;
     *count = 0;
+    if (same) *same = 0;
     if (where && where_size) where[0] = 0;
     if (stamp) fmt(ts, sizeof ts, "%s", stamp);
     else {
@@ -198,10 +320,11 @@ mhd_usb_result mhd_log_copy_usb(const mhd_log *l, const char *const *roots, cons
                 fmt(from, sizeof from, "%s.%d", l->log, i);
                 fmt(to, sizeof to, "%s/mhd_%s_prev%d.log", folder, ts, i);
             }
-            if (access(from, R_OK) == 0 && copy_file(from, to)) ++copied;
+            if (copy_new(folder, from, to, &already)) ++copied;
         }
         if (where && where_size) fmt(where, where_size, "%s", folder);
         *count = copied;
+        if (same) *same = already;
         return MHD_USB_OK;                   /* the first writable stick is enough */
     }
     return MHD_USB_READ_ONLY;

@@ -34,7 +34,7 @@ iDriveDeck 저장소 없이 이 폴더만으로 빌드·설치합니다.
   - 연동 중 sports+ 버튼 = **마크 전용** (할증은 안 바뀜). 누를 때마다 버튼 그림이 0.3초 반대로 깜빡임(글자 표시 없음). 1.5초 안에 연달아 누른 건 한 묶음으로 세어 `MARK #번호 x횟수 mode=… (CF0 ..) gear=… (228 .., D09 ..)`를 `taxi.log`와 `probe.log`에 남김. 약속: 기본 모드 1번, 플러스 2번, 인디비주얼 3번
 - 결과 줄 (v1.8.1): 평소엔 비어 있고, 로그 복사·업데이트 결과만 약 10초 보임 (설치 성공은 재시작할 때까지). 드라이브 모드 표시(`Drive mode: …`)와 안내 줄은 뺌
 - 유상 운송 금지 안내 ▶ (v1.8.1): 누르면 여객자동차 운수사업법 제90조 안내 화면 (그림 한 장, `tools/wide_layout.py`의 `notice_page`)
-- 설정 화면 맨 아래 줄: `TaxiMeter v<버전>`
+- 설정 화면 맨 아래 줄: `TaxiMeter v<버전>_build by burrow`
 - ☐ 로그를 USB에 복사: 최근 3번 시동분(`/var/opt/hmi/data/ID5/TaxiMeter/logs/taxi.log`, `.1`, `.2`; v1.8.0까지는 5번)과 `probe.log` → USB 맨 위 `Taxi Meter Log/` 폴더에 `taxi_MMDD_HHMM_now.log`, `_prev1~2.log`
   - v1.8.1: USB에 이미 있는 같은 로그는 다시 복사하지 않음. 2분이 안 되는 짧은 시동은 칸을 차지하지 않고 다음 시동이 같은 파일에 이어 씀
 - ☐ USB에서 업데이트 설치 (v1.7.2): USB 맨 위나 두 단계 아래까지의 폴더 중 `SHA256SUMS`와 `TaxiMeter/VERSION`이 있는 폴더를 찾음(폴더 이름은 상관없음, 예전 `TaxiMeter_update`도 됨, 여러 개면 가장 높은 버전). 검사(SHA-256, ARM, manifest) → 복사 → 교체. 실패 시 변경 없음/자동 복구, 이전 버전은 `PluginBackups`. 완료 후 볼륨 노브로 재시작

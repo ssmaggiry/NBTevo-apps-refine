@@ -1,0 +1,72 @@
+# Replaces the zip, title and notes of a release that is already published, keeping its tag name: for a package rebuilt under
+# the same version. The zip must already be in releases/. Actions > Update release > Run workflow.
+#   file:  path in the repository, e.g. releases/taxi-meter/taxi-meter-v1.8.2.zip
+#   tag:   the release's exact tag, e.g. taxi-meter-v1.8.2 (moved to the commit this runs on)
+#   title: e.g. taxi-meter v1.8.2_build by burrow
+name: Update release
+
+on:
+  workflow_dispatch:
+    inputs:
+      file:
+        description: "zip in releases/ (repository path)"
+        required: true
+      tag:
+        description: "tag of the release to update, <app>-v<version>"
+        required: true
+      asset:
+        description: "name of the asset to replace (empty = file name)"
+        required: false
+        default: ""
+      title:
+        description: "release title"
+        required: true
+      notes:
+        description: "release notes (Markdown), in place of the old ones"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-release
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      FILE: ${{ inputs.file }}
+      TAG: ${{ inputs.tag }}
+      ASSET: ${{ inputs.asset }}
+      TITLE: ${{ inputs.title }}
+      NOTES: ${{ inputs.notes }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check inputs
+        run: |
+          case "$FILE" in releases/*.zip) ;; *) echo "file must be a .zip under releases/" >&2; exit 1 ;; esac
+          case "$FILE" in *..*) echo "no .. in the path" >&2; exit 1 ;; esac
+          test -f "$FILE" || { echo "$FILE not found" >&2; exit 1; }
+          echo "$TAG" | grep -Eq '^[a-z0-9-]+-v[0-9][0-9A-Za-z._-]*$' || { echo "tag must look like <app>-v<version>" >&2; exit 1; }
+          unzip -tq "$FILE"
+          name="${ASSET:-$(basename "$FILE")}"
+          gh release view "$TAG" --json assets --jq '.assets[] | .name + " " + .digest'
+          gh release view "$TAG" --json assets --jq '.assets[].name' | grep -Fxq "$name" || { echo "$TAG has no asset $name" >&2; exit 1; }
+
+      - name: Replace the asset, title and notes
+        run: |
+          name="${ASSET:-$(basename "$FILE")}"
+          mkdir -p /tmp/asset /tmp/back && cp "$FILE" "/tmp/asset/$name"
+          sum=$(sha256sum "/tmp/asset/$name" | cut -d" " -f1)
+          printf '%s\n\nSHA-256 (%s): %s\n' "$NOTES" "$name" "$sum" > /tmp/notes.md
+          gh release upload "$TAG" "/tmp/asset/$name" --clobber
+          gh api -X PATCH "repos/$GH_REPO/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true --jq .object.sha
+          gh release edit "$TAG" --title "$TITLE" --notes-file /tmp/notes.md
+          gh release download "$TAG" --pattern "$name" --dir /tmp/back
+          cmp "/tmp/asset/$name" "/tmp/back/$name"
+          gh release view "$TAG" --json url,name,assets --jq '.url, .name, (.assets[] | .name + " " + .digest)'
