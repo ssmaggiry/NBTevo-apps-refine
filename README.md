@@ -10,7 +10,7 @@ BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
 | CPA Refine (CarPlay 길 안내 → HUD, **G30 전용**) | [`source/cpa-refine/`](source/cpa-refine/) | [v1.4.6](../../releases/tag/cpa-refine-v1.4.6) |
 
 ## 설치는 Windows 인스톨러로
-[Releases](../../releases/tag/installer-v1.3.0)의 **`NBTevo-Installer-v1.3.0.zip`** 을 받아 압축을 풀고 `NBTevo-Installer.exe`를 실행하면, 이 파일 하나로 앱 설치·업데이트·제거·헤드유닛 재시작, 원하는 버전을 PC·USB에 저장(USB 업데이트용)까지 할 수 있습니다.
+[Releases](../../releases/tag/installer-v1.4.1)의 **`NBTevo-Installer-v1.4.1.zip`** 을 받아 압축을 풀고 `NBTevo-Installer.exe`를 실행하면, 이 파일 하나로 앱 설치·업데이트·제거·헤드유닛 재시작, 원하는 버전을 PC·USB에 저장(USB 업데이트용)까지 할 수 있습니다.
 ENET 케이블을 연결하고 Bavarian SSH로 SSH를 연 뒤 실행하세요. 루트 비밀번호는 자동으로 입력하고, 새로 릴리즈된 버전은 자동으로 목록에 나옵니다.
 → 사용법: [`installer/README_ko.md`](installer/README_ko.md)
 
@@ -38,7 +38,7 @@ ENET 케이블을 연결하고 Bavarian SSH로 SSH를 연 뒤 실행하세요. �
 - 같은 메뉴에서 최근 시동분의 로그를 USB에 복사할 수 있고, 맨 아래에 설치된 버전이 보입니다.
 
 ### 삭제
-택시·MHD는 인스톨러의 [제거], 또는 SSH로 `/var/opt/hmi/data/ID5/Plugins/<플러그인>` 폴더를 지우거나 옮긴 뒤 iDrive를 재시작합니다. CPA는 인스톨러로 제거할 수 없고, 되돌리기 방법은 zip 안의 `README_ko.txt`에 있습니다.
+택시·MHD는 인스톨러의 [제거], 또는 SSH로 `/var/opt/hmi/data/ID5/Plugins/<플러그인>` 폴더를 지우거나 옮긴 뒤 iDrive를 재시작합니다. CPA는 인스톨러 v1.4.1부터 [제거]로 지웁니다(앱의 제거 스크립트를 실행하고, 원본 파일 백업은 헤드유닛에 남습니다).
 
 ### 앱별 차이
 | | 택시 미터기 | MHD+ Suite Refine | CPA Refine |

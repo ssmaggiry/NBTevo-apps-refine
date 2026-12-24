@@ -4,7 +4,6 @@ package main
 // Every command runs on hu-omap: from hu-jacinto with "on -f hu-omap" in front (the same way as CPA's installer).
 
 import (
-	"bufio"
 	"bytes"
 	"errors"
 	"fmt"
@@ -28,7 +27,7 @@ type HU struct {
 	client *ssh.Client
 	node   string // uname -n where SSH landed
 	on     string // "on -f hu-omap " when SSH landed on hu-jacinto
-	hubWay string // backup scripts: "" = not probed yet, "stdin" or "net" (see backup.go)
+
 }
 
 func sshConfig(pw string) *ssh.ClientConfig {
@@ -124,7 +123,7 @@ func (h *HU) Close() {
 		h.client.Close()
 		h.client = nil
 	}
-	h.on, h.node, h.hubWay = "", "", ""
+	h.on, h.node = "", ""
 }
 
 // raw runs a command where SSH landed.
@@ -147,54 +146,6 @@ func (h *HU) raw(cmd string, stdin []byte) (string, error) {
 		s.Stdin = bytes.NewReader(stdin)
 	}
 	err = s.Run(cmd)
-	if err != nil {
-		var ee *ssh.ExitError
-		if errors.As(err, &ee) {
-			return out.String(), fmt.Errorf("exit %d: %s", ee.ExitStatus(), strings.TrimSpace(eb.String()))
-		}
-		return out.String(), err
-	}
-	return out.String(), nil
-}
-
-// rawStream runs a command where SSH landed and hands each output line to line as it comes (long backup jobs).
-func (h *HU) rawStream(cmd string, stdin []byte, line func(string)) (string, error) {
-	h.mu.Lock()
-	c := h.client
-	h.mu.Unlock()
-	if c == nil {
-		return "", errors.New("헤드유닛에 연결되어 있지 않음")
-	}
-	s, err := c.NewSession()
-	if err != nil {
-		h.Close()
-		return "", fmt.Errorf("연결이 끊김: %v", err)
-	}
-	defer s.Close()
-	var eb bytes.Buffer
-	s.Stderr = &eb
-	if stdin != nil {
-		s.Stdin = bytes.NewReader(stdin)
-	}
-	pr, err := s.StdoutPipe()
-	if err != nil {
-		return "", err
-	}
-	if err := s.Start(cmd); err != nil {
-		return "", err
-	}
-	var out strings.Builder
-	sc := bufio.NewScanner(pr)
-	sc.Buffer(make([]byte, 64*1024), 4*1024*1024)
-	for sc.Scan() {
-		l := sc.Text()
-		out.WriteString(l)
-		out.WriteByte('\n')
-		if line != nil {
-			line(l)
-		}
-	}
-	err = s.Wait()
 	if err != nil {
 		var ee *ssh.ExitError
 		if errors.As(err, &ee) {

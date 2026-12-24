@@ -26,8 +26,9 @@ import (
 const (
 	repo       = "ssmaggiry/NBTevo-apps-refine"
 	catalogURL = "https://raw.githubusercontent.com/" + repo + "/main/apps.json"
-	releaseAPI = "https://api.github.com/repos/" + repo + "/releases?per_page=100"
 )
+
+var releaseAPI = "https://api.github.com/repos/" + repo + "/releases?per_page=100" // a var for the update test (-ldflags -X)
 
 //go:embed apps.json
 var embeddedCatalog []byte
@@ -76,8 +77,9 @@ func (a *App) installedDir() string {
 	return a.PluginsDir + "/" + a.Plugins[0]
 }
 
+// 1.4.1: script-installed apps (CPA Refine) too, by their own script (uninstall_script.go); usb_only stays set for older installers
 func (a *App) canRemove() bool {
-	return !a.UsbOnly && (a.Removable == nil || *a.Removable)
+	return (!a.UsbOnly || a.scriptInstall()) && (a.Removable == nil || *a.Removable)
 }
 
 type Catalog struct {
@@ -105,9 +107,10 @@ func parseCatalog(b []byte) (Catalog, error) {
 }
 
 type Asset struct {
-	Name string `json:"name"`
-	URL  string `json:"browser_download_url"`
-	Size int64  `json:"size"`
+	Name   string `json:"name"`
+	URL    string `json:"browser_download_url"`
+	Size   int64  `json:"size"`
+	Digest string `json:"digest"` // "sha256:<hex>", from GitHub
 }
 
 type Release struct {
@@ -117,6 +120,7 @@ type Release struct {
 	Prerelease bool    `json:"prerelease"`
 	Published  string  `json:"published_at"`
 	Assets     []Asset `json:"assets"`
+	Body       string  `json:"body"`
 }
 
 func (a *App) backupDir() string {

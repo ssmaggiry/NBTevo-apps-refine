@@ -39,19 +39,8 @@ func (s *server) installScript(a App, p *Package) error {
 		return fmt.Errorf("헤드유닛의 /fs/sda1/opt가 보이지 않음 — hu-omap에 연결됐는지 확인하세요")
 	}
 
-	// another install (the car's menu, or a script left running) is never interrupted; a dead run's lock is removed, as usb.sh does
-	out, _ := h.sh(`if [ -d `+cpaLock+` ]; then p=$(cat `+cpaLock+`/pid 2>/dev/null); `+
-		`if [ -n "$p" ] && kill -0 "$p" 2>/dev/null; then echo __BUSY__ $p; else rm -rf `+cpaLock+` && echo __STALE__ $p; fi; fi; `+
-		`if [ -f `+cpaUsbLock+` ]; then p=$(cat `+cpaUsbLock+` 2>/dev/null); `+
-		`if [ -n "$p" ] && kill -0 "$p" 2>/dev/null; then echo __USB__ $p; fi; fi`, nil)
-	if strings.Contains(out, "__BUSY__") {
-		return fmt.Errorf("헤드유닛에서 다른 CPA 설치가 진행 중 — 끝난 뒤 다시 하세요")
-	}
-	if strings.Contains(out, "__USB__") {
-		return fmt.Errorf("차의 메뉴에서 USB 작업(업데이트·로그 복사)이 진행 중 — 끝난 뒤 다시 하세요")
-	}
-	if strings.Contains(out, "__STALE__") {
-		s.info("끝나지 않은 이전 설치의 잠금 파일을 지움 (실행 중인 프로세스 없음)")
+	if err := s.cpaFree(); err != nil {
+		return err
 	}
 
 	s.info("1/4 파일 올리기: %s (%d개, 올린 뒤 한 번 더 읽어 비교)", dir, len(p.Root))
@@ -81,21 +70,7 @@ func (s *server) installScript(a App, p *Package) error {
 		`cat ` + cpaRunLog + `; echo __RC__$rc; ` +
 		`mkdir -p ` + cpaSettings + `/logs 2>/dev/null; cat ` + cpaRunLog + ` >> ` + cpaSettings + `/logs/carplaymenu-update.log 2>/dev/null; ` +
 		`rm -f ` + cpaRunLog
-	out, err := h.sh(run, nil)
-	rc := ""
-	var lines []string
-	for _, l := range strings.Split(strings.ReplaceAll(out, "\r", ""), "\n") {
-		if strings.HasPrefix(l, "__RC__") {
-			rc = strings.TrimPrefix(l, "__RC__")
-			continue
-		}
-		if strings.TrimSpace(l) != "" {
-			lines = append(lines, l)
-		}
-	}
-	for _, l := range lines {
-		s.info("   │ %s", l)
-	}
+	out, rc, err := s.runCPAScript(run)
 	if rc != "0" || !strings.Contains(out, "SUCCESS") {
 		if err != nil && rc == "" {
 			return fmt.Errorf("설치 스크립트를 실행하지 못함: %v", err)
@@ -110,7 +85,7 @@ func (s *server) installScript(a App, p *Package) error {
 		s.info("   이전 사본 삭제: %s", g)
 	}
 
-	got := h.ReadVersion(a.installedDir())
+	got := s.installedVersion(a)
 	s.info("4/4 확인: 설치된 버전 %s", got)
 	if got != ver {
 		return fmt.Errorf("설치 후 버전이 %q로 읽힘 (기대: %s)", got, ver)
@@ -118,4 +93,52 @@ func (s *server) installScript(a App, p *Package) error {
 	s.readInstalled()
 	s.logf("ok", "%s v%s 설치 완료 — [헤드유닛 재시작]을 눌러야 메뉴와 HUD에 적용됩니다", a.Name, got)
 	return nil
+}
+
+// cpaFree: no other CPA install, removal or USB job is running on the head unit.
+func (s *server) cpaFree() error {
+	// another install (the car's menu, or a script left running) is never interrupted; a dead run's lock is removed, as usb.sh does
+	out, _ := s.hu.sh(`if [ -d `+cpaLock+` ]; then p=$(cat `+cpaLock+`/pid 2>/dev/null); `+
+		`if [ -n "$p" ] && kill -0 "$p" 2>/dev/null; then echo __BUSY__ $p; else rm -rf `+cpaLock+` && echo __STALE__ $p; fi; fi; `+
+		`if [ -f `+cpaUsbLock+` ]; then p=$(cat `+cpaUsbLock+` 2>/dev/null); `+
+		`if [ -n "$p" ] && kill -0 "$p" 2>/dev/null; then echo __USB__ $p; fi; fi`, nil)
+	if strings.Contains(out, "__BUSY__") {
+		return fmt.Errorf("헤드유닛에서 다른 CPA 설치·제거가 진행 중 — 끝난 뒤 다시 하세요")
+	}
+	if strings.Contains(out, "__USB__") {
+		return fmt.Errorf("차의 메뉴에서 USB 작업(업데이트·로그 복사)이 진행 중 — 끝난 뒤 다시 하세요")
+	}
+	if strings.Contains(out, "__STALE__") {
+		s.info("끝나지 않은 이전 작업의 잠금 파일을 지움 (실행 중인 프로세스 없음)")
+	}
+	return nil
+}
+
+// runCPAScript runs a command line that ends with "echo __RC__$rc", logs its output and returns it with the exit code ("" = none came).
+func (s *server) runCPAScript(run string) (out, rc string, err error) {
+	out, err = s.hu.sh(run, nil)
+	for _, l := range strings.Split(strings.ReplaceAll(out, "\r", ""), "\n") {
+		if strings.HasPrefix(l, "__RC__") {
+			rc = strings.TrimPrefix(l, "__RC__")
+		} else if strings.TrimSpace(l) != "" {
+			s.info("   │ %s", l)
+		}
+	}
+	return out, rc, err
+}
+
+// installedVersion: <folder>/VERSION. carplay-advanced.sh does not install that file, so for a script-installed app the version comes
+// from its release copy in cpa-own, the one whose libcpprobe.so (the version is compiled into it) is the installed one.
+func (s *server) installedVersion(a App) string {
+	dir := a.installedDir()
+	v := s.hu.ReadVersion(dir)
+	if v != "" || !a.scriptInstall() {
+		return v
+	}
+	out, _ := s.hu.sh(`for o in `+cpaStage+`/*; do if [ -f "$o/plugin/VERSION" ] && [ -f "$o/plugin/libcpprobe.so" ] && `+
+		`diff "$o/plugin/libcpprobe.so" "`+dir+`/libcpprobe.so" >/dev/null 2>&1; then cat "$o/plugin/VERSION"; exit 0; fi; done`, nil)
+	if v = strings.TrimSpace(out); len(v) > 20 || !safeName.MatchString(v) {
+		return ""
+	}
+	return v
 }

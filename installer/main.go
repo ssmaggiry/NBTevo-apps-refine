@@ -20,7 +20,11 @@ import (
 	"time"
 )
 
-var Version = "1.4.0" // the installer's own version (release tag installer-v<version>)
+var Version = "1.4.1" // the installer's own version (release tag installer-v<version>)
+
+// Label follows the version on the screen only ("1.4.1_Test"); tags, file names and every version comparison use Version alone.
+// "sh build.sh release" sets the release label.
+var Label = "_Test"
 
 //go:embed web
 var webFS embed.FS
@@ -36,28 +40,30 @@ type logLine struct {
 type server struct {
 	hu HU
 
-	mu        sync.Mutex
-	busy      string // name of the running job
-	log       []logLine
-	needPw    bool
-	host      string
-	lastPing  time.Time
-	catalog   Catalog
-	releases  []Release
-	online    bool
-	relErr    string
-	installed map[string]string   // app id -> version on the head unit ("" = not installed)
-	present   map[string][]string // app id -> its "replaces" folders that are on the head unit
-	savedPw   map[string]string   // host -> protected password, base64
-	devToken  string              // private repository token (in memory; on disk only protected)
-	devRepo   string
-	devSaved  string // protected token, base64
-	dev       devListing
-	repoDirs  map[string][]devFile // app id -> releases/<app>/ files of the public repository
-	drives    []Drive
-	bk        backupState             // 1.4.0: head unit backup tab
-	plans     map[string]*restorePlan // restore plans for s.bk.Plan ("full", "pair")
-	vinHash   string                  // hash of the connected car's VIN (backup.go), "" = unknown
+	web  *http.Server // the page (selfupdate.go hands its address over)
+	addr string
+
+	mu         sync.Mutex
+	busy       string // name of the running job
+	log        []logLine
+	needPw     bool
+	host       string
+	lastPing   time.Time
+	catalog    Catalog
+	releases   []Release
+	online     bool
+	relErr     string
+	installed  map[string]string   // app id -> version on the head unit ("" = not installed)
+	present    map[string][]string // app id -> its "replaces" folders that are on the head unit
+	savedPw    map[string]string   // host -> protected password, base64
+	devToken   string              // private repository token (in memory; on disk only protected)
+	devRepo    string
+	devSaved   string // protected token, base64
+	dev        devListing
+	repoDirs   map[string][]devFile // app id -> releases/<app>/ files of the public repository
+	drives     []Drive
+	appBackups []backupGroup // 1.4.1: PluginBackups (appbackups.go)
+	huUSB      string        // the USB stick in the head unit when it was last read, "" = none
 }
 
 type config struct {
@@ -199,14 +205,16 @@ func (s *server) readInstalled() {
 			m[a.ID] = ""
 			continue
 		}
-		v := s.hu.ReadVersion(dir)
+		v := s.installedVersion(a)
 		if v == "" {
 			v = "?"
 		}
 		m[a.ID] = v
 	}
+	usb, _ := s.findUSB()
+	bk := s.readAppBackups(apps, m, usb)
 	s.mu.Lock()
-	s.installed, s.present = m, pr
+	s.installed, s.present, s.appBackups, s.huUSB = m, pr, bk, usb
 	s.mu.Unlock()
 }
 
@@ -242,7 +250,8 @@ func (s *server) appByID(id string) (App, bool) {
 
 // ---- install / uninstall ----
 
-func (s *server) install(a App, p *Package, tidy bool) error {
+// wantUSB: the user was told that the old folder goes to the USB stick in the head unit (usbkeep.go)
+func (s *server) install(a App, p *Package, tidy, wantUSB bool) error {
 	h := &s.hu
 	ts := time.Now().In(kst).Format("20060102-150405")
 	bdir := a.backupDir()
@@ -254,6 +263,9 @@ func (s *server) install(a App, p *Package, tidy bool) error {
 	}
 	if !h.DirExists(a.PluginsDir) {
 		return fmt.Errorf("헤드유닛에 %s 폴더가 없음 — 이 앱을 설치할 수 있는 헤드유닛인지 확인하세요", a.PluginsDir)
+	}
+	if err := s.checkUSB(wantUSB); err != nil {
+		return err
 	}
 	s.info("1/4 준비: 임시 폴더 %s", stage)
 	if err := h.ok(`mkdir -p "` + bdir + `" && rm -rf "` + stage + `" && mkdir -p "` + stage + `"`); err != nil {
@@ -284,7 +296,7 @@ func (s *server) install(a App, p *Package, tidy bool) error {
 			}
 		}
 	}
-	s.info("3/4 교체: 기존 폴더는 %s 에 보관", bdir)
+	s.info("3/4 교체: 끝날 때까지 기존 폴더는 %s 에 둠", bdir)
 	type done struct{ pl, bak string }
 	var swapped []done
 	undo := func() {
@@ -325,6 +337,12 @@ func (s *server) install(a App, p *Package, tidy bool) error {
 	if p.Version != "" && got != p.Version {
 		return fmt.Errorf("설치 후 버전이 %q로 읽힘 (기대: %s)", got, p.Version)
 	}
+	var old []string
+	for _, d := range swapped {
+		if d.bak != "" {
+			old = append(old, d.bak)
+		}
+	}
 	if tidy {
 		for _, r := range a.Replaces {
 			cur := a.PluginsDir + "/" + r
@@ -336,22 +354,27 @@ func (s *server) install(a App, p *Package, tidy bool) error {
 				s.logf("err", "%s 정리 실패 (그대로 둠): %v", r, err)
 				continue
 			}
-			s.info("%s 정리: %s → %s (되살릴 수 있음)", r, cur, bak)
+			s.info("%s 정리: %s → %s", r, cur, bak)
+			old = append(old, bak)
 		}
 	}
+	s.putAway(old, wantUSB)
 	s.readInstalled()
 	s.logf("ok", "%s v%s 설치 완료 — [헤드유닛 재시작]을 눌러야 적용됩니다", a.Name, got)
 	return nil
 }
 
-func (s *server) uninstall(a App, restore bool) error {
+func (s *server) uninstall(a App, restore, wantUSB bool) error {
 	h := &s.hu
 	if !a.canRemove() {
 		return fmt.Errorf("%s 은(는) 인스톨러에서 제거할 수 없음", a.Name)
 	}
 	ts := time.Now().In(kst).Format("20060102-150405")
 	bdir := a.backupDir()
-	n := 0
+	if err := s.checkUSB(wantUSB); err != nil {
+		return err
+	}
+	var old []string
 	for _, pl := range a.Plugins {
 		cur := a.PluginsDir + "/" + pl
 		if !h.DirExists(cur) {
@@ -359,30 +382,31 @@ func (s *server) uninstall(a App, restore bool) error {
 		}
 		bak := bdir + "/" + pl + "-" + ts + "-removed"
 		if err := h.ok(`mkdir -p "` + bdir + `" && mv "` + cur + `" "` + bak + `"`); err != nil {
+			s.readInstalled()
 			return fmt.Errorf("%s 제거 실패: %v", pl, err)
 		}
-		s.info("%s → %s 로 옮김 (필요하면 되살릴 수 있음)", cur, bak)
-		n++
+		s.info("제거: %s", cur)
+		old = append(old, bak)
 	}
+	n := len(old)
 	if restore && n > 0 {
+		s.readInstalled() // the backups, on the head unit and on the stick
 		for _, r := range a.Replaces {
 			cur := a.PluginsDir + "/" + r
 			if !safeName.MatchString(r) || h.DirExists(cur) {
 				continue
 			}
-			out, _ := h.sh(`ls -d "`+bdir+`/`+r+`-"2* 2>/dev/null | sort | tail -1`, nil)
-			bak := strings.TrimSpace(out)
-			if bak == "" || !safePath(bak) {
+			g, b := s.newestBackup(r)
+			if b == nil {
 				s.logf("err", "%s: 보관된 폴더가 없어 되살리지 못함", r)
 				continue
 			}
-			if err := h.ok(`mv "` + bak + `" "` + cur + `"`); err != nil {
-				s.logf("err", "%s 되살리기 실패: %v", r, err)
-				continue
+			if err := s.restoreAppBackup(g, b, wantUSB); err != nil {
+				s.logf("err", "%v", err)
 			}
-			s.info("%s 되살림: %s → %s", r, bak, cur)
 		}
 	}
+	s.putAway(old, wantUSB)
 	s.readInstalled()
 	if n == 0 {
 		s.logf("ok", "%s: 설치되어 있지 않음", a.Name)
@@ -444,36 +468,28 @@ func (s *server) state() map[string]any {
 		}
 		apps = append(apps, v)
 	}
-	var upd map[string]string
-	if p := s.catalog.InstallerTagPrefix; p != "" {
-		best := Version
-		for _, r := range s.releases {
-			if strings.HasPrefix(r.Tag, p) && !r.Draft && !r.Prerelease {
-				if v := strings.TrimPrefix(r.Tag, p); verLess(best, v) {
-					best = v
-					upd = map[string]string{"version": v, "url": r.HTMLURL}
-				}
-			}
-		}
-	}
 	connected := s.hu.Connected()
 	node := ""
 	if connected {
 		node = s.hu.node
 	}
 	return map[string]any{
-		"version": Version, "busy": s.busy, "log": s.log, "connected": connected, "node": node,
-		"via": strings.TrimSpace(s.hu.on), "host": s.host, "needPassword": s.needPw, "apps": apps,
-		"online": s.online, "releaseError": s.relErr, "update": upd,
+		"version": Version, "label": Label, "busy": s.busy, "log": s.log, "connected": connected, "node": node,
+		"via": strings.TrimSpace(s.hu.on), "host": s.host, "needPassword": s.needPw, "apps": apps, "appBackups": s.appBackups, "huUsb": s.huUSB != "",
+		"online": s.online, "releaseError": s.relErr, "update": s.newerInstaller(),
 		"dev":    map[string]any{"on": devOn, "repo": s.devRepo, "err": s.dev.Err, "files": len(s.dev.Files), "builds": len(s.dev.Artifacts)},
-		"drives": s.drives, "saveRoot": saveRoot(), "backup": s.backupView(),
+		"drives": s.drives, "saveRoot": saveRoot(),
 	}
 }
 
 func (s *server) routes() http.Handler {
 	mux := http.NewServeMux()
 	sub, _ := fs.Sub(webFS, "web")
-	mux.Handle("/", http.FileServer(http.FS(sub)))
+	files := http.FileServer(http.FS(sub))
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store") // the next version's page must not come from the browser's cache
+		files.ServeHTTP(w, r)
+	})
 	mux.HandleFunc("/preview/", s.servePreview) // <img> cannot send X-Installer; read-only, pictures listed in apps.json only
 
 	mux.HandleFunc("/api/state", func(w http.ResponseWriter, r *http.Request) {
@@ -512,7 +528,7 @@ func (s *server) routes() http.Handler {
 		err := s.start("연결", func() error {
 			s.mu.Lock()
 			s.host, s.installed = host, nil
-			s.bk, s.plans, s.vinHash = backupState{}, nil, ""
+			s.appBackups = nil
 			s.mu.Unlock()
 			var pws []string
 			if req.Password != "" {
@@ -565,7 +581,7 @@ func (s *server) routes() http.Handler {
 		s.hu.Close()
 		s.mu.Lock()
 		s.installed = nil
-		s.bk, s.plans, s.vinHash = backupState{}, nil, ""
+		s.appBackups = nil
 		s.mu.Unlock()
 		s.info("연결을 끊음")
 		writeJSON(w, map[string]bool{"ok": true})
@@ -573,8 +589,8 @@ func (s *server) routes() http.Handler {
 
 	mux.HandleFunc("/api/install", func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
-			App, Key string
-			Tidy     bool
+			App, Key  string
+			Tidy, USB bool
 		}
 		json.NewDecoder(r.Body).Decode(&req)
 		a, ok := s.appByID(req.App)
@@ -607,7 +623,7 @@ func (s *server) routes() http.Handler {
 			if a.scriptInstall() {
 				return s.installScript(a, p)
 			}
-			return s.install(a, p, req.Tidy)
+			return s.install(a, p, req.Tidy, req.USB)
 		})
 		if err != nil {
 			httpErr(w, err)
@@ -622,7 +638,7 @@ func (s *server) routes() http.Handler {
 			httpErr(w, err)
 			return
 		}
-		name := r.URL.Query().Get("name")
+		name, wantUSB := r.URL.Query().Get("name"), r.URL.Query().Get("usb") == "1"
 		err = s.start("zip 설치", func() error {
 			if !s.hu.Connected() {
 				return errors.New("먼저 헤드유닛에 연결하세요")
@@ -642,7 +658,7 @@ func (s *server) routes() http.Handler {
 			if a.scriptInstall() {
 				return s.installScript(*a, p)
 			}
-			return s.install(*a, p, false)
+			return s.install(*a, p, false, wantUSB)
 		})
 		if err != nil {
 			httpErr(w, err)
@@ -796,8 +812,10 @@ func (s *server) routes() http.Handler {
 
 	mux.HandleFunc("/api/uninstall", func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
-			App     string
-			Restore bool
+			App        string
+			Restore    bool
+			USB        bool
+			KeepConfig bool // CPA Refine: leave its settings folder
 		}
 		json.NewDecoder(r.Body).Decode(&req)
 		a, ok := s.appByID(req.App)
@@ -814,9 +832,59 @@ func (s *server) routes() http.Handler {
 				return errors.New("먼저 헤드유닛에 연결하세요")
 			}
 			s.info("── %s 제거 ──", a.Name)
-			return s.uninstall(a, req.Restore)
+			if a.scriptInstall() {
+				return s.uninstallScript(a, req.KeepConfig)
+			}
+			return s.uninstall(a, req.Restore, req.USB)
 		})
 		if err != nil {
+			httpErr(w, err)
+			return
+		}
+		writeJSON(w, map[string]bool{"ok": true})
+	})
+
+	// asked by the page right before a question that says where the old folder goes
+	mux.HandleFunc("/api/hu-usb", func(w http.ResponseWriter, r *http.Request) {
+		if !s.hu.Connected() {
+			httpErr(w, errors.New("먼저 헤드유닛에 연결하세요"))
+			return
+		}
+		usb, err := s.findUSB()
+		if err != nil {
+			httpErr(w, err)
+			return
+		}
+		writeJSON(w, map[string]bool{"usb": usb != ""})
+	})
+
+	mux.HandleFunc("/api/app-backup", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Do, App, ID string
+			USB         bool
+		}
+		json.NewDecoder(r.Body).Decode(&req)
+		name := map[string]string{"restore": "백업 되살리기", "delete": "백업 삭제", "tidy": "백업 정리", "refresh": "백업 다시 읽기"}[req.Do]
+		if name == "" {
+			httpErr(w, errors.New("알 수 없는 작업"))
+			return
+		}
+		if err := s.start(name, func() error { return s.appBackupJob(req.Do, req.App, req.ID, req.USB) }); err != nil {
+			httpErr(w, err)
+			return
+		}
+		writeJSON(w, map[string]bool{"ok": true})
+	})
+
+	mux.HandleFunc("/api/purge", func(w http.ResponseWriter, r *http.Request) {
+		var req struct{ App string }
+		json.NewDecoder(r.Body).Decode(&req)
+		a, ok := s.appByID(req.App)
+		if !ok {
+			httpErr(w, errors.New("알 수 없는 앱"))
+			return
+		}
+		if err := s.start("백업 지우기", func() error { return s.purgeBackups(a) }); err != nil {
 			httpErr(w, err)
 			return
 		}
@@ -853,50 +921,8 @@ func (s *server) routes() http.Handler {
 		writeJSON(w, map[string]bool{"ok": true})
 	})
 
-	// 1.4.0: head unit backup (backup.go). Every action is a job; results come back in /api/state "backup".
-	mux.HandleFunc("/api/backup", func(w http.ResponseWriter, r *http.Request) {
-		var req struct{ Do, Label, A, B, Name, Mode, Apps, Confirm string }
-		json.NewDecoder(r.Body).Decode(&req)
-		s.mu.Lock()
-		devOn := s.devToken != "" && s.devRepo != ""
-		s.mu.Unlock()
-		restoreOnly := map[string]bool{"preview": true, "restore": true, "plan": true}
-		if restoreOnly[req.Do] && !devOn {
-			httpErr(w, errors.New("복원은 아직 개발 저장소를 켠 경우에만 쓸 수 있음"))
-			return
-		}
-		if (req.Do == "restore" || req.Do == "emptytrash") && req.Confirm != "yes" {
-			httpErr(w, errors.New("yes 를 입력해야 진행합니다"))
-			return
-		}
-		if req.Do == "plan" {
-			p, err := s.planReport(req.Mode, req.Apps)
-			if err != nil {
-				httpErr(w, err)
-				return
-			}
-			openBrowser(p)
-			writeJSON(w, map[string]string{"path": p})
-			return
-		}
-		jobs := map[string]struct {
-			name string
-			fn   func() error
-		}{
-			"read":       {"USB 백업 목록 읽기", s.backupRead},
-			"backup":     {"헤드유닛 백업", func() error { return s.backupRun(req.Label) }},
-			"compare":    {"두 백업 비교", func() error { return s.backupCompare(req.A, req.B) }},
-			"preview":    {"복원 준비", func() error { return s.restorePreview(req.Name) }},
-			"restore":    {"복원", func() error { return s.restoreRun(req.Mode, req.Apps) }},
-			"recheck":    {"복원 재확인", s.restoreRecheck},
-			"emptytrash": {"USB 휴지통 비우기", s.emptyTrash},
-		}
-		j, ok := jobs[req.Do]
-		if !ok {
-			httpErr(w, errors.New("알 수 없는 작업"))
-			return
-		}
-		if err := s.start(j.name, j.fn); err != nil {
+	mux.HandleFunc("/api/self-update", func(w http.ResponseWriter, r *http.Request) {
+		if err := s.start("인스톨러 업데이트", s.selfUpdate); err != nil {
 			httpErr(w, err)
 			return
 		}
@@ -925,8 +951,9 @@ func main() {
 	noBrowser := flag.Bool("no-browser", false, "do not open the browser")
 	flag.Parse()
 
-	fmt.Printf("NBTevo Apps Installer v%s\n", Version)
+	fmt.Printf("NBTevo Apps Installer v%s%s\n", Version, Label)
 	s := &server{}
+	go cleanOldExe()
 	s.loadCfg()
 	s.refreshReleases(false)
 	if s.online {
@@ -960,5 +987,6 @@ func main() {
 			}
 		}
 	}()
-	http.Serve(ln, s.routes())
+	s.serve(ln)
+	select {}
 }
