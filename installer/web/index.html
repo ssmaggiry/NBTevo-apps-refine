@@ -170,7 +170,6 @@
 
     <div class="area" id="area-backup">
       <div id="bk"></div>
-      <div class="hint">헤드유닛에 꽂은 USB(FAT32·exFAT)의 <b>hu-back</b> 폴더에 <b>/fs/sda1/opt</b> 전체(코딩·FSC, 페어링, 앱)를 복사하고, 파일마다 원본과 대조합니다. 비교·복원 보고서는 PC의 [PC 저장 폴더]/HU 백업 보고서에 저장합니다.</div>
     </div>
   </section>
 
@@ -428,7 +427,13 @@ function renderBackup() {
     <span class="busy" id="bkprog"></span></div>`;
   if (b.read) h += `<div class="hint">${b.vinTail ? `이 차의 차대번호 끝 7자리: <b>${esc(b.vinTail)}</b> · 이 차에서 만든 백업만 복원할 수 있습니다` : '헤드유닛에서 차대번호를 찾지 못했습니다 · 백업은 되지만 복원은 할 수 없습니다'}</div>`;
   if (b.recheck) h += `<div class="box"><span class="warnline">직전 복원(${esc(b.recheck)})이 재시작 뒤에도 그대로인지 확인하세요.</span> <button data-bk="recheck" ${busy ? 'disabled' : ''}>복원 재확인</button></div>`;
-  h += `<div class="box"><h3>새 백업</h3><div class="row"><button data-bk="backup" ${busy || !b.usb ? 'disabled' : ''}>백업 시작</button><span class="hint" style="margin:0">몇 분~수십 분 걸립니다. 끝날 때까지 시동을 유지하세요.</span></div></div>`;
+  h += `<div class="box"><h3>새 백업</h3><div class="row"><button data-bk="backup" ${busy || !b.usb ? 'disabled' : ''}>백업 시작</button><span class="hint" style="margin:0">몇 분~수십 분 걸립니다. 끝날 때까지 시동을 유지하세요.</span></div>
+    <dl class="hint notes">
+      <dt>백업됨</dt><dd>코딩·FSC<br>페어링 정보 (블루투스·CarPlay·Wi-Fi)<br>설치한 앱과 앱 설정·로그 (택시, MHD, CPA Refine 등)</dd>
+      <dt class="w">안 됨</dt><dd>펌웨어와 부팅 파일 (CPA Refine이 고친 start_screen.sh 포함)<br>CPA Refine의 자체 백업 폴더 (carplay-advanced-backups)</dd>
+      <dt>범위</dt><dd>헤드유닛의 /fs/sda1/opt 폴더 전체. 파일마다 원본과 비교합니다.</dd>
+      <dt>저장 위치</dt><dd>헤드유닛에 꽂은 USB(FAT32·exFAT)의 hu-back 폴더<br>비교·복원 보고서는 PC 저장 폴더의 "HU 백업 보고서"</dd>
+    </dl></div>`;
   h += `<div class="box"><h3>USB의 백업${b.read ? ` ${list.length}개` : ''}</h3>`;
   h += list.length ? `<table class="bk"><tr><th></th><th>날짜</th><th>종류</th><th>파일</th><th>오류</th><th>경고</th><th>상태</th><th>차</th></tr>` + list.map(x => `<tr class="${(!x.complete || x.errors !== '0') ? 'bad' : ''} ${bkSel.includes(x.name) ? 'sel' : ''}">
       <td><input type="checkbox" data-bksel="${esc(x.name)}" ${bkSel.includes(x.name) ? 'checked' : ''}></td><td>${esc(x.when)}</td><td>${x.label === 'pre_restore' ? '복원 전 자동' : '직접 백업'}</td>
