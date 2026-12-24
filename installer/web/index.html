@@ -149,7 +149,7 @@
     <div class="pane" id="pane-remove">
       <div id="apps-remove"></div>
       <dl class="hint notes">
-        <dt>일반 앱</dt><dd>헤드유닛에 USB가 있으면 USB에 백업한 뒤 지웁니다.<br>USB가 없으면 완전히 삭제합니다.</dd>
+        <dt>일반 앱</dt><dd>헤드유닛에 USB가 있으면 USB에 백업한 뒤 삭제합니다.<br>USB가 없으면 완전히 삭제합니다.</dd>
         <dt>CPA Refine</dt><dd>앱의 제거 스크립트로 지웁니다.<br>사본은 헤드유닛의 carplay-advanced-backups에 둡니다. (위 목록에는 안 나옴)</dd>
         <dt class="w">주의</dt><dd><b>carplay-advanced-backups 폴더는 직접 지우지 마세요.</b><br>순정 시스템 파일(originals)이 있어 CPA Refine을 삭제하거나 다시 설치할 때 씁니다.</dd>
         <dt>끝나면</dt><dd>③ 헤드유닛 재시작</dd>
@@ -390,7 +390,7 @@ function renderApps() {
     const usb = await huUsb();
     if (usb === null) return;
     const w = a.warn ? `\n\n⚠ ${a.warn}` : ''; // one question only, also for apps that cannot be installed again
-    if (!confirm(`${a.name} 을(를) 제거할까요?\n\n` + (usb ? '헤드유닛에 꽂은 USB에 백업한 뒤 지웁니다.' : '헤드유닛에 USB가 없어 백업하지 않고 완전히 삭제합니다.' + (a.external ? NOBACK : '')) + w)) return;
+    if (!confirm(`${a.name} 을(를) 제거할까요?\n\n` + (usb ? '헤드유닛에 꽂은 USB에 백업한 뒤 삭제합니다.' : '헤드유닛에 USB가 없어 백업하지 않고 완전히 삭제합니다.' + (a.external ? NOBACK : '')) + w)) return;
     let restore = false;
     const all = a.allReplaces || [];
     if (all.length) restore = confirm(`보관해 둔 ${all.join('·')}을(를) 되살릴까요?\n\n[확인] 되살림  [취소] 되살리지 않음`);
