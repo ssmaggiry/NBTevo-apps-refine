@@ -1,4 +1,4 @@
-# Installer host tests. Windows: vet and the self-update with the real exe. Linux: also the stand-in head unit (backup, CPA removal).
+# Installer host tests. Windows: vet and the self-update with the real exe. Linux: also the stand-in head unit (app backups, CPA removal).
 name: Installer test
 
 on:

@@ -62,12 +62,8 @@ type server struct {
 	dev        devListing
 	repoDirs   map[string][]devFile // app id -> releases/<app>/ files of the public repository
 	drives     []Drive
-	bk         backupState             // 1.4.0: head unit backup tab
-	plans      map[string]*restorePlan // restore plans for s.bk.Plan ("full", "pair")
-	appBackups []backupGroup           // 1.4.0: PluginBackups (appbackups.go)
-	huUSB      string                  // the USB stick in the head unit when it was last read, "" = none
-	fw         string                  // HMI version line of the connected head unit (backup.go), "" = unknown
-	vinHash    string                  // hash of the connected car's VIN (backup.go), "" = unknown
+	appBackups []backupGroup // 1.4.0: PluginBackups (appbackups.go)
+	huUSB      string        // the USB stick in the head unit when it was last read, "" = none
 }
 
 type config struct {
@@ -482,7 +478,7 @@ func (s *server) state() map[string]any {
 		"via": strings.TrimSpace(s.hu.on), "host": s.host, "needPassword": s.needPw, "apps": apps, "appBackups": s.appBackups, "huUsb": s.huUSB != "",
 		"online": s.online, "releaseError": s.relErr, "update": s.newerInstaller(),
 		"dev":    map[string]any{"on": devOn, "repo": s.devRepo, "err": s.dev.Err, "files": len(s.dev.Files), "builds": len(s.dev.Artifacts)},
-		"drives": s.drives, "saveRoot": saveRoot(), "backup": s.backupView(),
+		"drives": s.drives, "saveRoot": saveRoot(),
 	}
 }
 
@@ -532,7 +528,7 @@ func (s *server) routes() http.Handler {
 		err := s.start("연결", func() error {
 			s.mu.Lock()
 			s.host, s.installed = host, nil
-			s.bk, s.plans, s.vinHash, s.fw, s.appBackups = backupState{}, nil, "", "", nil
+			s.appBackups = nil
 			s.mu.Unlock()
 			var pws []string
 			if req.Password != "" {
@@ -585,7 +581,7 @@ func (s *server) routes() http.Handler {
 		s.hu.Close()
 		s.mu.Lock()
 		s.installed = nil
-		s.bk, s.plans, s.vinHash, s.fw, s.appBackups = backupState{}, nil, "", "", nil
+		s.appBackups = nil
 		s.mu.Unlock()
 		s.info("연결을 끊음")
 		writeJSON(w, map[string]bool{"ok": true})
@@ -921,48 +917,6 @@ func (s *server) routes() http.Handler {
 		u := r.URL.Query().Get("url")
 		if strings.HasPrefix(u, "https://github.com/"+repo) {
 			openBrowser(u)
-		}
-		writeJSON(w, map[string]bool{"ok": true})
-	})
-
-	// 1.4.0: head unit backup (backup.go). Every action is a job; results come back in /api/state "backup".
-	mux.HandleFunc("/api/backup", func(w http.ResponseWriter, r *http.Request) {
-		var req struct{ Do, A, B, Name, Mode, Apps, Confirm string }
-		json.NewDecoder(r.Body).Decode(&req)
-		if (req.Do == "restore" || req.Do == "emptytrash") && req.Confirm != "yes" {
-			httpErr(w, errors.New("yes 를 입력해야 진행합니다"))
-			return
-		}
-		if req.Do == "plan" {
-			p, err := s.planReport(req.Mode, req.Apps)
-			if err != nil {
-				httpErr(w, err)
-				return
-			}
-			openBrowser(p)
-			writeJSON(w, map[string]string{"path": p})
-			return
-		}
-		jobs := map[string]struct {
-			name string
-			fn   func() error
-		}{
-			"read":       {"USB 백업 목록 읽기", s.backupRead},
-			"backup":     {"헤드유닛 백업", s.backupRun},
-			"compare":    {"두 백업 비교", func() error { return s.backupCompare(req.A, req.B) }},
-			"preview":    {"복원 준비", func() error { return s.restorePreview(req.Name) }},
-			"restore":    {"복원", func() error { return s.restoreRun(req.Mode, req.Apps) }},
-			"recheck":    {"복원 재확인", s.restoreRecheck},
-			"emptytrash": {"USB 휴지통 비우기", s.emptyTrash},
-		}
-		j, ok := jobs[req.Do]
-		if !ok {
-			httpErr(w, errors.New("알 수 없는 작업"))
-			return
-		}
-		if err := s.start(j.name, j.fn); err != nil {
-			httpErr(w, err)
-			return
 		}
 		writeJSON(w, map[string]bool{"ok": true})
 	})

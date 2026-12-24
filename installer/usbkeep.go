@@ -23,7 +23,7 @@ const (
 const kshSame = `same() { if whence cmp >/dev/null; then cmp "$1" "$2" >/dev/null 2>&1; elif whence diff >/dev/null; then diff "$1" "$2" >/dev/null 2>&1; ` +
 	`elif whence cksum >/dev/null; then x=$(cksum < "$1") && y=$(cksum < "$2") && [ -n "$x" ] && [ "$x" = "$y" ]; else return 1; fi; }; `
 
-// findUSB: the writable stick in the head unit ("" = none), found as the backup tool does (hub/hu_side.ksh find_usb).
+// findUSB: the writable stick in the head unit ("" = none): the first /mnt/umass* that takes a test file.
 func (s *server) findUSB() (string, error) {
 	out, err := s.hu.sh(`for u in /mnt/umass*; do if [ -d "$u" ] && ( : > "$u/.hub_wtest" ) 2>/dev/null; then rm -f "$u/.hub_wtest"; echo "__USB__$u"; break; fi; done; echo __END__`, nil)
 	if !strings.Contains(out, "__END__") {

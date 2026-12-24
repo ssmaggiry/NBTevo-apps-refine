@@ -63,21 +63,12 @@
   table.bk { width:100%; border-collapse:collapse; font-size:14px; margin:8px 0; }
   table.bk th { text-align:left; color:var(--dim); font-weight:normal; font-size:13px; border-bottom:1px solid var(--line); padding:6px 8px; }
   table.bk td { border-bottom:1px solid var(--line); padding:7px 8px; }
-  table.bk tr.bad td { color:#ff9c9a; }
-  table.bk tr.sel td { background:rgba(61,139,253,.10); }
   .box { border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-top:12px; }
   .box h3 { margin:0 0 8px; font-size:15px; }
-  .box pre { background:#0b0e12; border:1px solid var(--line); border-radius:8px; padding:8px 10px; font:12.5px/1.5 Consolas,"D2Coding",monospace; max-height:220px; overflow:auto; margin:8px 0; white-space:pre-wrap; }
-  .opt label { margin-right:16px; }
-  .warnline { color:var(--warn); font-size:13px; }
   .tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin:0 0 14px; }
   .tabs button { background:none; color:var(--dim); border-radius:8px 8px 0 0; padding:9px 18px; border-bottom:2px solid transparent; }
   .tabs button.on { color:var(--text); border-bottom-color:var(--acc); }
-  .areas { display:inline-flex; gap:4px; background:#0f1318; border:1px solid var(--line); border-radius:10px; padding:3px; }
-  .areas button { background:none; color:var(--dim); padding:6px 18px; font-size:16px; }
-  .areas button.on { background:#2a3039; color:var(--text); }
   .appsonly { display:inline-flex; gap:8px; align-items:center; }
-  .area { display:none; } .area.on { display:block; }
   .pane { display:none; } .pane.on { display:block; }
   label.file { display:inline-block; }
   label.file input { display:none; }
@@ -122,7 +113,7 @@
 
   <section>
     <h2><span class="n">2</span>
-      <span class="areas"><button data-area="apps">앱 관리</button><button data-area="backup">백업·복원</button></span>
+      앱 관리
       <span class="sp" style="flex:1"></span>
       <span class="appsonly">
       <span class="pill" id="online"></span>
@@ -130,7 +121,6 @@
       <button class="sec" id="refresh">새로고침</button>
       </span>
     </h2>
-    <div class="area" id="area-apps">
     <div class="tabs">
       <button data-tab="install">설치</button>
       <button data-tab="download">다운로드</button>
@@ -162,14 +152,9 @@
       <dl class="hint notes">
         <dt>일반 앱</dt><dd>헤드유닛에 USB가 있으면 USB에 백업한 뒤 삭제합니다.<br>USB가 없으면 완전히 삭제합니다.</dd>
         <dt>CPA Refine</dt><dd>앱의 제거 스크립트로 지웁니다.<br>사본은 헤드유닛의 carplay-advanced-backups에 둡니다. (위 목록에는 안 나옴)</dd>
-        <dt class="w">주의</dt><dd><b>carplay-advanced-backups 폴더는 직접 지우지 마세요.</b><br>순정 시스템 파일(originals)이 있어 CPA Refine을 삭제하거나 다시 설치할 때 씁니다.</dd>
+        <dt class="w">주의</dt><dd><b>헤드유닛 내부에 백업된 carplay-advanced-backups 폴더는 직접 지우지 마세요.</b><br>순정 시스템 파일(originals)이 있어 CPA Refine을 삭제하거나 다시 설치할 때 씁니다.</dd>
         <dt>끝나면</dt><dd>③ 헤드유닛 재시작</dd>
       </dl>
-    </div>
-    </div>
-
-    <div class="area" id="area-backup">
-      <div id="bk"></div>
     </div>
   </section>
 
@@ -218,16 +203,6 @@ function setTab(t) {
 }
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
 setTab($('pane-' + tab) ? tab : 'install');
-// 1.4.0: section 2 is two areas side by side, app management and backup/restore
-function setArea(a) {
-  try { localStorage.setItem('nbti-area', a); } catch (e) {}
-  document.querySelectorAll('.areas button').forEach(b => b.classList.toggle('on', b.dataset.area === a));
-  document.querySelectorAll('.area').forEach(p => p.classList.toggle('on', p.id === 'area-' + a));
-  document.querySelector('.appsonly').style.display = a === 'apps' ? '' : 'none';
-}
-document.querySelectorAll('.areas button').forEach(b => b.onclick = () => setArea(b.dataset.area));
-setArea((() => { try { return localStorage.getItem('nbti-area') === 'backup' ? 'backup' : 'apps'; } catch (e) { return 'apps'; } })());
-
 // version picker shared by the install and download tabs
 function versionInfo(a) {
   const all = a.versions || [];
@@ -405,78 +380,6 @@ function cmp(a, b) {
 
 let lastKey = '', pageVer = '', updating = false, updKey = '';
 
-// ---- 1.4.0: head unit backup tab ----
-let bkSel = [], bkMode = 'full', bkApps = 'keep', bkKey = '';
-const bkApi = (body) => run('backup', body);
-function bkPlanText(v, mode, apps) {
-  const L = [`백업 상태로 되돌릴 항목: ${v.apply}개  (없어진 것 ${v.missing} · 내용 바뀐 것 ${v.changed} · 권한만 바뀐 것 ${v.perm})`, ...(v.groups || []), ''];
-  if (mode === 'full') {
-    L.push(`백업 이후 생긴 파일·폴더: ${v.new}개 → ${apps === 'delete' ? 'USB 휴지통으로 옮김' : '그대로 둠'}`, ...(v.newGroups || []));
-    if (v.blocked) L.push('', `보호 폴더가 들어 있어 지우지 않는 폴더: ${v.blocked}개`);
-  } else L.push('페어링만: 연결 정보 폴더(/fs/sda1/opt/conn)만 되돌리고, 다른 파일은 건드리지 않습니다.');
-  L.push('', '※ 백업 범위 밖에서 바뀐 파일은 되돌리지 않습니다.');
-  return L.join('\n');
-}
-function renderBackup() {
-  const b = st.backup || {}, busy = !!st.busy || !st.connected; // not connected: everything is shown, nothing can be pressed
-  const list = b.list || [];
-  bkSel = bkSel.filter(n => list.some(x => x.name === n));
-  let h = st.connected ? '' : '<div class="hint" style="margin:0 0 10px">먼저 ① 헤드유닛에 연결하고, 헤드유닛에 USB를 꽂으세요.</div>';
-  h += `<div class="row"><button class="sec" data-bk="read" ${busy ? 'disabled' : ''}>USB 다시 읽기</button>
-    <span class="hint" style="margin:0">${b.read ? (b.usb ? `USB ${esc(b.usb)} · 빈 공간 ${esc(b.freeGB)} GB · 검증: ${esc(b.compare)}` : '헤드유닛에서 USB를 찾지 못했습니다') : '[USB 다시 읽기]를 누르면 USB의 백업 목록을 읽습니다'}</span>
-    <span class="busy" id="bkprog"></span></div>`;
-  if (b.read) h += `<div class="hint">${b.vinTail ? `이 차의 차대번호 끝 7자리: <b>${esc(b.vinTail)}</b>` : '헤드유닛에서 차대번호를 찾지 못했습니다 · 백업은 되지만 복원은 할 수 없습니다'}</div>`;
-  if (b.recheck) h += `<div class="box"><span class="warnline">직전 복원(${esc(b.recheck)})이 재시작 뒤에도 그대로인지 확인하세요.</span> <button data-bk="recheck" ${busy ? 'disabled' : ''}>복원 재확인</button></div>`;
-  h += `<div class="box"><h3>새 백업</h3><div class="row"><button data-bk="backup" ${busy || !b.usb ? 'disabled' : ''}>백업 시작</button><span class="hint" style="margin:0">몇 분~수십 분 걸립니다. 끝날 때까지 시동을 유지하세요.</span></div>
-    <dl class="hint notes">
-      <dt>백업됨</dt><dd>코딩·FSC<br>페어링 정보 (블루투스·CarPlay·Wi-Fi)<br>설치한 앱과 앱 설정·로그 (택시, MHD 등)</dd>
-      <dt class="w">안 됨</dt><dd><b>CPA Refine (CarPlay-Advanced)</b>: 설치할 때 시스템 파일을 수정하므로 백업하지 않습니다.<br>복원 후 개별로 다시 설치하세요.<br>펌웨어와 부팅 파일</dd>
-      <dt>범위</dt><dd>헤드유닛의 /fs/sda1/opt 폴더 (CPA Refine 제외). 파일마다 원본과 비교합니다.</dd>
-      <dt>복원 조건</dt><dd>차대번호와 펌웨어 버전이 모두 같은 백업만 복원할 수 있습니다.<br>다른 차나 다른 펌웨어에서 만든 백업은 복원을 막습니다.</dd>
-      <dt>저장 위치</dt><dd>헤드유닛에 꽂은 USB(FAT32·exFAT)의 hu-back 폴더<br>비교·복원 보고서는 PC 저장 폴더의 "HU 백업 보고서"</dd>
-    </dl></div>`;
-  h += `<div class="box"><h3>USB의 백업${b.read ? ` ${list.length}개` : ''}</h3>`;
-  h += list.length ? `<table class="bk"><tr><th></th><th>날짜</th><th>종류</th><th>파일</th><th>오류</th><th>경고</th><th>상태</th><th>차</th><th>펌웨어</th></tr>` + list.map(x => `<tr class="${(!x.complete || x.errors !== '0') ? 'bad' : ''} ${bkSel.includes(x.name) ? 'sel' : ''}">
-      <td><input type="checkbox" data-bksel="${esc(x.name)}" ${bkSel.includes(x.name) ? 'checked' : ''}></td><td>${esc(x.when)}</td><td>${x.label === 'pre_restore' ? '복원 전 자동' : '직접 백업'}</td>
-      <td>${esc(x.files)}</td><td>${esc(x.errors)}</td><td>${esc(x.warnings)}</td><td>${x.complete ? '완료' : '미완료'}</td><td>${({ this: '<span style="color:var(--ok)">이 차</span>', other: '<span style="color:var(--err)">다른 차</span>', none: '<span style="color:var(--dim)">정보 없음</span>' })[x.car] || ''}</td><td title="${esc(x.firmware || '')}">${x.firmware ? `<span style="color:var(--${x.fwOther ? 'err' : 'ok'})">${esc((x.firmware.match(/ID5_\d+/) || [x.firmware.slice(0, 16)])[0].replace('ID5_', ''))}${x.fwOther ? ' (다름)' : ''}</span>` : '<span style="color:var(--dim)">기록 없음</span>'}</td></tr>`).join('') + '</table>' : `<div class="hint" style="margin:0 0 8px">${b.read ? '백업이 없습니다.' : '아직 읽지 않았습니다.'}</div>`;
-  h += `<div class="row"><button class="sec" data-bk="compare" ${busy || bkSel.length !== 2 ? 'disabled' : ''}>두 백업 비교</button>`
-    + `<button data-bk="preview" ${busy || bkSel.length !== 1 || (list.find(x => x.name === bkSel[0]) || {}).car !== 'this' || (list.find(x => x.name === bkSel[0]) || {}).fwOther ? 'disabled' : ''}>이 백업으로 복원…</button>`
-    + `<span class="hint" style="margin:0">비교는 2개, 복원은 1개를 고르세요</span></div>`;
-  if ((b.trash || []).length) h += `<div class="row" style="margin-top:8px"><span class="hint" style="margin:0">USB 휴지통: ${b.trash.length}개 묶음 보관 중 (복원 때 지운 파일)</span><button class="danger" data-bk="emptytrash" ${busy ? 'disabled' : ''}>휴지통 비우기</button></div>`;
-  h += '</div>';
-  if (b.plan && b.plans) {
-    const v = b.plans[bkMode] || {};
-    const apps = bkMode === 'full' ? bkApps : 'keep';
-    const sys = (v.changed || 0) + (v.perm || 0);
-    h += `<div class="box"><h3>복원 — ${esc((list.find(x => x.name === b.plan) || {}).when || b.plan)}</h3>
-      <div class="opt">범위: <label><input type="radio" name="bkmode" value="full" ${bkMode === 'full' ? 'checked' : ''}> 전체</label><label><input type="radio" name="bkmode" value="pair" ${bkMode === 'pair' ? 'checked' : ''}> 페어링만 (블루투스·CarPlay·Wi-Fi·이더넷 연결 정보)</label></div>
-      <div class="opt" ${bkMode === 'full' ? '' : 'style="opacity:.45"'}>백업 이후 생긴 파일(앱 등): <label><input type="radio" name="bkapps" value="keep" ${apps === 'keep' ? 'checked' : ''} ${bkMode === 'full' ? '' : 'disabled'}> 남겨 두기</label><label><input type="radio" name="bkapps" value="delete" ${apps === 'delete' ? 'checked' : ''} ${bkMode === 'full' ? '' : 'disabled'}> 삭제 (USB 휴지통으로)</label></div>
-      <pre>${esc(bkPlanText(v, bkMode, apps))}</pre>
-      ${sys ? `<div class="warnline">백업 이후 바뀐 파일 ${sys}개가 백업 상태로 돌아갑니다. 앱이 고친 시스템 파일이면 앱이 동작하지 않을 수 있습니다 → 복원 뒤 인스톨러로 다시 설치</div>` : ''}
-      <div class="warnline">복원은 헤드유닛의 파일을 백업 내용으로 덮어씁니다. 아직 실차에서 확인하지 않은 기능입니다.</div>
-      <div class="row" style="margin-top:10px"><button class="sec" data-bk="plan">전체 목록 보기</button>
-        <input type="text" id="bkyes" placeholder="yes 입력" size="10"><button class="danger" data-bk="restore" ${busy ? 'disabled' : ''}>복원 시작</button>
-        <span class="hint" style="margin:0">자동 선백업 → 복원 → 검증. 실패하면 자동으로 되돌립니다.</span></div></div>`;
-  }
-  $('bk').innerHTML = h;
-  $('bk').querySelectorAll('[data-bksel]').forEach(c => c.onchange = () => { const n = c.dataset.bksel; bkSel = c.checked ? [...bkSel, n] : bkSel.filter(x => x !== n); renderBackup(); });
-  $('bk').querySelectorAll('input[name=bkmode]').forEach(r => r.onchange = () => { bkMode = r.value; renderBackup(); });
-  $('bk').querySelectorAll('input[name=bkapps]').forEach(r => r.onchange = () => { bkApps = r.value; renderBackup(); });
-  $('bk').querySelectorAll('[data-bk]').forEach(btn => btn.onclick = () => {
-    const d = btn.dataset.bk;
-    if (d === 'backup') { if (confirm(`헤드유닛을 USB에 백업할까요?\nUSB 빈 공간: ${b.freeGB} GB`)) bkApi({ Do: 'backup' }); }
-    else if (d === 'compare') bkApi({ Do: 'compare', A: bkSel[0], B: bkSel[1] });
-    else if (d === 'preview') { bkMode = 'full'; bkApps = 'keep'; bkApi({ Do: 'preview', Name: bkSel[0] }); }
-    else if (d === 'plan') run('backup', { Do: 'plan', Mode: bkMode, Apps: bkMode === 'full' ? bkApps : 'keep' });
-    else if (d === 'restore') {
-      if ($('bkyes').value.trim() !== 'yes') { alert('진행하려면 yes 를 정확히 입력하세요.'); return; }
-      bkApi({ Do: 'restore', Mode: bkMode, Apps: bkMode === 'full' ? bkApps : 'keep', Confirm: 'yes' });
-    } else if (d === 'emptytrash') {
-      if (prompt('USB 휴지통(hu-back/_trash)을 완전히 지웁니다. 되살릴 수 없습니다.\n복원 뒤 헤드유닛이 정상인 걸 확인했을 때만 비우세요.\n\n진행하려면 yes 를 입력하세요.') === 'yes') bkApi({ Do: 'emptytrash', Confirm: 'yes' });
-    } else bkApi({ Do: d });
-  });
-}
-
 async function poll() {
   try { st = await api('state'); } catch (e) { $('busy').textContent = updating ? '새 버전으로 다시 시작하는 중…' : '프로그램이 종료되었습니다'; return; }
   if (pageVer && pageVer !== st.version) { location.reload(); return; } // another version answers now
@@ -521,9 +424,6 @@ async function poll() {
   $('devsave').disabled = !!st.busy;
   const key = JSON.stringify([st.apps, st.appBackups, st.huUsb, st.busy, st.connected, st.online, drv.length]);
   if (key !== lastKey && document.activeElement.tagName !== 'SELECT') { lastKey = key; renderApps(); }
-  const bk = st.backup || {}, bkey = JSON.stringify([bk.read, bk.usb, bk.freeGB, bk.list, bk.trash, bk.plan, bk.plans, bk.recheck, st.busy, st.connected]);
-  if (bkey !== bkKey && document.activeElement.id !== 'bkyes' && document.activeElement.tagName !== 'SELECT') { bkKey = bkey; renderBackup(); }
-  if ($('bkprog')) $('bkprog').textContent = bk.progress ? '진행: ' + bk.progress : '';
   const lg = $('log');
   const lk = st.log.length + (st.log.length ? st.log[st.log.length-1].t + st.log[st.log.length-1].msg : '');
   if (lk !== logN) {
