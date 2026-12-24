@@ -43,29 +43,29 @@ type server struct {
 	web  *http.Server // the page (selfupdate.go hands its address over)
 	addr string
 
-	mu        sync.Mutex
-	busy      string // name of the running job
-	log       []logLine
-	needPw    bool
-	host      string
-	lastPing  time.Time
-	catalog   Catalog
-	releases  []Release
-	online    bool
-	relErr    string
-	installed map[string]string   // app id -> version on the head unit ("" = not installed)
-	present   map[string][]string // app id -> its "replaces" folders that are on the head unit
-	savedPw   map[string]string   // host -> protected password, base64
-	devToken  string              // private repository token (in memory; on disk only protected)
-	devRepo   string
-	devSaved  string // protected token, base64
-	dev       devListing
-	repoDirs  map[string][]devFile // app id -> releases/<app>/ files of the public repository
-	drives    []Drive
-	bk        backupState             // 1.4.0: head unit backup tab
-	plans     map[string]*restorePlan // restore plans for s.bk.Plan ("full", "pair")
-	leftover  map[string][]string     // 1.4.0: app id -> its backups in PluginBackups while the app is not installed
-	vinHash   string                  // hash of the connected car's VIN (backup.go), "" = unknown
+	mu         sync.Mutex
+	busy       string // name of the running job
+	log        []logLine
+	needPw     bool
+	host       string
+	lastPing   time.Time
+	catalog    Catalog
+	releases   []Release
+	online     bool
+	relErr     string
+	installed  map[string]string   // app id -> version on the head unit ("" = not installed)
+	present    map[string][]string // app id -> its "replaces" folders that are on the head unit
+	savedPw    map[string]string   // host -> protected password, base64
+	devToken   string              // private repository token (in memory; on disk only protected)
+	devRepo    string
+	devSaved   string // protected token, base64
+	dev        devListing
+	repoDirs   map[string][]devFile // app id -> releases/<app>/ files of the public repository
+	drives     []Drive
+	bk         backupState             // 1.4.0: head unit backup tab
+	plans      map[string]*restorePlan // restore plans for s.bk.Plan ("full", "pair")
+	appBackups []backupGroup           // 1.4.0: PluginBackups (appbackups.go)
+	vinHash    string                  // hash of the connected car's VIN (backup.go), "" = unknown
 }
 
 type config struct {
@@ -213,9 +213,9 @@ func (s *server) readInstalled() {
 		}
 		m[a.ID] = v
 	}
-	bk := s.readLeftovers(apps, m)
+	bk := s.readAppBackups(apps, m)
 	s.mu.Lock()
-	s.installed, s.present, s.leftover = m, pr, bk
+	s.installed, s.present, s.appBackups = m, pr, bk
 	s.mu.Unlock()
 }
 
@@ -432,7 +432,6 @@ type appView struct {
 	Footnote  string       `json:"footnote"` // 1.3.0
 	Special   string       `json:"special"`  // 1.3.0
 	Previews  []string     `json:"previews"` // 1.3.0: local URLs (/preview/<app>/<n>)
-	Leftover  []string     `json:"leftover"` // 1.4.0: backups left in PluginBackups after removal
 }
 
 func (s *server) state() map[string]any {
@@ -447,7 +446,7 @@ func (s *server) state() map[string]any {
 		v := appView{ID: a.ID, Name: a.Name, Note: a.Note, Versions: versionsOf(a, s.releases, s.dev, s.repoDirs[a.ID]),
 			External: a.External, UsbOnly: a.UsbOnly, Script: a.scriptInstall(), Removable: a.canRemove(), Warn: a.Warn,
 			Replaces: s.present[a.ID], Plugins: a.Plugins, All: a.Replaces,
-			About: a.About, Footnote: a.Footnote, Special: a.Special, Previews: previewURLs(a), Leftover: s.leftover[a.ID]}
+			About: a.About, Footnote: a.Footnote, Special: a.Special, Previews: previewURLs(a)}
 		if s.installed != nil {
 			iv := s.installed[a.ID]
 			v.Installed = &iv
@@ -461,7 +460,7 @@ func (s *server) state() map[string]any {
 	}
 	return map[string]any{
 		"version": Version, "label": Label, "busy": s.busy, "log": s.log, "connected": connected, "node": node,
-		"via": strings.TrimSpace(s.hu.on), "host": s.host, "needPassword": s.needPw, "apps": apps,
+		"via": strings.TrimSpace(s.hu.on), "host": s.host, "needPassword": s.needPw, "apps": apps, "appBackups": s.appBackups,
 		"online": s.online, "releaseError": s.relErr, "update": s.newerInstaller(),
 		"dev":    map[string]any{"on": devOn, "repo": s.devRepo, "err": s.dev.Err, "files": len(s.dev.Files), "builds": len(s.dev.Artifacts)},
 		"drives": s.drives, "saveRoot": saveRoot(), "backup": s.backupView(),
@@ -514,7 +513,7 @@ func (s *server) routes() http.Handler {
 		err := s.start("연결", func() error {
 			s.mu.Lock()
 			s.host, s.installed = host, nil
-			s.bk, s.plans, s.vinHash, s.leftover = backupState{}, nil, "", nil
+			s.bk, s.plans, s.vinHash, s.appBackups = backupState{}, nil, "", nil
 			s.mu.Unlock()
 			var pws []string
 			if req.Password != "" {
@@ -567,7 +566,7 @@ func (s *server) routes() http.Handler {
 		s.hu.Close()
 		s.mu.Lock()
 		s.installed = nil
-		s.bk, s.plans, s.vinHash, s.leftover = backupState{}, nil, "", nil
+		s.bk, s.plans, s.vinHash, s.appBackups = backupState{}, nil, "", nil
 		s.mu.Unlock()
 		s.info("연결을 끊음")
 		writeJSON(w, map[string]bool{"ok": true})
@@ -823,6 +822,21 @@ func (s *server) routes() http.Handler {
 			return s.uninstall(a, req.Restore)
 		})
 		if err != nil {
+			httpErr(w, err)
+			return
+		}
+		writeJSON(w, map[string]bool{"ok": true})
+	})
+
+	mux.HandleFunc("/api/app-backup", func(w http.ResponseWriter, r *http.Request) {
+		var req struct{ Do, App, ID string }
+		json.NewDecoder(r.Body).Decode(&req)
+		name := map[string]string{"restore": "백업 되살리기", "delete": "백업 삭제", "tidy": "백업 정리"}[req.Do]
+		if name == "" {
+			httpErr(w, errors.New("알 수 없는 작업"))
+			return
+		}
+		if err := s.start(name, func() error { return s.appBackupJob(req.Do, req.App, req.ID) }); err != nil {
 			httpErr(w, err)
 			return
 		}

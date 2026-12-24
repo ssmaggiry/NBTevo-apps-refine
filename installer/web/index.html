@@ -20,6 +20,11 @@
   input[type=text], input[type=password], select { background:#0f1318; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font:inherit; }
   button { background:var(--acc); color:#fff; border:0; border-radius:8px; padding:8px 16px; font:inherit; font-weight:600; cursor:pointer; }
   button.sec { background:#2a3039; }
+  button.sm { padding:4px 12px; font-size:13px; }
+  .bkapp { border-top:1px solid var(--line); padding:12px 0 4px; margin-top:10px; }
+  .bkapp table.bk { table-layout:fixed; }
+  .bkapp th:nth-child(1) { width:32%; } .bkapp th:nth-child(2) { width:16%; }
+  .tag.off { background:#2a3039; color:var(--dim); }
   button.danger { background:#5a2326; color:#ffb4b4; }
   button:disabled { opacity:.45; cursor:default; }
   .pill { font-size:13px; padding:2px 10px; border-radius:20px; background:#2a3039; color:var(--dim); }
@@ -141,7 +146,7 @@
 
     <div class="pane" id="pane-remove">
       <div id="apps-remove"></div>
-      <div class="hint">제거는 폴더를 지우지 않고 헤드유닛 PluginBackups로 옮깁니다(되살릴 수 있음). CPA Refine은 앱의 제거 스크립트로 지우고, 사본은 carplay-advanced-backups에 둡니다. 끝나면 ③ 헤드유닛 재시작.</div>
+      <div class="hint">제거한 앱은 헤드유닛 PluginBackups로 옮겨지고, [되살리기]로 되돌릴 수 있습니다. CPA Refine은 앱의 제거 스크립트로 지우고, 사본은 carplay-advanced-backups에 둡니다. 끝나면 ③ 헤드유닛 재시작.</div>
     </div>
 
     <div class="pane" id="pane-dev">
@@ -300,12 +305,20 @@ function renderApps() {
       return card(a, tag, body);
     }).join('') : '<div class="hint">헤드유닛에 이 목록의 앱이 없습니다.</div>';
   }
-  // 1.4.0: backups left in PluginBackups by removed apps
+  // 1.4.0: the apps' folders kept in PluginBackups: bring one back, delete one, keep only the newest
   if (conn) {
-    const left = st.apps.filter(a => (a.leftover || []).length);
-    if (left.length) rm += '<div class="box"><h3>제거한 앱의 백업 정리</h3><div class="hint" style="margin:0 0 6px">제거하면 앱 폴더를 PluginBackups로 옮겨 둡니다. 제거가 확인된 앱의 백업을 지웁니다(되살릴 수 없음).</div>'
-      + left.map(a => card(a, '<span class="tag" style="background:#2a3039;color:var(--dim)">헤드유닛에 없음</span>',
-        `<span class="hint" style="margin:0">PluginBackups: ${a.leftover.map(esc).join(', ')}</span><button class="danger" data-purge="${esc(a.id)}" ${busy ? 'disabled' : ''}>백업 ${a.leftover.length}개 지우기</button>`)).join('') + '</div>';
+    const bks = st.appBackups || [], dis = busy ? 'disabled' : '';
+    if (bks.length) rm += '<div class="box"><h3>백업된 앱</h3><div class="hint" style="margin:0">업데이트하거나 제거할 때 헤드유닛 PluginBackups에 보관한 앱 폴더입니다. 앱 목록에 없는 앱도 모두 나옵니다.</div>'
+      + bks.map(a => {
+        const n = a.backups.length, id = esc(a.id);
+        const all = a.external ? '' : (a.installed ? (n > 1 ? `<button class="sec sm" data-bktidy="${id}" ${dis}>최신 1개만 남기기</button>` : '')
+          : `<button class="sec sm" data-purge="${id}" ${dis}>모두 삭제</button>`);
+        return `<div class="bkapp"><div class="row"><b>${esc(a.name)}</b><span class="tag ${a.installed ? 'cur' : 'off'}" style="margin:0">${a.installed ? '지금 ' + instTxt(a.installed) : '헤드유닛에 없음'}</span>${a.unlisted ? '<span class="tag off" style="margin:0">목록에 없는 앱</span>' : ''}<span style="flex:1"></span>${all}</div>
+          <table class="bk"><tr><th>보관한 때</th><th>버전</th><th>보관한 이유</th><th></th></tr>`
+          + a.backups.map((b, i) => `<tr><td>${esc(b.when)}${i === 0 && n > 1 ? '<span class="tag new">최신</span>' : ''}</td><td>${b.version ? 'v' + esc(b.version) : '-'}</td><td>${esc(b.why)}</td>
+            <td style="text-align:right;white-space:nowrap">${b.restorable ? `<button class="sm" data-bkback="${id}" data-id="${esc(b.id)}" ${dis}>되살리기</button> ` : ''}<button class="danger sm" data-bkdel="${id}" data-id="${esc(b.id)}" ${dis}>삭제</button></td></tr>`).join('') + '</table>'
+          + (a.external ? '<div class="hint" style="margin:0">인스톨러로 다시 설치할 수 없는 앱입니다. 삭제하면 되돌릴 수 없습니다.</div>' : '') + '</div>';
+      }).join('') + '</div>';
   }
   $('apps-remove').innerHTML = rm;
 
@@ -331,9 +344,24 @@ function renderApps() {
     if (confirm(`${a.name} v${v.version} (${v.label}) 을(를) USB ${d} 에 저장할까요?\n같은 이름 폴더가 있으면 바꿉니다.` + warn(v))) run('save', { App: a.id, Key: v.key, Target: 'usb', Drive: d });
   });
   root.querySelectorAll('[data-keepcfg]').forEach(c => c.onchange = () => { keepCfg[c.dataset.keepcfg] = c.checked; });
-  root.querySelectorAll('[data-purge]').forEach(b => b.onclick = () => {
-    const a = st.apps.find(x => x.id === b.dataset.purge);
-    if (confirm(`${a.name}이(가) 헤드유닛에서 제거됐는지 확인한 뒤, PluginBackups에 남은 백업 ${a.leftover.length}개를 지웁니다.\n${a.leftover.join('\n')}\n\n지운 백업은 되살릴 수 없습니다. 진행할까요?`)) run('purge', { App: a.id });
+  const bkOf = el => { const a = st.appBackups.find(x => x.id === (el.dataset.bkback || el.dataset.bkdel)); return [a, a.backups.find(x => x.id === el.dataset.id)]; };
+  const bkName = b => `${b.when}${b.version ? ' · v' + b.version : ''} (${b.why})`;
+  root.querySelectorAll('[data-bkback]').forEach(el => el.onclick = () => {
+    const [a, b] = bkOf(el), by = (a.plugins || []).map(p => takenBy[p]).find(Boolean);
+    if (confirm(`${a.name} 백업을 되살릴까요?\n${bkName(b)}\n\n` + (a.installed ? '지금 설치된 앱은 PluginBackups에 보관하고 바꿉니다.' : '앱을 원래 자리로 옮깁니다.')
+      + (by ? `\n\n⚠ 지금 ${by}이(가) 이 앱을 대신하고 있습니다. 둘 다 있으면 겹칠 수 있습니다.` : '') + '\n끝나면 헤드유닛을 재시작해야 적용됩니다.')) run('app-backup', { Do: 'restore', App: a.id, ID: b.id });
+  });
+  root.querySelectorAll('[data-bkdel]').forEach(el => el.onclick = () => {
+    const [a, b] = bkOf(el);
+    if (confirm(`${a.name} 백업을 삭제할까요?\n${bkName(b)}\n\n삭제하면 되돌릴 수 없습니다.` + (a.external ? '\n⚠ 이 앱은 인스톨러로 다시 설치할 수 없습니다.' : ''))) run('app-backup', { Do: 'delete', App: a.id, ID: b.id });
+  });
+  root.querySelectorAll('[data-bktidy]').forEach(el => el.onclick = () => {
+    const a = st.appBackups.find(x => x.id === el.dataset.bktidy);
+    if (confirm(`${a.name} 백업을 최신 1개만 남길까요?\n\n남김: ${bkName(a.backups[0])}\n삭제:\n${a.backups.slice(1).map(bkName).join('\n')}\n\n삭제하면 되돌릴 수 없습니다.`)) run('app-backup', { Do: 'tidy', App: a.id, ID: a.backups[0].id });
+  });
+  root.querySelectorAll('[data-purge]').forEach(el => el.onclick = () => {
+    const a = st.appBackups.find(x => x.id === el.dataset.purge);
+    if (confirm(`${a.name} 백업 ${a.backups.length}개를 모두 삭제할까요?\n${a.backups.map(bkName).join('\n')}\n\n삭제하면 되돌릴 수 없습니다.`)) run('purge', { App: a.id });
   });
   root.querySelectorAll('[data-remove]').forEach(b => b.onclick = () => {
     const a = st.apps.find(x => x.id === b.dataset.remove);
@@ -466,7 +494,7 @@ async function poll() {
   if (dv.on) { dp.className = 'pill ' + (dv.err ? 'err' : 'ok'); dp.textContent = dv.repo + ' · zip ' + dv.files + ' · 빌드 ' + dv.builds; if (!$('devrepo').value) $('devrepo').value = dv.repo; }
   else { dp.className = 'pill'; dp.textContent = '사용 안 함'; }
   $('devsave').disabled = !!st.busy;
-  const key = JSON.stringify([st.apps, st.busy, st.connected, st.online, drv.length]);
+  const key = JSON.stringify([st.apps, st.appBackups, st.busy, st.connected, st.online, drv.length]);
   if (key !== lastKey && document.activeElement.tagName !== 'SELECT') { lastKey = key; renderApps(); }
   const bk = st.backup || {}, bkey = JSON.stringify([bk.read, bk.usb, bk.freeGB, bk.list, bk.trash, bk.plan, bk.plans, bk.recheck, st.busy, st.connected, (st.dev || {}).on]);
   if (bkey !== bkKey && document.activeElement.id !== 'bkyes' && document.activeElement.tagName !== 'SELECT') { bkKey = bkey; renderBackup(); }

@@ -102,8 +102,8 @@ func checkGone(t *testing.T, s *server, root string) {
 	if s.installed["cpa-refine"] != "" {
 		t.Error("still listed as installed")
 	}
-	if len(s.leftover) != 0 {
-		t.Errorf("offered for the backup clean-up: %v", s.leftover)
+	if len(s.appBackups) != 0 {
+		t.Errorf("offered for the backup clean-up: %v", s.appBackups)
 	}
 }
 
@@ -198,6 +198,13 @@ func TestServeFakeHU(t *testing.T) {
 		t.Skip("FAKEHU_LISTEN not set")
 	}
 	_, _, root, _ := installedCPA(t, addr)
+	for dir, v := range map[string]string{"Plugins/TaxiMeter": "1.8.2", "PluginBackups/TaxiMeter-20261223-210500": "1.8.1",
+		"PluginBackups/TaxiMeter-20261222-174000": "1.8.0", "PluginBackups/WarmDeck-20261220-113200": "1.0"} { // for the remove tab's list
+		d := filepath.Join(root, "fs/sda1/opt/hmi/data/ID5", dir)
+		os.MkdirAll(d, 0o755)
+		os.WriteFile(filepath.Join(d, "x.manifest"), []byte("x"), 0o644)
+		os.WriteFile(filepath.Join(d, "VERSION"), []byte(v+"\n"), 0o644)
+	}
 	t.Logf("fake head unit on %s, files in %s", addr, root)
 	time.Sleep(24 * time.Hour)
 }

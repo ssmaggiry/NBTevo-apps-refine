@@ -32,23 +32,6 @@ func (s *server) backupsOf(a App) []string {
 	return out
 }
 
-// readLeftovers: backups of the removable apps that are not installed now.
-func (s *server) readLeftovers(apps []App, installed map[string]string) map[string][]string {
-	m := map[string][]string{}
-	for _, a := range apps {
-		if a.External || a.scriptInstall() || !a.canRemove() || installed[a.ID] != "" {
-			continue
-		}
-		if b := s.backupsOf(a); len(b) > 0 {
-			for i := range b {
-				b[i] = path.Base(b[i])
-			}
-			m[a.ID] = b
-		}
-	}
-	return m
-}
-
 func (s *server) purgeBackups(a App) error {
 	if a.External || a.scriptInstall() || !a.canRemove() {
 		return fmt.Errorf("%s 은(는) 인스톨러에서 정리할 수 없음", a.Name)

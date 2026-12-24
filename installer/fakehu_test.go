@@ -28,7 +28,7 @@ const (
 	fakeOn     = "#!/bin/ksh\n# on -f hu-omap <command>\nshift 2\nexport FAKE_NODE=hu-omap\nexec \"$@\"\n"
 	fakePidin  = "#!/bin/ksh\ncase \"$*\" in\n*%W*) echo \"$2 0\" ;;\n*%A*) echo \"100 /opt/hmi/bin/HmiMain3D\" ;;\nesac\n"
 	fakeLn     = "#!/bin/ksh\n[ \"$1\" = -sP ] && { shift; exec busybox ln -sf \"$@\"; }\nexec busybox ln \"$@\"\n" // path-manager link: a plain link (the original under it is kept aside)
-	fakeMvFail = "#!/bin/ksh\ncase \"$*\" in *start_screen.sh.carplay-advanced*) [ -f /fail_mv ] && exit 1 ;; esac\nexec busybox mv \"$@\"\n"
+	fakeMvFail = "#!/bin/ksh\ncase \"$*\" in *start_screen.sh.carplay-advanced*) [ -f /fail_mv ] && exit 1 ;; *PluginBackups/*-20261222-174000*Plugins/*) [ -f /fail_restore ] && exit 1 ;; esac\nexec busybox mv \"$@\"\n"
 	fakeRm     = "#!/bin/ksh\n# removing a path-manager link shows the file under it again\nbusybox rm \"$@\"; r=$?\nfor f in /opt/conn/bin/carplay/mm-ipod /opt/conn/bin/Connectivity; do [ -e $f ] || [ -L $f ] || busybox cp $f.under $f; done\nexit $r\n"
 )
 
