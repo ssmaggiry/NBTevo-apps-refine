@@ -41,8 +41,16 @@ func TestBackupRestoreRoundTrip(t *testing.T) {
 	os.WriteFile(filepath.Join(opt, "conn", "macaddr.txt"), []byte("001122334455"), 0o644)
 	os.WriteFile(filepath.Join(opt, "sys", "swt"), []byte("xx WBA00000000000001 yy"), 0o600)
 
+	sc0, _ := loadScope()
+	for _, p := range []string{"/fs/sda1/opt/hmi/data/ID5/Plugins/CarPlayMenu/boot.sh", "/fs/sda1/opt/hmi/data/ID5/carplaymenu", "/fs/sda1/opt/cpa-own/x", "/fs/sda1/opt/carplay-advanced-backups/originals"} {
+		if !under(p, sc0.exclude) {
+			t.Errorf("%s is in the backup", p)
+		}
+	}
+	os.MkdirAll(filepath.Join(opt, "cpa"), 0o755) // excluded: neither copied, restored nor removed
+	os.WriteFile(filepath.Join(opt, "cpa", "a"), []byte("1"), 0o644)
 	old := hubScopeText
-	hubScopeText = "full " + opt + "\npair " + opt + "/conn\ninventory " + opt + "\nscan " + opt + "\n"
+	hubScopeText = "full " + opt + "\npair " + opt + "/conn\ninventory " + opt + "\nscan " + opt + "\nexclude " + opt + "/cpa\n"
 	defer func() { hubScopeText = old }()
 
 	vh := vinHashOf("WBA00000000000001")
@@ -61,6 +69,9 @@ func TestBackupRestoreRoundTrip(t *testing.T) {
 	os.WriteFile(filepath.Join(opt, "conn", "macaddr.txt"), []byte("changed"), 0o644)
 	os.MkdirAll(filepath.Join(opt, "newapp"), 0o755)
 	os.WriteFile(filepath.Join(opt, "newapp", "x"), []byte("x"), 0o644)
+
+	os.WriteFile(filepath.Join(opt, "cpa", "a"), []byte("2"), 0o644)
+	os.WriteFile(filepath.Join(opt, "cpa", "b"), []byte("new"), 0o644)
 
 	pv := runKsh(t, usb, "preview", []string{name}, nil, vh)
 	sc, _ := loadScope()
@@ -82,6 +93,10 @@ func TestBackupRestoreRoundTrip(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(usb, "hu-back", "_trash")); err != nil {
 		t.Fatal("no trash on the stick")
+	}
+	a, _ := os.ReadFile(filepath.Join(opt, "cpa", "a"))
+	if b, _ := os.ReadFile(filepath.Join(opt, "cpa", "b")); string(a) != "2" || string(b) != "new" {
+		t.Fatal("an excluded folder was changed")
 	}
 }
 

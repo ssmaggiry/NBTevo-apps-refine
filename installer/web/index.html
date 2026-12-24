@@ -429,9 +429,9 @@ function renderBackup() {
   if (b.recheck) h += `<div class="box"><span class="warnline">직전 복원(${esc(b.recheck)})이 재시작 뒤에도 그대로인지 확인하세요.</span> <button data-bk="recheck" ${busy ? 'disabled' : ''}>복원 재확인</button></div>`;
   h += `<div class="box"><h3>새 백업</h3><div class="row"><button data-bk="backup" ${busy || !b.usb ? 'disabled' : ''}>백업 시작</button><span class="hint" style="margin:0">몇 분~수십 분 걸립니다. 끝날 때까지 시동을 유지하세요.</span></div>
     <dl class="hint notes">
-      <dt>백업됨</dt><dd>코딩·FSC<br>페어링 정보 (블루투스·CarPlay·Wi-Fi)<br>설치한 앱과 앱 설정·로그 (택시, MHD, CPA Refine 등)</dd>
-      <dt class="w">안 됨</dt><dd>펌웨어와 부팅 파일 (CPA Refine이 고친 start_screen.sh 포함)<br>CPA Refine의 자체 백업 폴더 (carplay-advanced-backups)</dd>
-      <dt>범위</dt><dd>헤드유닛의 /fs/sda1/opt 폴더 전체. 파일마다 원본과 비교합니다.</dd>
+      <dt>백업됨</dt><dd>코딩·FSC<br>페어링 정보 (블루투스·CarPlay·Wi-Fi)<br>설치한 앱과 앱 설정·로그 (택시, MHD 등)</dd>
+      <dt class="w">안 됨</dt><dd><b>CPA Refine (CarPlay-Advanced)</b>: 설치할 때 시스템 파일을 수정하므로 백업하지 않습니다.<br>복원 후 개별로 다시 설치하세요.<br>펌웨어와 부팅 파일</dd>
+      <dt>범위</dt><dd>헤드유닛의 /fs/sda1/opt 폴더 (CPA Refine 제외). 파일마다 원본과 비교합니다.</dd>
       <dt>복원 조건</dt><dd>차대번호와 펌웨어 버전이 모두 같은 백업만 복원할 수 있습니다.<br>다른 차나 다른 펌웨어에서 만든 백업은 복원을 막습니다.</dd>
       <dt>저장 위치</dt><dd>헤드유닛에 꽂은 USB(FAT32·exFAT)의 hu-back 폴더<br>비교·복원 보고서는 PC 저장 폴더의 "HU 백업 보고서"</dd>
     </dl></div>`;
