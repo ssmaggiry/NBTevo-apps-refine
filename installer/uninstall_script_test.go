@@ -205,6 +205,9 @@ func TestServeFakeHU(t *testing.T) {
 		os.MkdirAll(d, 0o755)
 		os.WriteFile(filepath.Join(d, "x.manifest"), []byte("x"), 0o644)
 		os.WriteFile(filepath.Join(d, "VERSION"), []byte(v+"\n"), 0o644)
+		if strings.Contains(dir, "mnt/") {
+			os.WriteFile(filepath.Join(d, usbKeepMark), []byte("ok\n"), 0o644)
+		}
 	}
 	t.Logf("fake head unit on %s, files in %s", addr, root)
 	time.Sleep(24 * time.Hour)

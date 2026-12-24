@@ -146,7 +146,7 @@
 
     <div class="pane" id="pane-remove">
       <div id="apps-remove"></div>
-      <div class="hint">제거한 앱은 헤드유닛에 꽂은 USB에 백업하고, USB가 없으면 완전히 삭제합니다. CPA Refine은 앱의 제거 스크립트로 지우고, 사본은 carplay-advanced-backups에 둡니다. 끝나면 ③ 헤드유닛 재시작.</div>
+      <div class="hint">제거한 앱은 헤드유닛에 꽂은 USB에 백업하고, USB가 없으면 완전히 삭제합니다. CPA Refine은 앱의 제거 스크립트로 지우고, 사본은 헤드유닛의 carplay-advanced-backups에 둡니다(위 목록에는 안 나옴). <b>이 폴더는 직접 지우지 마세요.</b> 안의 originals에 순정 시스템 파일이 있고, CPA Refine을 삭제하거나 다시 설치할 때 씁니다. 끝나면 ③ 헤드유닛 재시작.</div>
     </div>
 
     <div class="pane" id="pane-dev">
@@ -377,7 +377,7 @@ function renderApps() {
     const a = st.apps.find(x => x.id === b.dataset.remove);
     if (a.scriptInstall) {
       const keep = !!keepCfg[a.id];
-      if (confirm(`${a.name}${a.installed === '?' ? '' : ' v' + a.installed} 을(를) 제거할까요?\n\n· 길 안내, HUD 위젯, 안심주행 안내음이 모두 빠지고 순정 상태로 돌아갑니다.\n· 설정: ${keep ? '남겨 둡니다 (다시 설치하면 이어서 씀)' : '함께 지웁니다'}\n· 지운 앱${keep ? '' : '과 설정'}의 사본은 헤드유닛에 보관합니다.\n· 중간에 실패하면 원래대로 되돌립니다.\n\n주차 상태에서 시동을 유지하고, 끝날 때까지 케이블을 빼지 마세요.`)) run('uninstall', { App: a.id, KeepConfig: keep });
+      if (confirm(`${a.name}${a.installed === '?' ? '' : ' v' + a.installed} 을(를) 제거할까요?\n\n· 길 안내, HUD 위젯, 안심주행 안내음이 모두 빠지고 순정 상태로 돌아갑니다.\n· 설정: ${keep ? '남겨 둡니다 (다시 설치하면 이어서 씀)' : '함께 지웁니다'}\n· 지운 앱${keep ? '' : '과 설정'}의 사본은 헤드유닛의 carplay-advanced-backups에 보관합니다. 순정 시스템 파일도 들어 있으니 이 폴더는 직접 지우지 마세요.\n· 중간에 실패하면 원래대로 되돌립니다.\n\n주차 상태에서 시동을 유지하고, 끝날 때까지 케이블을 빼지 마세요.`)) run('uninstall', { App: a.id, KeepConfig: keep });
       return;
     }
     const usb = await huUsb();
