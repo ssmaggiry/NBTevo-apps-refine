@@ -926,7 +926,7 @@ func (s *server) routes() http.Handler {
 
 	// 1.4.0: head unit backup (backup.go). Every action is a job; results come back in /api/state "backup".
 	mux.HandleFunc("/api/backup", func(w http.ResponseWriter, r *http.Request) {
-		var req struct{ Do, Label, A, B, Name, Mode, Apps, Confirm string }
+		var req struct{ Do, A, B, Name, Mode, Apps, Confirm string }
 		json.NewDecoder(r.Body).Decode(&req)
 		if (req.Do == "restore" || req.Do == "emptytrash") && req.Confirm != "yes" {
 			httpErr(w, errors.New("yes 를 입력해야 진행합니다"))
@@ -947,7 +947,7 @@ func (s *server) routes() http.Handler {
 			fn   func() error
 		}{
 			"read":       {"USB 백업 목록 읽기", s.backupRead},
-			"backup":     {"헤드유닛 백업", func() error { return s.backupRun(req.Label) }},
+			"backup":     {"헤드유닛 백업", s.backupRun},
 			"compare":    {"두 백업 비교", func() error { return s.backupCompare(req.A, req.B) }},
 			"preview":    {"복원 준비", func() error { return s.restorePreview(req.Name) }},
 			"restore":    {"복원", func() error { return s.restoreRun(req.Mode, req.Apps) }},

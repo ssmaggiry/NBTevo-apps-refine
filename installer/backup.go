@@ -27,7 +27,8 @@ var hubKsh string
 //go:embed hub/scope.txt
 var hubScopeText string
 
-var hubLabels = map[string]string{"pure": "순정", "apps_ok": "앱설치_정상", "pre_restore": "복원전_자동", "other": "기타", "trash": "휴지통"}
+// The backup tool's labels. The installer asks for none (1.4.0): its own backups are "other", which the tool v1.1 knows too.
+var hubLabels = map[string]string{"pure": "직접 백업", "apps_ok": "직접 백업", "other": "직접 백업", "pre_restore": "복원 전 자동", "trash": "휴지통"}
 
 var hubSteps = map[string]string{
 	"pre": "1/4 복원 전 자동 백업", "trash": "2/4 백업 이후 생긴 파일을 USB 휴지통으로", "apply": "3/4 백업 상태로 되돌리기",
@@ -516,13 +517,10 @@ func (s *server) backupRead() error {
 	return nil
 }
 
-func (s *server) backupRun(label string) error {
-	if hubLabels[label] == "" || label == "pre_restore" || label == "trash" {
-		return errors.New("알 수 없는 라벨")
-	}
+func (s *server) backupRun() error {
 	_, scopeText := loadScope()
-	s.info("백업 시작 · 라벨 %s · 범위 %s", hubLabels[label], strings.ReplaceAll(scopeText, "\n", ", "))
-	r, err := s.hub("backup", []string{label}, nil, "")
+	s.info("백업 시작 · 범위 %s", strings.ReplaceAll(scopeText, "\n", ", "))
+	r, err := s.hub("backup", []string{"other"}, nil, "")
 	if err != nil {
 		return err
 	}
