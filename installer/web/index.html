@@ -278,6 +278,13 @@ function renderApps() {
       return card(a, tag, body);
     }).join('') : '<div class="hint">헤드유닛에 이 목록의 앱이 없습니다.</div>';
   }
+  // 1.4.0: backups left in PluginBackups by removed apps
+  if (conn) {
+    const left = st.apps.filter(a => (a.leftover || []).length);
+    if (left.length) rm += '<div class="box"><h3>제거한 앱의 백업 정리</h3><div class="hint" style="margin:0 0 6px">제거하면 앱 폴더를 PluginBackups로 옮겨 둡니다. 제거가 확인된 앱의 백업을 지웁니다(되살릴 수 없음).</div>'
+      + left.map(a => card(a, '<span class="tag" style="background:#2a3039;color:var(--dim)">헤드유닛에 없음</span>',
+        `<span class="hint" style="margin:0">PluginBackups: ${a.leftover.map(esc).join(', ')}</span><button class="danger" data-purge="${esc(a.id)}" ${busy ? 'disabled' : ''}>백업 ${a.leftover.length}개 지우기</button>`)).join('') + '</div>';
+  }
   $('apps-remove').innerHTML = rm;
 
   const root = $('pane-install').parentNode;
@@ -300,6 +307,10 @@ function renderApps() {
     const [a, v] = chosen(b.dataset.usb, 'apps-download'), d = $('usb').value;
     if (!d) { alert('USB를 꽂고 [USB 다시 찾기]를 누르세요'); return; }
     if (confirm(`${a.name} v${v.version} (${v.label}) 을(를) USB ${d} 에 저장할까요?\n같은 이름 폴더가 있으면 바꿉니다.` + warn(v))) run('save', { App: a.id, Key: v.key, Target: 'usb', Drive: d });
+  });
+  root.querySelectorAll('[data-purge]').forEach(b => b.onclick = () => {
+    const a = st.apps.find(x => x.id === b.dataset.purge);
+    if (confirm(`${a.name}이(가) 헤드유닛에서 제거됐는지 확인한 뒤, PluginBackups에 남은 백업 ${a.leftover.length}개를 지웁니다.\n${a.leftover.join('\n')}\n\n지운 백업은 되살릴 수 없습니다. 진행할까요?`)) run('purge', { App: a.id });
   });
   root.querySelectorAll('[data-remove]').forEach(b => b.onclick = () => {
     const a = st.apps.find(x => x.id === b.dataset.remove);
