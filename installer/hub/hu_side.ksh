@@ -1,5 +1,6 @@
 # hu_side.ksh - HU Backup Tool, head unit side (QNX ksh / pdksh compatible)
 # NBTevo Installer 1.4.0: HU Backup Tool v1.1 + the car's VIN hash in manifest.txt (HUB_VINHASH, vin_sha256=)
+# and the HMI version line (HUB_FW, firmware=)
 # ASCII only, LF only. The PC tool prepends HUB_* variables and appends
 # "hub_init", data heredocs and "hub_main". Do not run it by hand.
 
@@ -317,6 +318,7 @@ do_backup() {
     print -r -- "node=$(uname -n 2>/dev/null)"
     print -r -- "tool=$HUB_VER"
     [ -n "$HUB_VINHASH" ] && print -r -- "vin_sha256=$HUB_VINHASH"
+    [ -n "$HUB_FW" ] && print -r -- "firmware=$HUB_FW"
   } > "$d/manifest.txt"
   IFS=$NL
   for r in $RFULL; do
@@ -480,22 +482,22 @@ act_size() {
 }
 
 act_list() {
-  typeset d n k v label files errors warnings complete created vin
+  typeset d n k v label files errors warnings complete created vin fw
   set +f; set -- "$HB"/*; set -f
   for d in "$@"; do
     [ -d "$d" ] || continue
     n=${d##*/}
     case "$n" in _trash|status|.tmp*) continue ;; esac
-    label="?"; files=0; errors=0; warnings=0; complete=0; created=""; vin=""
+    label="?"; files=0; errors=0; warnings=0; complete=0; created=""; vin=""; fw=""
     if [ -f "$d/manifest.txt" ]; then
       while IFS='=' read -r k v; do
         case "$k" in
           label) label=$v ;; files) files=$v ;; errors) errors=$v ;;
-          warnings) warnings=$v ;; complete) complete=$v ;; created) created=$v ;; vin_sha256) vin=$v ;;
+          warnings) warnings=$v ;; complete) complete=$v ;; created) created=$v ;; vin_sha256) vin=$v ;; firmware) fw=$v ;;
         esac
       done < "$d/manifest.txt"
     fi
-    print -r -- "@@BK $n|$label|$files|$errors|$warnings|$complete|$vin"
+    print -r -- "@@BK $n|$label|$files|$errors|$warnings|$complete|$vin|$fw"
   done
   set +f; set -- "$HB"/_trash/*; set -f
   for d in "$@"; do

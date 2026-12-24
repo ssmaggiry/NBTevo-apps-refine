@@ -425,7 +425,7 @@ function renderBackup() {
   h += `<div class="row"><button class="sec" data-bk="read" ${busy ? 'disabled' : ''}>USB 다시 읽기</button>
     <span class="hint" style="margin:0">${b.read ? (b.usb ? `USB ${esc(b.usb)} · 빈 공간 ${esc(b.freeGB)} GB · 검증: ${esc(b.compare)}` : '헤드유닛에서 USB를 찾지 못했습니다') : '[USB 다시 읽기]를 누르면 USB의 백업 목록을 읽습니다'}</span>
     <span class="busy" id="bkprog"></span></div>`;
-  if (b.read) h += `<div class="hint">${b.vinTail ? `이 차의 차대번호 끝 7자리: <b>${esc(b.vinTail)}</b> · 이 차에서 만든 백업만 복원할 수 있습니다` : '헤드유닛에서 차대번호를 찾지 못했습니다 · 백업은 되지만 복원은 할 수 없습니다'}</div>`;
+  if (b.read) h += `<div class="hint">${b.vinTail ? `이 차의 차대번호 끝 7자리: <b>${esc(b.vinTail)}</b> · 이 차에서 같은 펌웨어로 만든 백업만 복원할 수 있습니다` : '헤드유닛에서 차대번호를 찾지 못했습니다 · 백업은 되지만 복원은 할 수 없습니다'}</div>`;
   if (b.recheck) h += `<div class="box"><span class="warnline">직전 복원(${esc(b.recheck)})이 재시작 뒤에도 그대로인지 확인하세요.</span> <button data-bk="recheck" ${busy ? 'disabled' : ''}>복원 재확인</button></div>`;
   h += `<div class="box"><h3>새 백업</h3><div class="row"><button data-bk="backup" ${busy || !b.usb ? 'disabled' : ''}>백업 시작</button><span class="hint" style="margin:0">몇 분~수십 분 걸립니다. 끝날 때까지 시동을 유지하세요.</span></div>
     <dl class="hint notes">
@@ -435,11 +435,11 @@ function renderBackup() {
       <dt>저장 위치</dt><dd>헤드유닛에 꽂은 USB(FAT32·exFAT)의 hu-back 폴더<br>비교·복원 보고서는 PC 저장 폴더의 "HU 백업 보고서"</dd>
     </dl></div>`;
   h += `<div class="box"><h3>USB의 백업${b.read ? ` ${list.length}개` : ''}</h3>`;
-  h += list.length ? `<table class="bk"><tr><th></th><th>날짜</th><th>종류</th><th>파일</th><th>오류</th><th>경고</th><th>상태</th><th>차</th></tr>` + list.map(x => `<tr class="${(!x.complete || x.errors !== '0') ? 'bad' : ''} ${bkSel.includes(x.name) ? 'sel' : ''}">
+  h += list.length ? `<table class="bk"><tr><th></th><th>날짜</th><th>종류</th><th>파일</th><th>오류</th><th>경고</th><th>상태</th><th>차</th><th>펌웨어</th></tr>` + list.map(x => `<tr class="${(!x.complete || x.errors !== '0') ? 'bad' : ''} ${bkSel.includes(x.name) ? 'sel' : ''}">
       <td><input type="checkbox" data-bksel="${esc(x.name)}" ${bkSel.includes(x.name) ? 'checked' : ''}></td><td>${esc(x.when)}</td><td>${x.label === 'pre_restore' ? '복원 전 자동' : '직접 백업'}</td>
-      <td>${esc(x.files)}</td><td>${esc(x.errors)}</td><td>${esc(x.warnings)}</td><td>${x.complete ? '완료' : '미완료'}</td><td>${({ this: '<span style="color:var(--ok)">이 차</span>', other: '<span style="color:var(--err)">다른 차</span>', none: '<span style="color:var(--dim)">정보 없음</span>' })[x.car] || ''}</td></tr>`).join('') + '</table>' : `<div class="hint" style="margin:0 0 8px">${b.read ? '백업이 없습니다.' : '아직 읽지 않았습니다.'}</div>`;
+      <td>${esc(x.files)}</td><td>${esc(x.errors)}</td><td>${esc(x.warnings)}</td><td>${x.complete ? '완료' : '미완료'}</td><td>${({ this: '<span style="color:var(--ok)">이 차</span>', other: '<span style="color:var(--err)">다른 차</span>', none: '<span style="color:var(--dim)">정보 없음</span>' })[x.car] || ''}</td><td title="${esc(x.firmware || '')}">${x.firmware ? `<span style="color:var(--${x.fwOther ? 'err' : 'ok'})">${esc((x.firmware.match(/ID5_\d+/) || [x.firmware.slice(0, 16)])[0].replace('ID5_', ''))}${x.fwOther ? ' (다름)' : ''}</span>` : '<span style="color:var(--dim)">기록 없음</span>'}</td></tr>`).join('') + '</table>' : `<div class="hint" style="margin:0 0 8px">${b.read ? '백업이 없습니다.' : '아직 읽지 않았습니다.'}</div>`;
   h += `<div class="row"><button class="sec" data-bk="compare" ${busy || bkSel.length !== 2 ? 'disabled' : ''}>두 백업 비교</button>`
-    + `<button data-bk="preview" ${busy || bkSel.length !== 1 || (list.find(x => x.name === bkSel[0]) || {}).car !== 'this' ? 'disabled' : ''}>이 백업으로 복원…</button>`
+    + `<button data-bk="preview" ${busy || bkSel.length !== 1 || (list.find(x => x.name === bkSel[0]) || {}).car !== 'this' || (list.find(x => x.name === bkSel[0]) || {}).fwOther ? 'disabled' : ''}>이 백업으로 복원…</button>`
     + `<span class="hint" style="margin:0">비교는 2개, 복원은 1개를 고르세요</span></div>`;
   if ((b.trash || []).length) h += `<div class="row" style="margin-top:8px"><span class="hint" style="margin:0">USB 휴지통: ${b.trash.length}개 묶음 보관 중 (복원 때 지운 파일)</span><button class="danger" data-bk="emptytrash" ${busy ? 'disabled' : ''}>휴지통 비우기</button></div>`;
   h += '</div>';

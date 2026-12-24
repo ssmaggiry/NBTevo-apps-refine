@@ -149,13 +149,16 @@ func parseHub(text string) *hubResult {
 
 func shq(v string) string { return "'" + strings.ReplaceAll(v, "'", `'\''`) + "'" }
 
-func hubScript(action string, args []string, data map[string]string, stamp, vinHash string) string {
+func hubScript(action string, args []string, data map[string]string, stamp, vinHash, fw string) string {
 	_, scopeText := loadScope()
 	var b strings.Builder
 	b.WriteString("HUB_ACTION=" + shq(action) + "\n")
 	b.WriteString("HUB_STAMP=" + shq(stamp) + "\n")
 	if vinHash != "" {
 		b.WriteString("HUB_VINHASH=" + shq(vinHash) + "\n")
+	}
+	if fw != "" {
+		b.WriteString("HUB_FW=" + shq(fw) + "\n")
 	}
 	for i, a := range args {
 		fmt.Fprintf(&b, "HUB_ARG%d=%s\n", i+1, shq(a))
@@ -214,9 +217,9 @@ func (s *server) hub(action string, args []string, data map[string]string, stamp
 		stamp = time.Now().In(kst).Format("20060102_1504")
 	}
 	s.mu.Lock()
-	vh := s.vinHash
+	vh, fw := s.vinHash, s.fw
 	s.mu.Unlock()
-	body := []byte(hubScript(action, args, data, stamp, vh))
+	body := []byte(hubScript(action, args, data, stamp, vh, fw))
 	lastProg := time.Time{}
 	line := func(l string) {
 		switch {
@@ -276,7 +279,9 @@ type hubBackup struct {
 	Errors   string `json:"errors"`
 	Warnings string `json:"warnings"`
 	Complete bool   `json:"complete"`
-	Car      string `json:"car"` // "this", "other", "none" (no VIN in the backup: HU Backup Tool v1.1 or VIN not found)
+	Car      string `json:"car"`      // "this", "other", "none" (no VIN in the backup: HU Backup Tool v1.1 or VIN not found)
+	Firmware string `json:"firmware"` // HMI version line when it was made, "" = not recorded
+	FwOther  bool   `json:"fwOther"`  // not known to be the firmware the head unit has now: not restorable
 	vin      string
 }
 
@@ -405,6 +410,30 @@ var vinFiles = []string{
 // A BMW group VIN: W + 16 VIN characters (no I, O, Q).
 var vinRe = regexp.MustCompile(`W[A-HJ-NPR-Z0-9]{16}`)
 
+// findFirmware: the HMI version line, kept in each backup. A backup made with another firmware is not restored: it holds coding and
+// settings that belong to that firmware.
+func (s *server) findFirmware() {
+	out, _ := s.hu.sh("cat /opt/hmi/ID5/data/ro/version.txt 2>/dev/null", nil)
+	fw := cleanFirmware(out)
+	s.mu.Lock()
+	s.fw = fw
+	s.mu.Unlock()
+	if fw == "" {
+		s.logf("err", "헤드유닛의 펌웨어 버전을 읽지 못함 — 백업은 되지만 복원은 할 수 없습니다")
+	}
+}
+
+func cleanFirmware(text string) string {
+	l, _, _ := strings.Cut(strings.TrimSpace(strings.ReplaceAll(text, "\r", "\n")), "\n")
+	l = strings.Join(strings.Fields(strings.Map(func(r rune) rune {
+		if r < 32 || r > 126 || r == '|' {
+			return ' '
+		}
+		return r
+	}, l)), " ")
+	return l[:min(len(l), 100)]
+}
+
 func vinHashOf(vin string) string {
 	h := sha256.Sum256([]byte("nbtevo-hub-vin:" + vin))
 	return hex.EncodeToString(h[:])
@@ -452,6 +481,7 @@ func (s *server) backupRead() error {
 		return errors.New("먼저 ① 헤드유닛에 연결하세요")
 	}
 	s.findVIN()
+	s.findFirmware()
 	e, err := s.hub("env", nil, nil, "")
 	if err != nil {
 		return err
@@ -505,6 +535,13 @@ func (s *server) backupRead() error {
 			if f[6] == s.vinHash {
 				x.Car = "this"
 			}
+			s.mu.Unlock()
+		}
+		x.FwOther = true
+		if len(f) > 7 {
+			x.Firmware = strings.TrimSpace(f[7])
+			s.mu.Lock()
+			x.FwOther = x.Firmware == "" || x.Firmware != s.fw
 			s.mu.Unlock()
 		}
 		list = append(list, x)
@@ -757,6 +794,18 @@ func (s *server) restorePreview(name string) error {
 	case "none":
 		return errors.New("차대번호 정보가 없는 백업입니다 (예전 백업 툴로 만든 백업 등) — 이 인스톨러로 새로 백업한 것만 복원할 수 있습니다")
 	}
+	if bk.FwOther && bk.Firmware == "" {
+		return errors.New("펌웨어 버전이 없는 백업입니다 — 새로 백업한 것만 복원할 수 있습니다")
+	}
+	if bk.FwOther {
+		s.mu.Lock()
+		fw := s.fw
+		s.mu.Unlock()
+		if fw == "" {
+			return errors.New("헤드유닛의 펌웨어 버전을 읽지 못해 같은지 확인할 수 없음 — 복원할 수 없습니다")
+		}
+		return fmt.Errorf("다른 펌웨어에서 만든 백업입니다 — 복원할 수 없습니다 (백업: %s, 지금: %s)", bk.Firmware, fw)
+	}
 	s.info("복원 준비: 지금 상태와 백업 %s 비교 중 (몇 분 걸릴 수 있음)", bk.When)
 	r, err := s.hub("preview", []string{name}, nil, "")
 	if err != nil {
@@ -820,11 +869,11 @@ func (s *server) restoreRun(mode, apps string) error {
 	ok := false
 	s.mu.Lock()
 	for _, x := range s.bk.List {
-		ok = ok || (x.Name == name && x.Car == "this" && x.vin == s.vinHash && s.vinHash != "")
+		ok = ok || (x.Name == name && x.Car == "this" && x.vin == s.vinHash && s.vinHash != "" && !x.FwOther)
 	}
 	s.mu.Unlock()
 	if !ok {
-		return errors.New("이 차의 백업인지 확인하지 못함 — 복원하지 않습니다")
+		return errors.New("이 차, 이 펌웨어의 백업인지 확인하지 못함 — 복원하지 않습니다")
 	}
 	var trash []string
 	if mode == "full" && apps == "delete" {

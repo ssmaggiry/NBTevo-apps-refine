@@ -66,6 +66,7 @@ type server struct {
 	plans      map[string]*restorePlan // restore plans for s.bk.Plan ("full", "pair")
 	appBackups []backupGroup           // 1.4.0: PluginBackups (appbackups.go)
 	huUSB      string                  // the USB stick in the head unit when it was last read, "" = none
+	fw         string                  // HMI version line of the connected head unit (backup.go), "" = unknown
 	vinHash    string                  // hash of the connected car's VIN (backup.go), "" = unknown
 }
 
@@ -531,7 +532,7 @@ func (s *server) routes() http.Handler {
 		err := s.start("연결", func() error {
 			s.mu.Lock()
 			s.host, s.installed = host, nil
-			s.bk, s.plans, s.vinHash, s.appBackups = backupState{}, nil, "", nil
+			s.bk, s.plans, s.vinHash, s.fw, s.appBackups = backupState{}, nil, "", "", nil
 			s.mu.Unlock()
 			var pws []string
 			if req.Password != "" {
@@ -584,7 +585,7 @@ func (s *server) routes() http.Handler {
 		s.hu.Close()
 		s.mu.Lock()
 		s.installed = nil
-		s.bk, s.plans, s.vinHash, s.appBackups = backupState{}, nil, "", nil
+		s.bk, s.plans, s.vinHash, s.fw, s.appBackups = backupState{}, nil, "", "", nil
 		s.mu.Unlock()
 		s.info("연결을 끊음")
 		writeJSON(w, map[string]bool{"ok": true})

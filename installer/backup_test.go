@@ -18,7 +18,7 @@ func runKsh(t *testing.T, usb, action string, args []string, data map[string]str
 	if err != nil {
 		t.Skip("no mksh")
 	}
-	body := "HUB_USB=" + shq(usb) + "\n" + hubScript(action, args, data, "20261221_2300", vh)
+	body := "HUB_USB=" + shq(usb) + "\n" + hubScript(action, args, data, "20261221_2300", vh, "NBTevo_ID5_2403_Release Build 1")
 	cmd := exec.Command(sh, "-s")
 	cmd.Stdin = strings.NewReader(body)
 	out, _ := cmd.CombinedOutput()
@@ -52,7 +52,7 @@ func TestBackupRestoreRoundTrip(t *testing.T) {
 	}
 	l := runKsh(t, usb, "list", nil, nil, vh)
 	bk := l.tags("@@BK ")
-	if len(bk) != 1 || !strings.HasSuffix(bk[0], "|"+vh) {
+	if len(bk) != 1 || !strings.HasSuffix(bk[0], "|"+vh+"|NBTevo_ID5_2403_Release Build 1") {
 		t.Fatalf("list %v", bk)
 	}
 	name := strings.SplitN(bk[0], "|", 2)[0]
@@ -89,5 +89,24 @@ func TestVinFromBytes(t *testing.T) {
 	m := vinRe.FindAllString("\x00\x01WBA12345678901234\x00WBA12345678901234 WOI00000000000000", -1)
 	if len(m) != 2 || m[0] != "WBA12345678901234" {
 		t.Fatalf("%v", m)
+	}
+}
+
+func TestOtherFirmwareNotRestored(t *testing.T) {
+	if f := cleanFirmware("NBTevo_ID5_2403_Release  ID5|2403 Build 1\r\nmore\n"); f != "NBTevo_ID5_2403_Release ID5 2403 Build 1" {
+		t.Errorf("%q", f)
+	}
+	s := &server{vinHash: "h", fw: "B"}
+	s.bk.List = []hubBackup{{Name: "x", Complete: true, Car: "this", vin: "h", Firmware: "A", FwOther: true}}
+	if err := s.restorePreview("x"); err == nil || !strings.Contains(err.Error(), "다른 펌웨어") {
+		t.Error(err)
+	}
+	s.bk.List[0].Firmware = "" // not recorded
+	if err := s.restorePreview("x"); err == nil || !strings.Contains(err.Error(), "펌웨어 버전이 없는") {
+		t.Error(err)
+	}
+	s.bk.Plan, s.plans = "x", map[string]*restorePlan{"full": {}}
+	if err := s.restoreRun("full", "keep"); err == nil || !strings.Contains(err.Error(), "이 펌웨어") {
+		t.Error(err)
 	}
 }
