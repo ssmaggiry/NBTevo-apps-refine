@@ -31,6 +31,8 @@
   .pill.ok { background:rgba(47,191,113,.15); color:var(--ok); }
   .pill.err { background:rgba(239,83,80,.15); color:var(--err); }
   .hint { color:var(--dim); font-size:13px; margin-top:8px; }
+  .notes { display:grid; grid-template-columns:max-content 1fr; gap:8px 18px; margin:14px 0 0; line-height:1.55; }
+  .notes dt { color:var(--text); font-weight:600; } .notes dt.w { color:var(--warn); } .notes dd { margin:0; word-break:keep-all; }
   .app { border-top:1px solid var(--line); padding:14px 0; }
   .app:first-of-type { border-top:0; padding-top:4px; }
   .app .name { font-weight:700; }
@@ -146,7 +148,12 @@
 
     <div class="pane" id="pane-remove">
       <div id="apps-remove"></div>
-      <div class="hint">제거한 앱은 헤드유닛에 꽂은 USB에 백업하고, USB가 없으면 완전히 삭제합니다. CPA Refine은 앱의 제거 스크립트로 지우고, 사본은 헤드유닛의 carplay-advanced-backups에 둡니다(위 목록에는 안 나옴). <b>이 폴더는 직접 지우지 마세요.</b> 안의 originals에 순정 시스템 파일이 있고, CPA Refine을 삭제하거나 다시 설치할 때 씁니다. 끝나면 ③ 헤드유닛 재시작.</div>
+      <dl class="hint notes">
+        <dt>일반 앱</dt><dd>헤드유닛에 USB가 있으면 USB에 백업한 뒤 지웁니다.<br>USB가 없으면 완전히 삭제합니다.</dd>
+        <dt>CPA Refine</dt><dd>앱의 제거 스크립트로 지웁니다.<br>사본은 헤드유닛의 carplay-advanced-backups에 둡니다. (위 목록에는 안 나옴)</dd>
+        <dt class="w">주의</dt><dd><b>carplay-advanced-backups 폴더는 직접 지우지 마세요.</b><br>순정 시스템 파일(originals)이 있어 CPA Refine을 삭제하거나 다시 설치할 때 씁니다.</dd>
+        <dt>끝나면</dt><dd>③ 헤드유닛 재시작</dd>
+      </dl>
     </div>
 
     <div class="pane" id="pane-dev">
