@@ -130,7 +130,7 @@
         <label class="file"><input type="file" id="zip" accept=".zip"><span>zip 파일로 설치…</span></label>
         <span class="hint" style="margin:0">인터넷이 안 될 때: 미리 받아 둔 릴리즈 zip을 골라 설치</span>
       </div>
-      <div class="hint">설치하면 지금 설치된 폴더는 헤드유닛 PluginBackups에 보관합니다. 끝나면 ③ 헤드유닛 재시작.</div>
+      <div class="hint">업데이트하면 이전 앱은 헤드유닛에 꽂은 USB에 백업하고, USB가 없으면 삭제합니다. 끝나면 ③ 헤드유닛 재시작.</div>
     </div>
 
     <div class="pane" id="pane-download">
@@ -146,7 +146,7 @@
 
     <div class="pane" id="pane-remove">
       <div id="apps-remove"></div>
-      <div class="hint">제거한 앱은 헤드유닛 PluginBackups로 옮겨지고, [되살리기]로 되돌릴 수 있습니다. CPA Refine은 앱의 제거 스크립트로 지우고, 사본은 carplay-advanced-backups에 둡니다. 끝나면 ③ 헤드유닛 재시작.</div>
+      <div class="hint">제거한 앱은 헤드유닛에 꽂은 USB에 백업하고, USB가 없으면 완전히 삭제합니다. CPA Refine은 앱의 제거 스크립트로 지우고, 사본은 carplay-advanced-backups에 둡니다. 끝나면 ③ 헤드유닛 재시작.</div>
     </div>
 
     <div class="pane" id="pane-dev">
@@ -196,6 +196,9 @@ async function api(path, body, raw) {
   if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
   return j;
 }
+// where an app's previous folder will go: true = to the stick in the head unit, false = no stick, deleted; null = could not ask
+const huUsb = async () => { try { return (await api('hu-usb', {})).usb; } catch (e) { alert(e.message); return null; } };
+const NOBACK = '\n\n⚠ 지금 사용하는 인스톨러로는 다시 설치할 수 없습니다. 백업하려면 USB를 헤드유닛에 꽂은 뒤 다시 시도하세요.';
 const run = async (p, b, raw) => { try { await api(p, b, raw); } catch (e) { alert(e.message); } poll(); };
 
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
@@ -308,14 +311,16 @@ function renderApps() {
   // 1.4.0: the apps' folders kept in PluginBackups: bring one back, delete one, keep only the newest
   if (conn) {
     const bks = st.appBackups || [], dis = busy ? 'disabled' : '';
-    if (bks.length) rm += '<div class="box"><h3>백업된 앱</h3><div class="hint" style="margin:0">업데이트하거나 제거할 때 헤드유닛 PluginBackups에 보관한 앱 폴더입니다. 앱 목록에 없는 앱도 모두 나옵니다.</div>'
+    rm += `<div class="box"><div class="row"><h3 style="margin:0">백업된 앱</h3><span class="tag ${st.huUsb ? 'cur' : 'off'}" style="margin:0">헤드유닛 USB ${st.huUsb ? '꽂혀 있음' : '없음'}</span><span style="flex:1"></span><button class="sec sm" id="bkrefresh" ${dis}>다시 읽기</button></div>
+      <div class="hint" style="margin:0">헤드유닛에 꽂은 USB와 헤드유닛(PluginBackups)에 있는 이전 앱입니다. 앱 목록에 없는 앱도 모두 나옵니다.</div>`
+      + (bks.length ? '' : '<div class="hint">백업된 앱이 없습니다.</div>')
       + bks.map(a => {
-        const n = a.backups.length, id = esc(a.id);
-        const all = a.external ? '' : (a.installed ? (n > 1 ? `<button class="sec sm" data-bktidy="${id}" ${dis}>최신 1개만 남기기</button>` : '')
-          : `<button class="sec sm" data-purge="${id}" ${dis}>모두 삭제</button>`);
+        const n = a.backups.length, nh = a.backups.filter(b => !b.usb).length, id = esc(a.id);
+        const all = a.external ? '' : (a.installed ? (nh > 1 ? `<button class="sec sm" data-bktidy="${id}" ${dis}>헤드유닛에 최신 1개만 남기기</button>` : '')
+          : nh ? `<button class="sec sm" data-purge="${id}" ${dis}>헤드유닛에서 모두 삭제</button>` : '');
         return `<div class="bkapp"><div class="row"><b>${esc(a.name)}</b><span class="tag ${a.installed ? 'cur' : 'off'}" style="margin:0">${a.installed ? '지금 ' + instTxt(a.installed) : '헤드유닛에 없음'}</span>${a.unlisted ? '<span class="tag off" style="margin:0">목록에 없는 앱</span>' : ''}<span style="flex:1"></span>${all}</div>
-          <table class="bk"><tr><th>보관한 때</th><th>버전</th><th>보관한 이유</th><th></th></tr>`
-          + a.backups.map((b, i) => `<tr><td>${esc(b.when)}${i === 0 && n > 1 ? '<span class="tag new">최신</span>' : ''}</td><td>${b.version ? 'v' + esc(b.version) : '-'}</td><td>${esc(b.why)}</td>
+          <table class="bk"><tr><th>보관한 때</th><th>있는 곳</th><th>버전</th><th>보관한 이유</th><th></th></tr>`
+          + a.backups.map((b, i) => `<tr><td>${esc(b.when)}${i === 0 && n > 1 ? '<span class="tag new">최신</span>' : ''}</td><td>${b.usb ? 'USB' : '헤드유닛'}</td><td>${b.version ? 'v' + esc(b.version) : '-'}</td><td>${esc(b.why)}</td>
             <td style="text-align:right;white-space:nowrap">${b.restorable ? `<button class="sm" data-bkback="${id}" data-id="${esc(b.id)}" ${dis}>되살리기</button> ` : ''}<button class="danger sm" data-bkdel="${id}" data-id="${esc(b.id)}" ${dis}>삭제</button></td></tr>`).join('') + '</table>'
           + (a.external ? '<div class="hint" style="margin:0">인스톨러로 다시 설치할 수 없는 앱입니다. 삭제하면 되돌릴 수 없습니다.</div>' : '') + '</div>';
       }).join('') + '</div>';
@@ -327,12 +332,14 @@ function renderApps() {
   root.querySelectorAll('select[data-app]').forEach(s => s.onchange = () => { picked[s.dataset.app] = s.value; renderApps(); });
   const chosen = (id, scope) => { const a = st.apps.find(x => x.id === id), k = $(scope).querySelector(`select[data-app="${id}"]`).value; return [a, a.versions.find(v => v.key === k)]; };
   const warn = v => v.unverified ? '\n\n⚠ 아직 확인(IDEmu·실차)하지 않은 빌드입니다.' : '';
-  root.querySelectorAll('[data-install]').forEach(b => b.onclick = () => {
+  root.querySelectorAll('[data-install]').forEach(b => b.onclick = async () => {
     const [a, v] = chosen(b.dataset.install, 'apps-install');
-    if (!confirm(`${a.name} v${v.version} (${v.label}) 을(를) 헤드유닛에 설치할까요?\n지금 설치된 폴더는 헤드유닛 PluginBackups에 보관됩니다.` + warn(v))) return;
+    const usb = a.scriptInstall ? false : await huUsb(); // CPA Refine: its own script keeps its copies
+    if (usb === null) return;
+    if (!confirm(`${a.name} v${v.version} (${v.label}) 을(를) 헤드유닛에 설치할까요?` + (a.installed && !a.scriptInstall ? '\n\n' + (usb ? '지금 설치된 앱은 헤드유닛에 꽂은 USB에 백업합니다.' : '헤드유닛에 USB가 없어 지금 설치된 앱은 백업하지 않고 삭제합니다.') : '') + warn(v))) return;
     let tidy = false;
-    if ((a.replaces || []).length) tidy = confirm(`${a.name}이(가) ${a.replaces.join('·')}을(를) 대신합니다.\n설치하면서 ${a.replaces.join('·')}을(를) 정리할까요?\n\n[확인] 정리 (PluginBackups로 옮김, 나중에 되살릴 수 있음)\n[취소] 그대로 둠`);
-    run('install', { App: a.id, Key: v.key, Tidy: tidy });
+    if ((a.replaces || []).length) tidy = confirm(`${a.name}이(가) ${a.replaces.join('·')}을(를) 대신합니다.\n설치하면서 ${a.replaces.join('·')}을(를) 정리할까요?\n\n[확인] 정리 (${usb ? 'USB에 백업하고 지움' : '완전히 삭제'})\n[취소] 그대로 둠` + (usb ? '' : NOBACK));
+    run('install', { App: a.id, Key: v.key, Tidy: tidy, USB: usb });
   });
   root.querySelectorAll('[data-save]').forEach(b => b.onclick = () => {
     const [a, v] = chosen(b.dataset.save, 'apps-download');
@@ -345,37 +352,42 @@ function renderApps() {
   });
   root.querySelectorAll('[data-keepcfg]').forEach(c => c.onchange = () => { keepCfg[c.dataset.keepcfg] = c.checked; });
   const bkOf = el => { const a = st.appBackups.find(x => x.id === (el.dataset.bkback || el.dataset.bkdel)); return [a, a.backups.find(x => x.id === el.dataset.id)]; };
-  const bkName = b => `${b.when}${b.version ? ' · v' + b.version : ''} (${b.why})`;
-  root.querySelectorAll('[data-bkback]').forEach(el => el.onclick = () => {
+  const bkName = b => `${b.usb ? 'USB' : '헤드유닛'} · ${b.when}${b.version ? ' · v' + b.version : ''} (${b.why})`;
+  $('bkrefresh') && ($('bkrefresh').onclick = () => run('app-backup', { Do: 'refresh' }));
+  root.querySelectorAll('[data-bkback]').forEach(el => el.onclick = async () => {
+    const usb = await huUsb();
+    if (usb === null) return;
     const [a, b] = bkOf(el), by = (a.plugins || []).map(p => takenBy[p]).find(Boolean);
-    if (confirm(`${a.name} 백업을 되살릴까요?\n${bkName(b)}\n\n` + (a.installed ? '지금 설치된 앱은 PluginBackups에 보관하고 바꿉니다.' : '앱을 원래 자리로 옮깁니다.')
-      + (by ? `\n\n⚠ 지금 ${by}이(가) 이 앱을 대신하고 있습니다. 둘 다 있으면 겹칠 수 있습니다.` : '') + '\n끝나면 헤드유닛을 재시작해야 적용됩니다.')) run('app-backup', { Do: 'restore', App: a.id, ID: b.id });
+    if (confirm(`${a.name} 백업을 되살릴까요?\n${bkName(b)}\n\n` + (a.installed ? (usb ? '지금 설치된 앱은 USB에 백업하고 바꿉니다.' : '헤드유닛에 USB가 없어 지금 설치된 앱은 백업하지 않고 삭제합니다.' + (a.external ? NOBACK : '')) : '앱을 원래 자리에 넣습니다.')
+      + (by ? `\n\n⚠ 지금 ${by}이(가) 이 앱을 대신하고 있습니다. 둘 다 있으면 겹칠 수 있습니다.` : '') + '\n끝나면 헤드유닛을 재시작해야 적용됩니다.')) run('app-backup', { Do: 'restore', App: a.id, ID: b.id, USB: usb });
   });
   root.querySelectorAll('[data-bkdel]').forEach(el => el.onclick = () => {
     const [a, b] = bkOf(el);
-    if (confirm(`${a.name} 백업을 삭제할까요?\n${bkName(b)}\n\n삭제하면 되돌릴 수 없습니다.` + (a.external ? '\n⚠ 이 앱은 인스톨러로 다시 설치할 수 없습니다.' : ''))) run('app-backup', { Do: 'delete', App: a.id, ID: b.id });
+    if (confirm(`${a.name} 백업을 삭제할까요?\n${bkName(b)}\n\n삭제하면 되돌릴 수 없습니다.` + (a.external ? '\n⚠ 지금 사용하는 인스톨러로는 다시 설치할 수 없습니다.' : ''))) run('app-backup', { Do: 'delete', App: a.id, ID: b.id });
   });
   root.querySelectorAll('[data-bktidy]').forEach(el => el.onclick = () => {
-    const a = st.appBackups.find(x => x.id === el.dataset.bktidy);
-    if (confirm(`${a.name} 백업을 최신 1개만 남길까요?\n\n남김: ${bkName(a.backups[0])}\n삭제:\n${a.backups.slice(1).map(bkName).join('\n')}\n\n삭제하면 되돌릴 수 없습니다.`)) run('app-backup', { Do: 'tidy', App: a.id, ID: a.backups[0].id });
+    const a = st.appBackups.find(x => x.id === el.dataset.bktidy), hu = a.backups.filter(b => !b.usb);
+    if (confirm(`${a.name} 백업을 헤드유닛에는 최신 1개만 남길까요?\n\n남김: ${bkName(hu[0])}\n삭제:\n${hu.slice(1).map(bkName).join('\n')}\n\n삭제하면 되돌릴 수 없습니다.`)) run('app-backup', { Do: 'tidy', App: a.id, ID: hu[0].id });
   });
   root.querySelectorAll('[data-purge]').forEach(el => el.onclick = () => {
-    const a = st.appBackups.find(x => x.id === el.dataset.purge);
-    if (confirm(`${a.name} 백업 ${a.backups.length}개를 모두 삭제할까요?\n${a.backups.map(bkName).join('\n')}\n\n삭제하면 되돌릴 수 없습니다.`)) run('purge', { App: a.id });
+    const a = st.appBackups.find(x => x.id === el.dataset.purge), hu = a.backups.filter(b => !b.usb);
+    if (confirm(`헤드유닛에 있는 ${a.name} 백업 ${hu.length}개를 모두 삭제할까요?\n${hu.map(bkName).join('\n')}\n\n삭제하면 되돌릴 수 없습니다.`)) run('purge', { App: a.id });
   });
-  root.querySelectorAll('[data-remove]').forEach(b => b.onclick = () => {
+  root.querySelectorAll('[data-remove]').forEach(b => b.onclick = async () => {
     const a = st.apps.find(x => x.id === b.dataset.remove);
     if (a.scriptInstall) {
       const keep = !!keepCfg[a.id];
       if (confirm(`${a.name}${a.installed === '?' ? '' : ' v' + a.installed} 을(를) 제거할까요?\n\n· 길 안내, HUD 위젯, 안심주행 안내음이 모두 빠지고 순정 상태로 돌아갑니다.\n· 설정: ${keep ? '남겨 둡니다 (다시 설치하면 이어서 씀)' : '함께 지웁니다'}\n· 지운 앱${keep ? '' : '과 설정'}의 사본은 헤드유닛에 보관합니다.\n· 중간에 실패하면 원래대로 되돌립니다.\n\n주차 상태에서 시동을 유지하고, 끝날 때까지 케이블을 빼지 마세요.`)) run('uninstall', { App: a.id, KeepConfig: keep });
       return;
     }
-    const w = a.warn ? `\n\n⚠ ${a.warn}\n\n그래도 삭제하시겠습니까?` : '';
-    if (!confirm(`${a.name} 을(를) 제거할까요?\n폴더는 지우지 않고 헤드유닛 PluginBackups로 옮깁니다.` + w)) return;
+    const usb = await huUsb();
+    if (usb === null) return;
+    const w = a.warn ? `\n\n⚠ ${a.warn}` : ''; // one question only, also for apps that cannot be installed again
+    if (!confirm(`${a.name} 을(를) 제거할까요?\n\n` + (usb ? '헤드유닛에 꽂은 USB에 백업한 뒤 지웁니다.' : '헤드유닛에 USB가 없어 백업하지 않고 완전히 삭제합니다.' + (a.external ? NOBACK : '')) + w)) return;
     let restore = false;
     const all = a.allReplaces || [];
     if (all.length) restore = confirm(`보관해 둔 ${all.join('·')}을(를) 되살릴까요?\n\n[확인] 되살림  [취소] 되살리지 않음`);
-    run('uninstall', { App: a.id, Restore: restore });
+    run('uninstall', { App: a.id, Restore: restore, USB: usb });
   });
 }
 
@@ -494,7 +506,7 @@ async function poll() {
   if (dv.on) { dp.className = 'pill ' + (dv.err ? 'err' : 'ok'); dp.textContent = dv.repo + ' · zip ' + dv.files + ' · 빌드 ' + dv.builds; if (!$('devrepo').value) $('devrepo').value = dv.repo; }
   else { dp.className = 'pill'; dp.textContent = '사용 안 함'; }
   $('devsave').disabled = !!st.busy;
-  const key = JSON.stringify([st.apps, st.appBackups, st.busy, st.connected, st.online, drv.length]);
+  const key = JSON.stringify([st.apps, st.appBackups, st.huUsb, st.busy, st.connected, st.online, drv.length]);
   if (key !== lastKey && document.activeElement.tagName !== 'SELECT') { lastKey = key; renderApps(); }
   const bk = st.backup || {}, bkey = JSON.stringify([bk.read, bk.usb, bk.freeGB, bk.list, bk.trash, bk.plan, bk.plans, bk.recheck, st.busy, st.connected, (st.dev || {}).on]);
   if (bkey !== bkKey && document.activeElement.id !== 'bkyes' && document.activeElement.tagName !== 'SELECT') { bkKey = bkey; renderBackup(); }
@@ -523,8 +535,10 @@ $('quit').onclick = async () => { if (st && st.busy) { alert('작업이 끝난 �
 $('zip').onchange = async e => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f) return;
-  if (!confirm(f.name + ' 을(를) 설치할까요?')) return;
-  run('install-zip?name=' + encodeURIComponent(f.name), await f.arrayBuffer(), true);
+  const usb = await huUsb();
+  if (usb === null) return;
+  if (!confirm(f.name + ' 을(를) 설치할까요?\n\n이미 설치된 앱이면 이전 앱은 ' + (usb ? 'USB에 백업합니다.' : '백업하지 않고 삭제합니다 (헤드유닛에 USB 없음).'))) return;
+  run('install-zip?usb=' + (usb ? 1 : 0) + '&name=' + encodeURIComponent(f.name), await f.arrayBuffer(), true);
 };
 
 poll(); setInterval(poll, 1000);

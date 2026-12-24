@@ -1,6 +1,6 @@
 package main
 
-// Removal clean-up (installer 1.4.0). [제거] moves an app's folders to PluginBackups so they can come back; once the app
+// Removal clean-up (installer 1.4.0). Older installers and the apps' own updates left folders in PluginBackups; once the app
 // is confirmed gone from the head unit, its backups there (<plugin>-<date>..., made by removal, installs and the apps'
 // own USB updates) can be deleted from the remove tab. Only the app's own plugin folders are touched, never the
 // "replaces" folders (BoostDeck, ShiftDeck ...) that removal can bring back. CPA Refine is never cleaned here: its backups are

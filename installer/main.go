@@ -65,6 +65,7 @@ type server struct {
 	bk         backupState             // 1.4.0: head unit backup tab
 	plans      map[string]*restorePlan // restore plans for s.bk.Plan ("full", "pair")
 	appBackups []backupGroup           // 1.4.0: PluginBackups (appbackups.go)
+	huUSB      string                  // the USB stick in the head unit when it was last read, "" = none
 	vinHash    string                  // hash of the connected car's VIN (backup.go), "" = unknown
 }
 
@@ -213,9 +214,10 @@ func (s *server) readInstalled() {
 		}
 		m[a.ID] = v
 	}
-	bk := s.readAppBackups(apps, m)
+	usb, _ := s.findUSB()
+	bk := s.readAppBackups(apps, m, usb)
 	s.mu.Lock()
-	s.installed, s.present, s.appBackups = m, pr, bk
+	s.installed, s.present, s.appBackups, s.huUSB = m, pr, bk, usb
 	s.mu.Unlock()
 }
 
@@ -251,7 +253,8 @@ func (s *server) appByID(id string) (App, bool) {
 
 // ---- install / uninstall ----
 
-func (s *server) install(a App, p *Package, tidy bool) error {
+// wantUSB: the user was told that the old folder goes to the USB stick in the head unit (usbkeep.go)
+func (s *server) install(a App, p *Package, tidy, wantUSB bool) error {
 	h := &s.hu
 	ts := time.Now().In(kst).Format("20060102-150405")
 	bdir := a.backupDir()
@@ -263,6 +266,9 @@ func (s *server) install(a App, p *Package, tidy bool) error {
 	}
 	if !h.DirExists(a.PluginsDir) {
 		return fmt.Errorf("헤드유닛에 %s 폴더가 없음 — 이 앱을 설치할 수 있는 헤드유닛인지 확인하세요", a.PluginsDir)
+	}
+	if err := s.checkUSB(wantUSB); err != nil {
+		return err
 	}
 	s.info("1/4 준비: 임시 폴더 %s", stage)
 	if err := h.ok(`mkdir -p "` + bdir + `" && rm -rf "` + stage + `" && mkdir -p "` + stage + `"`); err != nil {
@@ -293,7 +299,7 @@ func (s *server) install(a App, p *Package, tidy bool) error {
 			}
 		}
 	}
-	s.info("3/4 교체: 기존 폴더는 %s 에 보관", bdir)
+	s.info("3/4 교체: 끝날 때까지 기존 폴더는 %s 에 둠", bdir)
 	type done struct{ pl, bak string }
 	var swapped []done
 	undo := func() {
@@ -334,6 +340,12 @@ func (s *server) install(a App, p *Package, tidy bool) error {
 	if p.Version != "" && got != p.Version {
 		return fmt.Errorf("설치 후 버전이 %q로 읽힘 (기대: %s)", got, p.Version)
 	}
+	var old []string
+	for _, d := range swapped {
+		if d.bak != "" {
+			old = append(old, d.bak)
+		}
+	}
 	if tidy {
 		for _, r := range a.Replaces {
 			cur := a.PluginsDir + "/" + r
@@ -345,22 +357,27 @@ func (s *server) install(a App, p *Package, tidy bool) error {
 				s.logf("err", "%s 정리 실패 (그대로 둠): %v", r, err)
 				continue
 			}
-			s.info("%s 정리: %s → %s (되살릴 수 있음)", r, cur, bak)
+			s.info("%s 정리: %s → %s", r, cur, bak)
+			old = append(old, bak)
 		}
 	}
+	s.putAway(old, wantUSB)
 	s.readInstalled()
 	s.logf("ok", "%s v%s 설치 완료 — [헤드유닛 재시작]을 눌러야 적용됩니다", a.Name, got)
 	return nil
 }
 
-func (s *server) uninstall(a App, restore bool) error {
+func (s *server) uninstall(a App, restore, wantUSB bool) error {
 	h := &s.hu
 	if !a.canRemove() {
 		return fmt.Errorf("%s 은(는) 인스톨러에서 제거할 수 없음", a.Name)
 	}
 	ts := time.Now().In(kst).Format("20060102-150405")
 	bdir := a.backupDir()
-	n := 0
+	if err := s.checkUSB(wantUSB); err != nil {
+		return err
+	}
+	var old []string
 	for _, pl := range a.Plugins {
 		cur := a.PluginsDir + "/" + pl
 		if !h.DirExists(cur) {
@@ -368,30 +385,31 @@ func (s *server) uninstall(a App, restore bool) error {
 		}
 		bak := bdir + "/" + pl + "-" + ts + "-removed"
 		if err := h.ok(`mkdir -p "` + bdir + `" && mv "` + cur + `" "` + bak + `"`); err != nil {
+			s.readInstalled()
 			return fmt.Errorf("%s 제거 실패: %v", pl, err)
 		}
-		s.info("%s → %s 로 옮김 (필요하면 되살릴 수 있음)", cur, bak)
-		n++
+		s.info("제거: %s", cur)
+		old = append(old, bak)
 	}
+	n := len(old)
 	if restore && n > 0 {
+		s.readInstalled() // the backups, on the head unit and on the stick
 		for _, r := range a.Replaces {
 			cur := a.PluginsDir + "/" + r
 			if !safeName.MatchString(r) || h.DirExists(cur) {
 				continue
 			}
-			out, _ := h.sh(`ls -d "`+bdir+`/`+r+`-"2* 2>/dev/null | sort | tail -1`, nil)
-			bak := strings.TrimSpace(out)
-			if bak == "" || !safePath(bak) {
+			g, b := s.newestBackup(r)
+			if b == nil {
 				s.logf("err", "%s: 보관된 폴더가 없어 되살리지 못함", r)
 				continue
 			}
-			if err := h.ok(`mv "` + bak + `" "` + cur + `"`); err != nil {
-				s.logf("err", "%s 되살리기 실패: %v", r, err)
-				continue
+			if err := s.restoreAppBackup(g, b, wantUSB); err != nil {
+				s.logf("err", "%v", err)
 			}
-			s.info("%s 되살림: %s → %s", r, bak, cur)
 		}
 	}
+	s.putAway(old, wantUSB)
 	s.readInstalled()
 	if n == 0 {
 		s.logf("ok", "%s: 설치되어 있지 않음", a.Name)
@@ -460,7 +478,7 @@ func (s *server) state() map[string]any {
 	}
 	return map[string]any{
 		"version": Version, "label": Label, "busy": s.busy, "log": s.log, "connected": connected, "node": node,
-		"via": strings.TrimSpace(s.hu.on), "host": s.host, "needPassword": s.needPw, "apps": apps, "appBackups": s.appBackups,
+		"via": strings.TrimSpace(s.hu.on), "host": s.host, "needPassword": s.needPw, "apps": apps, "appBackups": s.appBackups, "huUsb": s.huUSB != "",
 		"online": s.online, "releaseError": s.relErr, "update": s.newerInstaller(),
 		"dev":    map[string]any{"on": devOn, "repo": s.devRepo, "err": s.dev.Err, "files": len(s.dev.Files), "builds": len(s.dev.Artifacts)},
 		"drives": s.drives, "saveRoot": saveRoot(), "backup": s.backupView(),
@@ -574,8 +592,8 @@ func (s *server) routes() http.Handler {
 
 	mux.HandleFunc("/api/install", func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
-			App, Key string
-			Tidy     bool
+			App, Key  string
+			Tidy, USB bool
 		}
 		json.NewDecoder(r.Body).Decode(&req)
 		a, ok := s.appByID(req.App)
@@ -608,7 +626,7 @@ func (s *server) routes() http.Handler {
 			if a.scriptInstall() {
 				return s.installScript(a, p)
 			}
-			return s.install(a, p, req.Tidy)
+			return s.install(a, p, req.Tidy, req.USB)
 		})
 		if err != nil {
 			httpErr(w, err)
@@ -623,7 +641,7 @@ func (s *server) routes() http.Handler {
 			httpErr(w, err)
 			return
 		}
-		name := r.URL.Query().Get("name")
+		name, wantUSB := r.URL.Query().Get("name"), r.URL.Query().Get("usb") == "1"
 		err = s.start("zip 설치", func() error {
 			if !s.hu.Connected() {
 				return errors.New("먼저 헤드유닛에 연결하세요")
@@ -643,7 +661,7 @@ func (s *server) routes() http.Handler {
 			if a.scriptInstall() {
 				return s.installScript(*a, p)
 			}
-			return s.install(*a, p, false)
+			return s.install(*a, p, false, wantUSB)
 		})
 		if err != nil {
 			httpErr(w, err)
@@ -799,6 +817,7 @@ func (s *server) routes() http.Handler {
 		var req struct {
 			App        string
 			Restore    bool
+			USB        bool
 			KeepConfig bool // CPA Refine: leave its settings folder
 		}
 		json.NewDecoder(r.Body).Decode(&req)
@@ -819,7 +838,7 @@ func (s *server) routes() http.Handler {
 			if a.scriptInstall() {
 				return s.uninstallScript(a, req.KeepConfig)
 			}
-			return s.uninstall(a, req.Restore)
+			return s.uninstall(a, req.Restore, req.USB)
 		})
 		if err != nil {
 			httpErr(w, err)
@@ -828,15 +847,32 @@ func (s *server) routes() http.Handler {
 		writeJSON(w, map[string]bool{"ok": true})
 	})
 
+	// asked by the page right before a question that says where the old folder goes
+	mux.HandleFunc("/api/hu-usb", func(w http.ResponseWriter, r *http.Request) {
+		if !s.hu.Connected() {
+			httpErr(w, errors.New("먼저 헤드유닛에 연결하세요"))
+			return
+		}
+		usb, err := s.findUSB()
+		if err != nil {
+			httpErr(w, err)
+			return
+		}
+		writeJSON(w, map[string]bool{"usb": usb != ""})
+	})
+
 	mux.HandleFunc("/api/app-backup", func(w http.ResponseWriter, r *http.Request) {
-		var req struct{ Do, App, ID string }
+		var req struct {
+			Do, App, ID string
+			USB         bool
+		}
 		json.NewDecoder(r.Body).Decode(&req)
-		name := map[string]string{"restore": "백업 되살리기", "delete": "백업 삭제", "tidy": "백업 정리"}[req.Do]
+		name := map[string]string{"restore": "백업 되살리기", "delete": "백업 삭제", "tidy": "백업 정리", "refresh": "백업 다시 읽기"}[req.Do]
 		if name == "" {
 			httpErr(w, errors.New("알 수 없는 작업"))
 			return
 		}
-		if err := s.start(name, func() error { return s.appBackupJob(req.Do, req.App, req.ID) }); err != nil {
+		if err := s.start(name, func() error { return s.appBackupJob(req.Do, req.App, req.ID, req.USB) }); err != nil {
 			httpErr(w, err)
 			return
 		}

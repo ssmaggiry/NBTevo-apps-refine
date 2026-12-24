@@ -77,7 +77,7 @@ func TestAppBackupList(t *testing.T) {
 		t.Errorf("%+v", w)
 	}
 	for _, id := range []string{"dir:CarPlayMenu", "dir:ID5_backup_1212"} {
-		if g := s.group(id); g.Backups[0].Restorable || s.appBackupJob("restore", id, g.Backups[0].ID) == nil {
+		if g := s.group(id); g.Backups[0].Restorable || s.appBackupJob("restore", id, g.Backups[0].ID, false) == nil {
 			t.Errorf("%s must not be restorable", id)
 		}
 	}
@@ -85,7 +85,7 @@ func TestAppBackupList(t *testing.T) {
 
 func TestAppBackupRestore(t *testing.T) {
 	s, root := backupUnit(t)
-	if err := s.appBackupJob("restore", "taxi-meter", "20261222-174000"); err != nil { // over an installed version
+	if err := s.appBackupJob("restore", "taxi-meter", "20261222-174000", false); err != nil { // over an installed version
 		t.Fatal(err)
 	}
 	g := s.group("taxi-meter")
@@ -93,7 +93,7 @@ func TestAppBackupRestore(t *testing.T) {
 		t.Errorf("%+v", g)
 	}
 	for _, c := range [][2]string{{"x-boostdeck", "BoostDeck"}, {"dir:WarmDeck", "WarmDeck"}, {"mhd-suite-refine", "MhdMaps"}} {
-		if err := s.appBackupJob("restore", c[0], s.group(c[0]).Backups[0].ID); err != nil || !exists(root, tPlugins+"/"+c[1]+"/"+c[1]+".manifest") {
+		if err := s.appBackupJob("restore", c[0], s.group(c[0]).Backups[0].ID, false); err != nil || !exists(root, tPlugins+"/"+c[1]+"/"+c[1]+".manifest") {
 			t.Errorf("%s: %v", c[0], err)
 		}
 		if s.group(c[0]) != nil {
@@ -105,7 +105,7 @@ func TestAppBackupRestore(t *testing.T) {
 func TestAppBackupRestoreUndo(t *testing.T) {
 	s, root := backupUnit(t)
 	os.WriteFile(filepath.Join(root, "fail_restore"), nil, 0o644) // the second move (backup -> Plugins) fails
-	err := s.appBackupJob("restore", "taxi-meter", "20261222-174000")
+	err := s.appBackupJob("restore", "taxi-meter", "20261222-174000", false)
 	if err == nil || !strings.Contains(err.Error(), "원래대로 되돌림") {
 		t.Fatal(err)
 	}
@@ -124,21 +124,21 @@ func TestAppBackupDeleteAndTidy(t *testing.T) {
 		{"delete", "dir:..", ".."},
 		{"wipe", "taxi-meter", "20261222-174000"},
 	} {
-		if s.appBackupJob(bad[0], bad[1], bad[2]) == nil {
+		if s.appBackupJob(bad[0], bad[1], bad[2], false) == nil {
 			t.Errorf("accepted %v", bad)
 		}
 	}
 	if len(s.appBackups) != 6 || len(s.group("taxi-meter").Backups) != 3 {
 		t.Fatal("something was deleted")
 	}
-	if err := s.appBackupJob("tidy", "taxi-meter", "20261223-210500"); err != nil {
+	if err := s.appBackupJob("tidy", "taxi-meter", "20261223-210500", false); err != nil {
 		t.Fatal(err)
 	}
 	if g := s.group("taxi-meter"); len(g.Backups) != 1 || g.Backups[0].Version != "1.8.1" || g.Installed != "1.8.2" {
 		t.Errorf("%+v", g)
 	}
 	for _, id := range []string{"x-boostdeck", "dir:WarmDeck", "dir:ID5_backup_1212"} {
-		if err := s.appBackupJob("delete", id, s.group(id).Backups[0].ID); err != nil || s.group(id) != nil {
+		if err := s.appBackupJob("delete", id, s.group(id).Backups[0].ID, false); err != nil || s.group(id) != nil {
 			t.Errorf("%s: %v", id, err)
 		}
 	}

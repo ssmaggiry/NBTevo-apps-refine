@@ -199,7 +199,8 @@ func TestServeFakeHU(t *testing.T) {
 	}
 	_, _, root, _ := installedCPA(t, addr)
 	for dir, v := range map[string]string{"Plugins/TaxiMeter": "1.8.2", "PluginBackups/TaxiMeter-20261223-210500": "1.8.1",
-		"PluginBackups/TaxiMeter-20261222-174000": "1.8.0", "PluginBackups/WarmDeck-20261220-113200": "1.0"} { // for the remove tab's list
+		"PluginBackups/TaxiMeter-20261222-174000": "1.8.0", "PluginBackups/WarmDeck-20261220-113200": "1.0",
+		"Plugins/BoostDeck": "", "../../../../../../mnt/umass00100t12/hu-app-backup/MhdMaps-20261224-201200-removed": "1.5.5"} { // for the remove tab's list
 		d := filepath.Join(root, "fs/sda1/opt/hmi/data/ID5", dir)
 		os.MkdirAll(d, 0o755)
 		os.WriteFile(filepath.Join(d, "x.manifest"), []byte("x"), 0o644)
