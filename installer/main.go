@@ -22,6 +22,9 @@ import (
 
 var Version = "1.3.0" // the installer's own version (release tag installer-v<version>)
 
+// Label follows the version on the screen only; tags, file names and every version comparison use Version alone.
+const Label = "_build by burrow"
+
 //go:embed web
 var webFS embed.FS
 
@@ -459,7 +462,7 @@ func (s *server) state() map[string]any {
 		node = s.hu.node
 	}
 	return map[string]any{
-		"version": Version, "busy": s.busy, "log": s.log, "connected": connected, "node": node,
+		"version": Version, "label": Label, "busy": s.busy, "log": s.log, "connected": connected, "node": node,
 		"via": strings.TrimSpace(s.hu.on), "host": s.host, "needPassword": s.needPw, "apps": apps,
 		"online": s.online, "releaseError": s.relErr, "update": upd,
 		"dev":    map[string]any{"on": devOn, "repo": s.devRepo, "err": s.dev.Err, "files": len(s.dev.Files), "builds": len(s.dev.Artifacts)},
@@ -870,7 +873,7 @@ func main() {
 	noBrowser := flag.Bool("no-browser", false, "do not open the browser")
 	flag.Parse()
 
-	fmt.Printf("NBTevo Apps Installer v%s\n", Version)
+	fmt.Printf("NBTevo Apps Installer v%s%s\n", Version, Label)
 	s := &server{}
 	s.loadCfg()
 	s.refreshReleases(false)

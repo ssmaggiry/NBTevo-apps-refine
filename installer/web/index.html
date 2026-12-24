@@ -305,7 +305,7 @@ function cmp(a, b) {
 let lastKey = '';
 async function poll() {
   try { st = await api('state'); } catch (e) { $('busy').textContent = '프로그램이 종료되었습니다'; return; }
-  $('ver').textContent = 'v' + st.version;
+  $('ver').textContent = 'v' + st.version + (st.label || '');
   $('busy').textContent = st.busy ? st.busy + ' 중…' : '';
   const c = $('conn');
   if (st.connected) { c.className = 'pill ok'; c.textContent = '연결됨 · ' + st.node + (st.via ? ' → hu-omap' : ''); }
