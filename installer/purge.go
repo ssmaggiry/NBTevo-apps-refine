@@ -3,7 +3,8 @@ package main
 // Removal clean-up (installer 1.4.0). [제거] moves an app's folders to PluginBackups so they can come back; once the app
 // is confirmed gone from the head unit, its backups there (<plugin>-<date>..., made by removal, installs and the apps'
 // own USB updates) can be deleted from the remove tab. Only the app's own plugin folders are touched, never the
-// "replaces" folders (BoostDeck, ShiftDeck ...) that removal can bring back.
+// "replaces" folders (BoostDeck, ShiftDeck ...) that removal can bring back. CPA Refine is never cleaned here: its backups are
+// in carplay-advanced-backups, managed by its own script, and "originals" there is needed by later installs and removals.
 
 import (
 	"errors"
@@ -35,7 +36,7 @@ func (s *server) backupsOf(a App) []string {
 func (s *server) readLeftovers(apps []App, installed map[string]string) map[string][]string {
 	m := map[string][]string{}
 	for _, a := range apps {
-		if a.External || !a.canRemove() || installed[a.ID] != "" {
+		if a.External || a.scriptInstall() || !a.canRemove() || installed[a.ID] != "" {
 			continue
 		}
 		if b := s.backupsOf(a); len(b) > 0 {
@@ -49,7 +50,7 @@ func (s *server) readLeftovers(apps []App, installed map[string]string) map[stri
 }
 
 func (s *server) purgeBackups(a App) error {
-	if a.External || !a.canRemove() {
+	if a.External || a.scriptInstall() || !a.canRemove() {
 		return fmt.Errorf("%s 은(는) 인스톨러에서 정리할 수 없음", a.Name)
 	}
 	// 1. the app must really be gone

@@ -64,6 +64,11 @@
   .tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin:0 0 14px; }
   .tabs button { background:none; color:var(--dim); border-radius:8px 8px 0 0; padding:9px 18px; border-bottom:2px solid transparent; }
   .tabs button.on { color:var(--text); border-bottom-color:var(--acc); }
+  .areas { display:inline-flex; gap:4px; background:#0f1318; border:1px solid var(--line); border-radius:10px; padding:3px; }
+  .areas button { background:none; color:var(--dim); padding:6px 18px; font-size:16px; }
+  .areas button.on { background:#2a3039; color:var(--text); }
+  .appsonly { display:inline-flex; gap:8px; align-items:center; }
+  .area { display:none; } .area.on { display:block; }
   .pane { display:none; } .pane.on { display:block; }
   label.file { display:inline-block; }
   label.file input { display:none; }
@@ -95,17 +100,20 @@
   </section>
 
   <section>
-    <h2><span class="n">2</span>앱 관리
+    <h2><span class="n">2</span>
+      <span class="areas"><button data-area="apps">앱 관리</button><button data-area="backup">백업·복원</button></span>
       <span class="sp" style="flex:1"></span>
+      <span class="appsonly">
       <span class="pill" id="online"></span>
       <label class="hint" style="margin:0;font-weight:normal"><input type="checkbox" id="showbuilds"> 빌드(미검증) 보기</label>
       <button class="sec" id="refresh">새로고침</button>
+      </span>
     </h2>
+    <div class="area" id="area-apps">
     <div class="tabs">
       <button data-tab="install">설치</button>
       <button data-tab="download">다운로드</button>
       <button data-tab="remove">제거</button>
-      <button data-tab="backup">백업</button>
       <button data-tab="dev">개발 저장소</button>
     </div>
 
@@ -131,12 +139,7 @@
 
     <div class="pane" id="pane-remove">
       <div id="apps-remove"></div>
-      <div class="hint">제거는 폴더를 지우지 않고 헤드유닛 PluginBackups로 옮깁니다(되살릴 수 있음). 끝나면 ③ 헤드유닛 재시작.</div>
-    </div>
-
-    <div class="pane" id="pane-backup">
-      <div id="bk"></div>
-      <div class="hint">헤드유닛에 꽂은 USB(FAT32·exFAT)의 <b>hu-back</b> 폴더에 <b>/fs/sda1/opt</b> 전체(코딩·FSC, 페어링, 앱)를 복사하고, 파일마다 원본과 대조합니다. 비교·복원 보고서는 PC의 [PC 저장 폴더]/HU 백업 보고서에 저장합니다.</div>
+      <div class="hint">제거는 폴더를 지우지 않고 헤드유닛 PluginBackups로 옮깁니다(되살릴 수 있음). CPA Refine은 앱의 제거 스크립트로 지우고, 사본은 carplay-advanced-backups에 둡니다. 끝나면 ③ 헤드유닛 재시작.</div>
     </div>
 
     <div class="pane" id="pane-dev">
@@ -148,6 +151,12 @@
         <button class="sec" id="devclear">토큰 지우기</button>
       </div>
       <div class="hint">읽기 전용 토큰을 넣으면 개발 저장소의 확인된 zip(releases 폴더)과 GitHub Actions 빌드(미검증)도 버전 목록에 나옵니다. 토큰은 이 PC의 이 Windows 사용자만 풀 수 있게 암호화해 저장합니다.</div>
+    </div>
+    </div>
+
+    <div class="area" id="area-backup">
+      <div id="bk"></div>
+      <div class="hint">헤드유닛에 꽂은 USB(FAT32·exFAT)의 <b>hu-back</b> 폴더에 <b>/fs/sda1/opt</b> 전체(코딩·FSC, 페어링, 앱)를 복사하고, 파일마다 원본과 대조합니다. 비교·복원 보고서는 PC의 [PC 저장 폴더]/HU 백업 보고서에 저장합니다.</div>
     </div>
   </section>
 
@@ -169,7 +178,7 @@
 
 <script>
 const $ = id => document.getElementById(id);
-let st = null, logN = 0, picked = {}, showBuilds = false;
+let st = null, logN = 0, picked = {}, keepCfg = {}, showBuilds = false;
 $('showbuilds').onchange = e => { showBuilds = e.target.checked; renderApps(); };
 
 async function api(path, body, raw) {
@@ -192,7 +201,16 @@ function setTab(t) {
   document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === 'pane-' + t));
 }
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
-setTab(tab);
+setTab($('pane-' + tab) ? tab : 'install');
+// 1.4.0: section 2 is two areas side by side, app management and backup/restore
+function setArea(a) {
+  try { localStorage.setItem('nbti-area', a); } catch (e) {}
+  document.querySelectorAll('.areas button').forEach(b => b.classList.toggle('on', b.dataset.area === a));
+  document.querySelectorAll('.area').forEach(p => p.classList.toggle('on', p.id === 'area-' + a));
+  document.querySelector('.appsonly').style.display = a === 'apps' ? '' : 'none';
+}
+document.querySelectorAll('.areas button').forEach(b => b.onclick = () => setArea(b.dataset.area));
+setArea((() => { try { return localStorage.getItem('nbti-area') === 'backup' ? 'backup' : 'apps'; } catch (e) { return 'apps'; } })());
 
 // version picker shared by the install and download tabs
 function versionInfo(a) {
@@ -272,8 +290,10 @@ function renderApps() {
       const by = a.external ? (a.plugins || []).map(p => takenBy[p]).find(Boolean) : '';
       const tag = (by ? '<span class="tag new">' + esc(by) + '이(가) 대신함</span>' : '') + (a.warn ? '<span class="tag" style="background:rgba(240,180,41,.15);color:var(--warn)">다른 앱에 영향</span>' : '');
       let body;
-      if (a.removable) body = `<button class="danger" data-remove="${esc(a.id)}" ${busy ? 'disabled' : ''}>제거</button>`;
-      else if (a.usbOnly) body = '<span class="hint" style="margin:0">제거할 수 없음 — 설치 스크립트가 시스템 파일까지 바꾸므로 차의 CarPlay Advanced 메뉴·스크립트로 되돌립니다</span>';
+      if (a.removable && a.scriptInstall) body = `<button class="danger" data-remove="${esc(a.id)}" ${busy ? 'disabled' : ''}>제거</button>
+        <label class="hint" style="margin:0"><input type="checkbox" data-keepcfg="${esc(a.id)}" ${keepCfg[a.id] ? 'checked' : ''} ${busy ? 'disabled' : ''}> 설정 남기기</label>`;
+      else if (a.removable) body = `<button class="danger" data-remove="${esc(a.id)}" ${busy ? 'disabled' : ''}>제거</button>`;
+      else if (a.usbOnly) body = '<span class="hint" style="margin:0">인스톨러에서 제거할 수 없음</span>';
       else body = '<span class="hint" style="margin:0">제거할 수 없음 — 순정 읽기 전용 영역 (표시만)</span>';
       return card(a, tag, body);
     }).join('') : '<div class="hint">헤드유닛에 이 목록의 앱이 없습니다.</div>';
@@ -308,12 +328,18 @@ function renderApps() {
     if (!d) { alert('USB를 꽂고 [USB 다시 찾기]를 누르세요'); return; }
     if (confirm(`${a.name} v${v.version} (${v.label}) 을(를) USB ${d} 에 저장할까요?\n같은 이름 폴더가 있으면 바꿉니다.` + warn(v))) run('save', { App: a.id, Key: v.key, Target: 'usb', Drive: d });
   });
+  root.querySelectorAll('[data-keepcfg]').forEach(c => c.onchange = () => { keepCfg[c.dataset.keepcfg] = c.checked; });
   root.querySelectorAll('[data-purge]').forEach(b => b.onclick = () => {
     const a = st.apps.find(x => x.id === b.dataset.purge);
     if (confirm(`${a.name}이(가) 헤드유닛에서 제거됐는지 확인한 뒤, PluginBackups에 남은 백업 ${a.leftover.length}개를 지웁니다.\n${a.leftover.join('\n')}\n\n지운 백업은 되살릴 수 없습니다. 진행할까요?`)) run('purge', { App: a.id });
   });
   root.querySelectorAll('[data-remove]').forEach(b => b.onclick = () => {
     const a = st.apps.find(x => x.id === b.dataset.remove);
+    if (a.scriptInstall) {
+      const keep = !!keepCfg[a.id];
+      if (confirm(`${a.name}${a.installed === '?' ? '' : ' v' + a.installed} 을(를) 제거할까요?\n\n· 길 안내, HUD 위젯, 안심주행 안내음이 모두 빠지고 순정 상태로 돌아갑니다.\n· 설정: ${keep ? '남겨 둡니다 (다시 설치하면 이어서 씀)' : '함께 지웁니다'}\n· 지운 앱${keep ? '' : '과 설정'}의 사본은 헤드유닛에 보관합니다.\n· 중간에 실패하면 원래대로 되돌립니다.\n\n주차 상태에서 시동을 유지하고, 끝날 때까지 케이블을 빼지 마세요.`)) run('uninstall', { App: a.id, KeepConfig: keep });
+      return;
+    }
     const w = a.warn ? `\n\n⚠ ${a.warn}\n\n그래도 삭제하시겠습니까?` : '';
     if (!confirm(`${a.name} 을(를) 제거할까요?\n폴더는 지우지 않고 헤드유닛 PluginBackups로 옮깁니다.` + w)) return;
     let restore = false;

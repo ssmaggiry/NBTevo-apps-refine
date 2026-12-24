@@ -76,8 +76,9 @@ func (a *App) installedDir() string {
 	return a.PluginsDir + "/" + a.Plugins[0]
 }
 
+// 1.4.0: script-installed apps (CPA Refine) too, by their own script (uninstall_script.go); usb_only stays set for older installers
 func (a *App) canRemove() bool {
-	return !a.UsbOnly && (a.Removable == nil || *a.Removable)
+	return (!a.UsbOnly || a.scriptInstall()) && (a.Removable == nil || *a.Removable)
 }
 
 type Catalog struct {

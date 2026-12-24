@@ -200,7 +200,7 @@ func (s *server) readInstalled() {
 			m[a.ID] = ""
 			continue
 		}
-		v := s.hu.ReadVersion(dir)
+		v := s.installedVersion(a)
 		if v == "" {
 			v = "?"
 		}
@@ -799,8 +799,9 @@ func (s *server) routes() http.Handler {
 
 	mux.HandleFunc("/api/uninstall", func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
-			App     string
-			Restore bool
+			App        string
+			Restore    bool
+			KeepConfig bool // CPA Refine: leave its settings folder
 		}
 		json.NewDecoder(r.Body).Decode(&req)
 		a, ok := s.appByID(req.App)
@@ -817,6 +818,9 @@ func (s *server) routes() http.Handler {
 				return errors.New("먼저 헤드유닛에 연결하세요")
 			}
 			s.info("── %s 제거 ──", a.Name)
+			if a.scriptInstall() {
+				return s.uninstallScript(a, req.KeepConfig)
+			}
 			return s.uninstall(a, req.Restore)
 		})
 		if err != nil {

@@ -38,7 +38,7 @@ ENET 케이블을 연결하고 Bavarian SSH로 SSH를 연 뒤 실행하세요. �
 - 같은 메뉴에서 최근 시동분의 로그를 USB에 복사할 수 있고, 맨 아래에 설치된 버전이 보입니다.
 
 ### 삭제
-택시·MHD는 인스톨러의 [제거], 또는 SSH로 `/var/opt/hmi/data/ID5/Plugins/<플러그인>` 폴더를 지우거나 옮긴 뒤 iDrive를 재시작합니다. CPA는 인스톨러로 제거할 수 없고, 되돌리기 방법은 zip 안의 `README_ko.txt`에 있습니다.
+택시·MHD는 인스톨러의 [제거], 또는 SSH로 `/var/opt/hmi/data/ID5/Plugins/<플러그인>` 폴더를 지우거나 옮긴 뒤 iDrive를 재시작합니다. CPA는 인스톨러 v1.4.0부터 [제거]로 지웁니다(앱의 제거 스크립트를 실행하고, 원본 파일 백업은 헤드유닛에 남습니다).
 
 ### 앱별 차이
 | | 택시 미터기 | MHD+ Suite Refine | CPA Refine |
