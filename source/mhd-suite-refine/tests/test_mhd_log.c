@@ -1,6 +1,7 @@
 /* Host tests for mhd_log.c: 5-start rotation, size cap, the checkbox flag, and the USB copy. */
 #define _POSIX_C_SOURCE 200809L
 #include "mhd_log.h"
+#include "mhd_time.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -27,6 +28,10 @@ int main(void) {
     mhd_log l;
     int i, count, same;
     if (!mkdtemp(base)) return 2;
+    {   /* v1.5.6: Korean time, whatever the clock's zone: 2026-12-24 15:30 UTC is 00:30 the next day */
+        struct tm k;
+        CHECK(mhd_kst((time_t)1798126200, &k) && k.tm_mday == 25 && k.tm_hour == 0 && k.tm_min == 30);
+    }
     snprintf(dir, sizeof dir, "%s/data", base);
 
     /* rotation: start 7 times, each start writes its number; only the last 3 starts are kept */

@@ -70,3 +70,8 @@ int taxi_ride_parse(taxi_meter *m, const char *text) {
     *m = r;
     return 1;
 }
+
+void taxi_ride_forget_sport(taxi_meter *m) {
+    m->sport = 0;
+    m->fx_active = 0; m->fx_elapsed_s = 0.0; m->fx_stage = 0;
+}

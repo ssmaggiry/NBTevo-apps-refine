@@ -3,6 +3,7 @@
 #endif
 #include "mhd_update.h"
 #include "mhd_log.h"
+#include "mhd_time.h"
 
 #include <ctype.h>
 #include <dirent.h>
@@ -418,7 +419,7 @@ mhd_update_result mhd_update_from_usb(const mhd_update_paths *p, char *version, 
     else {
         time_t now = time(0);
         struct tm tmv;
-        if (localtime_r(&now, &tmv)) strftime(when, sizeof when, "%Y%m%d-%H%M%S", &tmv);
+        if (mhd_kst(now, &tmv)) strftime(when, sizeof when, "%Y%m%d-%H%M%S", &tmv);
         else fmt(when, sizeof when, "manual");
     }
     mkdir(p->backups, 0755);

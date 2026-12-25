@@ -2,6 +2,7 @@
 #define _POSIX_C_SOURCE 200809L   /* host builds; QNX headers expose these by default */
 #endif
 #include "mhd_log.h"
+#include "mhd_time.h"
 
 #include <ctype.h>
 #include <stdarg.h>
@@ -121,7 +122,7 @@ void mhd_log_line(mhd_log *l, const char *level, const char *text) {
         return;
     }
     now = time(0);
-    if (localtime_r(&now, &tmv)) strftime(when, sizeof when, "%Y-%m-%d %H:%M:%S", &tmv);
+    if (mhd_kst(now, &tmv)) strftime(when, sizeof when, "%Y-%m-%d %H:%M:%S", &tmv);
     f = fopen(l->log, "a");
     if (!f) return;
     fprintf(f, "%s %s %s\n", when, level, text);
@@ -295,7 +296,7 @@ mhd_usb_result mhd_log_copy_usb(const mhd_log *l, const char *const *roots, cons
     else {
         time_t now = time(0);
         struct tm tmv;
-        if (localtime_r(&now, &tmv)) strftime(ts, sizeof ts, "%m%d_%H%M", &tmv);
+        if (mhd_kst(now, &tmv)) strftime(ts, sizeof ts, "%m%d_%H%M", &tmv);
         else fmt(ts, sizeof ts, "0000_0000");
     }
     for (i = 0; i < MHD_LOG_KEEP; ++i) {

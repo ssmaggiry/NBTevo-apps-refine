@@ -104,6 +104,14 @@ static void test_ride_save_and_restore(void) {
     CHECK(!r.running && r.fare_won == m.fare_won && r.late && !r.night && !r.out && r.sport && !r.fx_active);
     CHECK(fabs(r.dist_m - m.dist_m) < 0.001 && fabs(r.drive_s - m.drive_s) < 0.001 && fabs(r.low_s - m.low_s) < 0.001);
     CHECK(fabs(r.unit_progress - m.unit_progress) < 1e-6 && fabs(r.base_progress - m.base_progress) < 1e-6);
+    {   /* v1.8.3: drive mode linked: starts as the horse, and Comfort coming in then changes nothing */
+        taxi_meter h = r;
+        taxi_ride_forget_sport(&h);
+        CHECK(!h.sport && !h.fx_active && h.fx_stage == 0);
+        CHECK(h.late && h.fare_won == r.fare_won && h.dist_m == r.dist_m && h.unit_progress == r.unit_progress);
+        taxi_set_sport(&h, 0);
+        CHECK(!h.sport && !h.fx_active);
+    }
     {   /* the restored ride goes on exactly like the original one */
         r.running = 1;
         run(&m, 33, 300); run(&r, 33, 300);

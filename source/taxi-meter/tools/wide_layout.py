@@ -102,6 +102,20 @@ def hslice(im, new_w, cap, col):
     return out
 
 
+def ride_art(src, x0, x1, letters):
+    """The original ride buttons say "운행 종료" (red) and "주행 시작" (green); the car shows "운행 중지" (the fare can go
+    on from there) and "운행 시작". Only the changed letters, between x0 and x1 of the 440 x 62 original, are redrawn:
+    letters = (x, letter), in the size and on the line of the original words."""
+    im = src.copy()
+    im.paste(im.crop((120, 0, 121, im.height)).resize((x1 - x0, im.height)), (x0, 0))   # the button only shades top to bottom
+    big = Image.new("RGBA", (im.width * SS, im.height * SS), (255, 255, 255, 0))
+    d = ImageDraw.Draw(big)
+    for x, ch in letters:
+        d.text((x * SS, 39 * SS), ch, font=font(27), fill=(255, 255, 255, 255), anchor="ls")
+    im.alpha_composite(big.resize(im.size, Image.LANCZOS))
+    return im
+
+
 def reset_button(size, enabled, px):
     """v1.8.0 요금 리셋: a pill like the ride button, slate grey; dimmed while a ride runs (the button does nothing then)"""
     w, hh = size
@@ -179,6 +193,10 @@ def wide(h, comps, zin, shift, need):
 
     def scaled(iid):
         im = art(iid)
+        if iid == ids["TAXI_IMG_BTN_RIDE_STOP"]:
+            im = ride_art(im, 230, 300, ((237.9, "중"), (265.3, "지")))
+        elif iid == ids["TAXI_IMG_BTN_RIDE_START"]:
+            im = ride_art(im, 165, 200, ((174.25, "운"),))
         return im.resize((sz(im.size[0]), sz(im.size[1])), Image.LANCZOS)
 
     R = X(986)                                            # right edge of the fare, the gauge and the texts under it

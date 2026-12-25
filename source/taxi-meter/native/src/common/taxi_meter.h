@@ -165,6 +165,9 @@ void taxi_session_init(taxi_session *s);                  /* opens with the ride
 enum { TAXI_RIDE_TEXT_MAX = 256 };
 int taxi_ride_format(const taxi_meter *m, char *buf, unsigned size);   /* length, or -1 if it does not fit */
 int taxi_ride_parse(taxi_meter *m, const char *text);                  /* 1 restored; 0 unreadable, m untouched */
+/* v1.8.3: with the drive mode linked, sports+ is not taken over from the last drive: the car may have started in
+ * another mode, and the unicorn stood there until the first mode came in and turned it into the horse. No effect plays. */
+void taxi_ride_forget_sport(taxi_meter *m);
 /* While a ride runs: whether it should be saved now. TAXI_SAVE_STOP when the car comes to a stop (speed 0 after
  * moving), TAXI_SAVE_FARE while it stands and the fare has gone up since the last save (waiting time), 0 otherwise:
  * never while it drives. valid: as for taxi_tick. taxi_session_saved marks the fare on screen as saved (call it after

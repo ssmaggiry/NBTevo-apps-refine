@@ -1,6 +1,6 @@
-# MHD+ Suite Refine v1.5.5
+# MHD+ Suite Refine v1.6.1
 
-설정 화면 맨 아래 줄은 `MHD+ Refine v1.5.5_build by burrow` (36자 제한 때문에 "Suite"를 뺌).
+설정 화면 맨 아래 줄은 `MHD+ Refine v1.6.1_build by burrow`, 시험판은 `MHD+ Refine v1.6.1_Test` (36자 제한 때문에 "Suite"를 뺌).
 
 iDriveDeck의 MHD+ Suite(MhdMaps)를 수정한 버전입니다. 원본은 MIT 라이선스(ID6 Apps contributors)이며 LICENSE 파일을 함께 둡니다.
 
@@ -21,13 +21,29 @@ iDriveDeck의 MHD+ Suite(MhdMaps)를 수정한 버전입니다. 원본은 MIT �
 - 헤더: 개발 저장소 쪽은 MHD·xHP 로고, 이 공개 사본은 교체한 그림
 - 선택된 맵·밸브 OPEN: 오렌지 네온 / 맥스쿨링 ON: 파란 네온 / 선택 안 됨: 어두운 타일
 - 배기 밸브: 버튼 아이콘, 맥스쿨링: 팬(OFF 3날개·물결 2개, ON 6날개·물결 4개)
-- 이미지 ID: 56000 헤더, 56101~56104 맵, 56111~56114 선택 맵, 56301/56302/56303 밸브(AUTO/ON/OFF), 56311/56312 쿨링, 56401 알림
+- 이미지 ID: 56000 헤더, 56101~56104 맵, 56111~56114 선택 맵, 56301/56302/56303 밸브(AUTO/ON/OFF), 56311/56312 쿨링, 56401 알림, 56411 폴트코드 목록 바탕
 - 디자인만 바꿀 때는 MhdMaps_ALL_Images.zip만 교체하면 됨 (빌드 불필요)
 - MHD·xHP 로고는 각 회사 상표라 공개 사본과 공개용 zip에는 넣지 않음
   - v1.5.3부터 `make_packages.py --public-logo`로 헤더 이미지(56000)를 갈아 끼운 **공개용** zip을 따로 만든다. 개인용 zip은 원본 로고 그대로.
 
 ## 버전 규칙 (택시미터와 같음)
 - x.y.z: 자잘한 수정은 z, 기능 추가는 y, 완전히 새로 만들면 x
+
+## v1.6.1
+- 설정 화면의 버전 줄이 다섯째 줄에 있던 것을 맨 아래 줄(여섯째)로: 안내 줄과 버전 줄 사이에 빈 줄 하나. 1.6.1_Test에서 `_Test`만 뺀 정식판이고, 이 줄 위치는 차에서 아직 못 봄.
+
+## v1.6.0 (1.6.0_Test만)
+- **DME Fault Code**: OPTIONS > DME Fault Code. iDriveDeck의 Engine Fault Codes 앱(`EngineCodes`) 기능을 옮겼다. 그 앱이 없어도 동작한다.
+  - [코드 읽기]를 누를 때만 DME에서 읽는다. 한 번에 4개씩 코드·상태(Active / Stored / Pending)·설명(영어). 5개부터는 [다음 페이지]. 이 화면에는 OPTIONS가 없다.
+  - [코드 지우기](맨 오른쪽) > 지우기 확인: DME의 고장 기록과 프리즈 프레임을 지우고 다시 읽는다. 되돌릴 수 없다. DME가 거부하면 이유를 보여 준다(주차, 시동 끄고 전원만 켠 상태에서).
+  - 설명표(`src/common/dme_descriptions.h`)는 iDriveDeck이 340i에서 모은 것이라 없는 코드는 `Description unavailable`.
+  - [USB에 저장]: 읽은 코드 전체(번호·상태·설명)와 읽은 시각(한국시간)을 USB의 `MHD Suite Refine Log/DME_Fault_Code_<날짜>_<시각>.txt`로 저장. 먼저 코드를 읽어야 한다.
+  - 읽은 코드는 로그에도 남는다.
+- 명령 프로그램은 파일을 늘리지 않고 `mhd-maps-qnx` 안에 넣었다. v1.5.6 이하의 USB 업데이트가 모르는 파일이 든 패키지를 거부하기 때문이다.
+- 실차 확인(12/25, 1.6.0_Test): USB 업데이트, 코드 읽기(코드 0개), 맵 1. 코드 지우기와 USB에 저장은 아직 안 해 봄. 옛 `EngineCodes` 앱은 필요 없어지면 공개 인스톨러 [제거] 탭에서 지운다.
+
+## v1.5.6
+- 로그, USB로 복사한 로그 파일 이름, 백업 폴더 이름의 시각을 한국시간으로(`src/common/mhd_time.h`). 헤드유닛 시계가 UTC라 9시간 늦게 찍혔다(12/24 실차 로그에서 확인).
 
 ## v1.5.5
 - 로그: 최근 3번 시동분만 남긴다(전에는 5번, 예전 `.3`·`.4`는 지움). USB에 이미 있는 같은 로그는 다시 복사하지 않고, 같은 로그의 짧은 사본은 새 사본으로 바꾼다. 2분이 안 되는 시동은 칸을 차지하지 않고 다음 시동이 같은 파일에 이어 쓴다(택시 v1.8.1과 같음).
@@ -89,7 +105,7 @@ iDriveDeck의 MHD+ Suite(MhdMaps)를 수정한 버전입니다. 원본은 MIT �
     sh build_refine_docker.sh
 - 프레임워크 파일 필요 없음 (택시미터와 같은 방식)
 - 결과: deploy/ = MhdMaps/(처음 설치용, 워커 포함) + SHA256SUMS + README_ko.txt (그대로 USB 업데이트용)
-- 마지막에 "ready: ... version 1.5.5"이 나오면 성공. "load check FAILED"가 나오면 설치하지 말고 출력을 확인
+- 마지막에 "ready: ... version 1.6.1"이 나오면 성공. "load check FAILED"가 나오면 설치하지 말고 출력을 확인
 
 ## 2. IDEmu 확인
 - 시작 화면이 맵 1 진하게 / AUTO / OFF로 보이는지
