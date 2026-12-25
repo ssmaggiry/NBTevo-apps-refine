@@ -106,7 +106,7 @@ class TaxiDeck : public bmw::PluginApp {
     bool ride_save_failed_;              // the last save failed (logged once)
 
     // The meter counts while its screen is open, and also with the screen closed while a ride is running
-    // (운행 시작 ... 운행 종료), so the fare keeps going while the driver looks at the map. Not after the 3 h limit.
+    // (운행 시작 ... 운행 중지), so the fare keeps going while the driver looks at the map. Not after the 3 h limit.
     bool active() const { return visible_ || (session_.meter.running && !background_stopped_); }
     char version_[32];
 
@@ -198,6 +198,7 @@ class TaxiDeck : public bmw::PluginApp {
         char text[TAXI_RIDE_TEXT_MAX];
         const int n = taxi_data_read(&log_, kRideFile, text, sizeof text);
         if (n >= 0 && taxi_ride_parse(&session_.meter, text)) {
+            if (sport_link_) taxi_ride_forget_sport(&session_.meter);   // v1.8.3: the car's mode decides, once it is known
             char line[96];
             snprintf(line, sizeof line, "last ride restored: %d won, %.2f km (ride ended)", session_.meter.fare_won,
                      session_.meter.dist_m / 1000.0);

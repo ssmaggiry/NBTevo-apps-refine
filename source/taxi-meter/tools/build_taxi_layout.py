@@ -213,7 +213,7 @@ def main():
 
     # XML in the same shape as LaunchDeck.xml / MhdMaps.xml
     acts = [("야간 +20%", h["TAXI_ACT_NIGHT"]), ("심야 +40%", h["TAXI_ACT_LATE"]), ("시외 +20%", h["TAXI_ACT_OUT"]),
-            ("sports+ +50%", h["TAXI_ACT_SPORT"]), ("운행 시작/종료", h["TAXI_ACT_RIDE"]), ("요금 리셋", h["TAXI_ACT_RESET"])]
+            ("sports+ +50%", h["TAXI_ACT_SPORT"]), ("운행 시작/중지", h["TAXI_ACT_RIDE"]), ("요금 리셋", h["TAXI_ACT_RESET"])]
     L = ["<?xml version='1.0' encoding='utf-8'?>", "<pluginApps>",
          f'  <pluginApp applicationType="VehicleInformation" applicationWeight="{a.weight}" text="Taxi Meter">',
          '    <entryButton id="1" action="10">', "      <properties>", '        <property id="23" value="2" />',

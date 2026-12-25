@@ -25,13 +25,17 @@ CF="-O2 -mno-unaligned-access -Wall -Wextra -Werror"
 
 $GCC -std=c99 -include stddef.h $CF -fPIC -Isrc/common -c src/common/mhd_log.c -o out/mhd_log.o
 $GCC -std=c99 -include stddef.h $CF -fPIC -Isrc/common -c src/common/mhd_update.c -o out/mhd_update.o
+$GCC -std=c99 -include stddef.h $CF -fPIC -Isrc/common -c src/common/mhd_codes.c -o out/mhd_codes.o
 
 # Workers (iDriveDeck sources, same flags as its build.sh): DME map / Max Cooling and the exhaust flap
 $GCC -std=c99 -include stddef.h $CF -Isrc/common -c src/common/gauge_core.c -o out/gauge_core.o
-for w in mhd_maps:mhd-maps-qnx exhaust_flap:exhaust-flap-worker-qnx; do
-  $GCC -std=c99 -include stddef.h $CF -Isrc/common src/workers/${w%%:*}_worker.c out/gauge_core.o \
-      src/common/diag_link.c src/common/most/*.c -lm -lsocket -o out/${w#*:}
-done
+$GCC -std=c99 -include stddef.h $CF -Isrc/common src/workers/exhaust_flap_worker.c out/gauge_core.o \
+    src/common/diag_link.c src/common/most/*.c -lm -lsocket -o out/exhaust-flap-worker-qnx
+# v1.6.0: mhd-maps-qnx also holds the fault code worker (why: src/workers/dme_worker.c)
+$GCC -std=c99 -include stddef.h $CF -Isrc/common -Dmain=mhd_maps_main -c src/workers/mhd_maps_worker.c -o out/mhd_maps_worker.o
+$GCC -std=c99 -include stddef.h $CF -Isrc/common -Dmain=engine_codes_main -c src/workers/engine_codes_worker.c -o out/engine_codes_worker.o
+$GCC -std=c99 -include stddef.h $CF -Isrc/common src/workers/dme_worker.c out/mhd_maps_worker.o out/engine_codes_worker.o \
+    out/gauge_core.o src/common/diag_link.c src/common/most/*.c -lm -lsocket -o out/mhd-maps-qnx
 
 # Empty stand-ins carrying only the framework sonames (same NEEDED list as the iDriveDeck plugins);
 # on the car the real libraries, already loaded by HmiMain3D, are used.
@@ -42,7 +46,7 @@ done
 
 VER=$(head -n 1 plugin/VERSION | tr -d "\r ")
 $GXX -std=gnu++98 -D_QNX_SOURCE "-DMHD_VERSION=\"$VER\"" $CF -fno-exceptions -fPIC -shared -Isrc/common -Isrc/sdk \
-    src/mhd_maps.cpp out/mhd_log.o out/mhd_update.o -Wl,--no-as-needed \
+    src/mhd_maps.cpp out/mhd_log.o out/mhd_update.o out/mhd_codes.o -Wl,--no-as-needed \
     out/stubs/libAppFramework.A.so out/stubs/libCoreFramework.A.so -lm -lsocket -lstdc++ -lc \
     -Wl,-soname,libMhdMaps.so -o out/libMhdMaps.so
 need=$($T-readelf -d out/libMhdMaps.so | sed -n "s/.*Shared library: \[\(.*\)\]/\1/p" | sort | tr "\n" " ")

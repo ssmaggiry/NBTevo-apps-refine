@@ -1,6 +1,9 @@
 // MHD+ Suite Refine - based on ID6 Apps MhdMaps (MIT License, (c) 2026 ID6 Apps contributors)
 // Changes: one main screen with map tiles, exhaust valve toggle (AUTO<->OPEN) and Max Cooling
 // toggle (OFF<->ON). Tiles change only after the DME accepts a request. No status text.
+// v1.6.0: OPTIONS > DME Fault Code (states 102 and 103): iDriveDeck's Engine Fault Codes app inside this one. Reads the
+// DME's codes only when asked, four a page, and clears them after a confirmation page. The worker is mhd-maps-qnx
+// itself (src/workers/dme_worker.c).
 // v1.5.4: the screen uses the whole area the car shows (x 16..1243, y 11..465, as the taxi meter); the workers come
 // with the package (built from the iDriveDeck sources in src/workers), so iDriveDeck is no longer needed; a good
 // USB update keeps only the newest MhdMaps backup.
@@ -17,12 +20,14 @@
 #include "plugin_factory.h"
 #include "diagnostic_worker.h"
 #include "diagnostic_gateway.h"
+#include "mhd_codes.h"
 #include "mhd_log.h"
 #include "mhd_update.h"
 #include <pthread.h>
 #include <stdio.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
+#include <time.h>
 
 namespace {
 const unsigned kMapPoll = 0x4d48444du;
@@ -77,6 +82,15 @@ const unsigned kNoticeMs = 6000u;
 const unsigned kMap = 1u;     // mhd-maps-qnx --map 1..4
 const unsigned kFlap = 2u;    // exhaust-flap-worker-qnx --flap 0=auto 1=open
 const unsigned kCooling = 3u; // mhd-maps-qnx --cooling 0=off 1=on
+const unsigned kCodes = 4u;   // mhd-maps-qnx --codes
+const unsigned kClear = 5u;   // mhd-maps-qnx --clear
+
+// OPTIONS > DME Fault Code (see MhdMaps.xml, states 102 and 103)
+const unsigned kActReadCodes = 50u, kActNextCodes = 51u, kActClearCodes = 52u, kActSaveCodes = 54u;
+const unsigned kTextCodesHead = 100u;                       // 101..104 codes, 105..108 descriptions
+const unsigned kTextCodeRow = 101u, kTextCodeWhat = 105u;
+const unsigned kTextClearInfo = 109u, kTextClearResult = 110u, kTextClearHint = 111u;
+const unsigned kTextBlank = 112u;   // v1.6.1: the empty line that puts the version on the sixth = bottom row (as on CPA Refine)
 
 // Image models (see MhdMaps.xml) and their images.
 const unsigned kMapModel = 70u;      // 70..73 for maps 1..4
@@ -92,7 +106,7 @@ class MhdMaps : public bmw::PluginApp {
     pid_t child_;
     int pipe_;
     unsigned generation_;
-    char result_[128];
+    char result_[MHD_CODES_TEXT];   // the code list is the longest reply
     size_t used_;
     unsigned pendingKind_;
     unsigned pendingValue_;
@@ -107,6 +121,9 @@ class MhdMaps : public bmw::PluginApp {
     bool updating_;
     mhd_log log_;
     char version_[32];
+    mhd_codes codes_;
+    unsigned codesPage_;
+    time_t codesAt_;   // when the shown list was read
 
     void note(const char* level, const char* text) { mhd_log_line(&log_, level, text); }
     // English ASCII only: anything else is replaced by '?' as a last guard (see v1.5.1 above)
@@ -159,8 +176,75 @@ class MhdMaps : public bmw::PluginApp {
         updateModel(kValveModel, bmw::ImageID(valve_ == 1u ? kValveOpen : valve_ == 2u ? kValveClosed : kValveAuto));
         updateModel(kCoolingModel, bmw::ImageID(coolingOn_ ? kCoolingOn : kCoolingOff));
     }
+    void codesHead(const char* text) {
+        char first[96], second[96];
+        setText(kTextCodesHead, text);
+        mhd_codes_two_lines(text, first, sizeof first, second, sizeof second);
+        setText(kTextClearResult, first);
+        setText(kTextClearHint, second);
+    }
+    void showCodes() {
+        char text[120];
+        codesHead(codes_.head);
+        mhd_codes_head(&codes_, codesPage_, text, sizeof text);
+        setText(kTextCodesHead, text);
+        for (unsigned i = 0; i < MHD_CODES_ROWS; ++i) {
+            const char* what;
+            mhd_codes_row(&codes_, codesPage_, i, text, sizeof text, &what);
+            setText(kTextCodeRow + i, text);
+            setText(kTextCodeWhat + i, what);
+        }
+    }
+    void applyCodes() {
+        char line[220];
+        mhd_codes_parse(result_, &codes_);
+        codesAt_ = time(0);
+        codesPage_ = 0u;
+        snprintf(line, sizeof line, "%s -> %s", pendingKind_ == kClear ? "clear engine codes" : "read engine codes",
+                 codes_.head);
+        note("INFO", line);
+        for (unsigned i = 0; i < codes_.count; i += 8u) {   // eight codes a line
+            int n = snprintf(line, sizeof line, "engine codes:");
+            for (unsigned j = i; j < codes_.count && j < i + 8u; ++j)
+                n += snprintf(line + n, sizeof line - n, " %06X/%02X", codes_.item[j].code, codes_.item[j].status);
+            note("INFO", line);
+        }
+        pendingKind_ = 0u;
+        showCodes();
+    }
+    void startCodes(unsigned kind) {
+        if (pendingKind_ == kind) return;                    // pressed twice
+        reap();
+        if (updating_ || pipe_ >= 0 || child_ > 0) { codesHead("Diagnostics busy. Try again in a moment."); return; }
+        request(kind, 0u);
+        if (pendingKind_ != kind) { codesHead("Could not start diagnostics"); return; }
+        mhd_codes_parse(kind == kClear ? "Clearing engine codes..." : "Reading codes...", &codes_);
+        codesPage_ = 0u;
+        showCodes();
+    }
+    bool onReadCodes(const bmw::Parcel&) { startCodes(kCodes); return true; }
+    bool onClearCodes(const bmw::Parcel&) { startCodes(kClear); return true; }
+    bool onSaveCodes(const bmw::Parcel&) {
+        if (pendingKind_ == kCodes || pendingKind_ == kClear) return true;
+        if (!mhd_codes_valid(&codes_)) { setText(kTextCodesHead, "Read the codes first, then save"); return true; }
+        char where[320], line[400];
+        const mhd_usb_result r = mhd_codes_save_usb(&codes_, codesAt_, version_, 0, where, sizeof where);
+        const char* file = strrchr(where, '/');
+        if (r == MHD_USB_OK) snprintf(line, sizeof line, "Saved to USB: %s", file ? file + 1 : where);
+        else snprintf(line, sizeof line, "%s", r == MHD_USB_NO_STICK ? "USB not found" : "Save failed: USB is read-only or full");
+        setText(kTextCodesHead, line);   // the list stays; reading or turning the page brings its heading back
+        note(r == MHD_USB_OK ? "INFO" : "ERROR", line);
+        return true;
+    }
+    bool onNextCodes(const bmw::Parcel&) {
+        if (pendingKind_ == kCodes || pendingKind_ == kClear) return true;
+        codesPage_ = (codesPage_ + 1u) % mhd_codes_pages(&codes_);
+        showCodes();
+        return true;
+    }
     // Only a reply that confirms the requested value changes the screen.
     void applyResult() {
+        if (pendingKind_ == kCodes || pendingKind_ == kClear) { applyCodes(); return; }
         {
             static const char* const what[] = {"?", "map", "exhaust valve", "max cooling"};
             char line[220];
@@ -238,10 +322,12 @@ class MhdMaps : public bmw::PluginApp {
         int channel[2];
         if (pipe(channel) < 0) return true;
         const char argument[] = {static_cast<char>('0' + value), 0};
-        const char* mode = kind == kMap ? "--map" : kind == kFlap ? "--flap" : "--cooling";
+        const bool codes = kind == kCodes || kind == kClear;
+        const char* mode = kind == kMap ? "--map" : kind == kFlap ? "--flap" : kind == kCodes ? "--codes" :
+                           kind == kClear ? "--clear" : "--cooling";
         const DiagnosticGateway gateway(kGatewayFile);
         const char* worker = kind == kFlap ? kFlapWorker : kMapWorker;
-        const char* args[] = {worker, "--host", gateway.host(), mode, argument, 0};
+        const char* args[] = {worker, "--host", gateway.host(), mode, codes ? 0 : argument, 0};
         if (fcntl(channel[0], F_SETFL, O_NONBLOCK) >= 0 &&
             fcntl(channel[0], F_SETFD, FD_CLOEXEC) >= 0 && fcntl(channel[1], F_SETFD, FD_CLOEXEC) >= 0)
             child_ = launch(args, channel[1]);
@@ -297,6 +383,7 @@ class MhdMaps : public bmw::PluginApp {
     bool onUpdate(const bmw::Parcel&) {
         updateModel(kBoolUpdate, false);
         if (g_update.state != 0) { status("Update in progress, please wait"); return true; }
+        if (pendingKind_ == kClear) { status("Clearing codes, please wait"); return true; }   // never cut it off
         updating_ = true;
         stopWorker();                       // the workers may be replaced too
         g_update.state = 1;
@@ -353,8 +440,10 @@ public:
             bmw::RHMIInterfaceVersion version, const bmw::Bundle& cfg, const bmw::Bundle& res)
         : PluginApp(d, name, maj, min, version, cfg, res), child_(-1), pipe_(-1), generation_(0),
           used_(0), pendingKind_(0u), pendingValue_(0u), map_(1u), valve_(0u), coolingOn_(false),
-          bootTries_(0u), bootDone_(true), noticePending_(false), visible_(false), updating_(false) {
+          bootTries_(0u), bootDone_(true), noticePending_(false), visible_(false), updating_(false),
+          codesPage_(0u), codesAt_(0) {
         version_[0] = 0;
+        mhd_codes_parse("Select the button below to read codes", &codes_);
         mhd_log_open(&log_, MHD_DATA_DIR);   // this start's log; the two before are kept as .1 and .2
         mhd_read_version(kPluginDir, version_, sizeof version_);
         if (!strcmp(version_, "?")) mhd_read_version(kPluginDirRo, version_, sizeof version_);
@@ -392,8 +481,19 @@ public:
         addHandler(kActCopyLogs, action);
         action.m_exec = &Action::execImpl<MhdMaps, &MhdMaps::onUpdate>;
         addHandler(kActUpdate, action);
+        action.m_exec = &Action::execImpl<MhdMaps, &MhdMaps::onReadCodes>;
+        addHandler(kActReadCodes, action);
+        action.m_exec = &Action::execImpl<MhdMaps, &MhdMaps::onNextCodes>;
+        addHandler(kActNextCodes, action);
+        action.m_exec = &Action::execImpl<MhdMaps, &MhdMaps::onClearCodes>;
+        addHandler(kActClearCodes, action);
+        action.m_exec = &Action::execImpl<MhdMaps, &MhdMaps::onSaveCodes>;
+        addHandler(kActSaveCodes, action);
+        setText(kTextClearInfo, "Clears codes and freeze-frame data");
+        showCodes();
         updateModel(kBoolCopyLogs, false);
         updateModel(kBoolUpdate, false);
+        setText(kTextBlank, " ");
         {
             char text[64];
             // Shown only: VERSION, tags and the update check keep the plain number. A test build shows "_Test" alone.

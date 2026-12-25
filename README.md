@@ -5,8 +5,8 @@ BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
 
 | 앱 | 폴더 | 최신 버전 |
 |---|---|---|
-| 택시 미터기 (TaxiMeter) | [`source/taxi-meter/`](source/taxi-meter/) | [v1.8.2](../../releases/tag/taxi-meter-v1.8.2) |
-| MHD+ Suite Refine (MhdMaps) | [`source/mhd-suite-refine/`](source/mhd-suite-refine/) | [v1.5.5](../../releases/tag/mhd-suite-refine-v1.5.5) |
+| 택시 미터기 (TaxiMeter) | [`source/taxi-meter/`](source/taxi-meter/) | [v1.8.4](../../releases/tag/taxi-meter-v1.8.4) |
+| MHD+ Suite Refine (MhdMaps) | [`source/mhd-suite-refine/`](source/mhd-suite-refine/) | [v1.6.1](../../releases/tag/mhd-suite-refine-v1.6.1) |
 | CPA Refine (CarPlay 길 안내 → HUD, **G30 전용**) | [`source/cpa-refine/`](source/cpa-refine/) | [v1.4.6](../../releases/tag/cpa-refine-v1.4.6) |
 
 ## 설치는 Windows 인스톨러로
@@ -53,7 +53,9 @@ ENET 케이블을 연결하고 Bavarian SSH로 SSH를 연 뒤 실행하세요. �
 ## 택시 미터기
 한국 택시 미터기처럼 요금·거리·시간을 보여 주는 장난용 앱입니다. 차속은 진단 통로로 1초에 한 번 읽고, 드라이브 모드(SPORT 계열)에 따라 할증을 자동으로 켤 수 있습니다.
 
-v1.8.0부터 헤드유닛을 꺼도 마지막 요금·거리·시간을 기억하고, 다시 켜서 **운행 시작**을 누르면 그 요금에서 이어 갑니다. 처음부터 다시 세려면 운행을 끝낸 뒤 운행 버튼 오른쪽의 **요금 리셋**을 누릅니다(운행 중에는 흐리게 보이고 동작하지 않음).
+v1.8.0부터 헤드유닛을 꺼도 마지막 요금·거리·시간을 기억하고, 다시 켜서 **운행 시작**을 누르면 그 요금에서 이어 갑니다. 처음부터 다시 세려면 **운행 중지**를 누른 뒤 운행 버튼 오른쪽의 **요금 리셋**을 누릅니다(운행 중에는 흐리게 보이고 동작하지 않음).
+
+v1.8.4에서 바뀐 점: 운행 버튼의 글자를 **운행 시작**, **운행 중지**로 맞췄습니다. 드라이브 모드 연동이 켜져 있으면, 스포츠로 달린 다음 컴포트로 시동을 걸 때 유니콘이 먼저 나왔다가 말로 바뀌던 것을 고쳤습니다.
 
 v1.8.2에서 바뀐 점: 지난번에 차속을 받은 경로부터 연결해서, 두 번째로 열 때부터 차속이 더 빨리 잡힙니다. 운행 중에 차속이 끊겨도 말은 천천히 움직입니다(요금은 멈춤).
 
@@ -69,6 +71,11 @@ v1.8.1에서 바뀐 점: 설정 화면에 **유상 운송 금지 안내**(여객
 
 **v1.5.4부터 단독 설치됩니다.** 차에 명령을 보내는 프로그램 2개(`mhd-maps-qnx`, `exhaust-flap-worker-qnx`)를 iDriveDeck 원본 소스(MIT)로 직접 빌드해 함께 넣었기 때문에 iDriveDeck이 없어도 됩니다. iDriveDeck이 설치된 차에서는 그 MHD+ Suite 자리를 대신합니다(다른 iDriveDeck 앱은 그대로). 맵 전환은 해당 튠이 올라간 차에서만 동작합니다.
 
+v1.6.1에서 바뀐 점:
+- **DME Fault Code** 화면(OPTIONS > DME Fault Code): 엔진 폴트코드를 읽고, USB에 텍스트 파일로 저장하고, 지울 수 있습니다. iDriveDeck의 Engine Fault Codes 기능을 옮긴 것이라 그 앱이 없어도 됩니다. **코드 지우기는 되돌릴 수 없으니** 먼저 USB에 저장하고, 주차한 뒤 시동은 끄고 전원만 켠 상태에서 하세요. 설명은 340i에서 모은 영어 표라 없는 코드도 있습니다.
+- 로그와 USB에 복사한 파일의 시각이 한국시간으로 나옵니다.
+- 설정 화면의 버전 줄이 맨 아래에 있습니다.
+
 v1.5.5에서 바뀐 점: 로그는 최근 3번 시동분만 남기고, USB에 이미 있는 로그는 다시 복사하지 않습니다. 2분이 안 되는 짧은 시동은 앞 로그를 밀어내지 않습니다.
 
 v1.5.4에서 바뀐 점:
@@ -78,12 +85,12 @@ v1.5.4에서 바뀐 점:
 내려받기: [Releases](../../releases)의 `mhd-suite-refine-v<버전>.zip`(같은 파일이 [`releases/mhd-suite-refine/`](releases/mhd-suite-refine/)에 `-공개용` 이름으로도 있음). 설치·업데이트·삭제는 [위 공통 안내](#설치업데이트삭제-세-앱-공통)를 따릅니다. iDriveDeck의 원래 MHD+ Suite로 돌리려면 원본 iDriveDeck 설치기로 다시 설치하세요.
 
 ### 소스와 빌드
-소스는 [`source/mhd-suite-refine/`](source/mhd-suite-refine/)에 있습니다. 원본 iDriveDeck의 `mhd_maps.cpp`(MIT, 원본은 `src/mhd_maps.orig.cpp`)를 고친 것이고, 워커 2개는 iDriveDeck 소스를 바꾸지 않고 그대로 씁니다(`src/workers/UPSTREAM.md`). 헤더 로고는 상표 문제로 원본과 다른 그림으로 교체해 두었습니다.
+소스는 [`source/mhd-suite-refine/`](source/mhd-suite-refine/)에 있습니다. 원본 iDriveDeck의 `mhd_maps.cpp`(MIT, 원본은 `src/mhd_maps.orig.cpp`)를 고친 것이고, 워커는 iDriveDeck 소스를 바꾸지 않고 그대로 쓰되, 폴트코드 워커는 `mhd-maps-qnx` 안에 합쳐 빌드합니다(`src/workers/UPSTREAM.md`). 헤더 로고는 상표 문제로 원본과 다른 그림으로 교체해 두었습니다.
 
 택시 미터기와 같은 QNX 6.5 Docker 툴체인으로 빌드합니다. 배포되는 zip은 개발 저장소에서 GitHub Actions로 빌드해 확인한 것입니다.
 ```sh
 cd source/mhd-suite-refine
-sh tests/run.sh               # 로그·USB 업데이트 모듈 테스트 (gcc만 있으면 됨)
+sh tests/run.sh               # 로그·USB 업데이트·폴트코드 테스트 (gcc, python3)
 sh build_refine_docker.sh     # ARM 빌드(플러그인 + 워커 2개) → deploy/ = MhdMaps/ + SHA256SUMS + README_ko.txt
 ```
 자세한 내용은 [`source/mhd-suite-refine/README_KO.md`](source/mhd-suite-refine/README_KO.md)를 보세요.

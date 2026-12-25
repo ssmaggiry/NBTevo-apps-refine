@@ -8,3 +8,7 @@
 `build_refine_docker.sh` builds them as `mhd-maps-qnx` and `exhaust-flap-worker-qnx` and puts them into `MhdMaps/`,
 so MHD+ Suite Refine runs on a car without iDriveDeck. They use the same diagnostic lease as iDriveDeck's decks, so
 both can be installed together.
+
+v1.6.0: `engine_codes_worker.c` and `../common/dme_descriptions.h` come unchanged from the same commit (through `ddu/fullscreen`).
+`dme_worker.c` is ours: it puts the map and the fault code worker into one `mhd-maps-qnx`, because the updater of
+v1.5.6 and earlier refuses packages with a file it does not know.

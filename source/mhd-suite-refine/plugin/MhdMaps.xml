@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<!-- MHD+ Suite Refine v1.5.4 (full screen area x 16..1243, y 11..465). Based on ID6 Apps MhdMaps (MIT License). -->
+<!-- MHD+ Suite Refine v1.6.1 (full screen area x 16..1243, y 11..465). Based on ID6 Apps MhdMaps (MIT License). -->
 <pluginApps>
   <pluginApp applicationType="VehicleInformation" applicationWeight="208" text="MHD+ Suite">
     <entryButton id="1" action="10">
@@ -18,6 +18,12 @@
       <hmiAction id="46" target="101" />
       <raAction id="48" />
       <raAction id="49" />
+      <hmiAction id="47" target="102" />
+      <hmiAction id="53" target="103" />
+      <raAction id="50" />
+      <raAction id="51" />
+      <raAction id="52" />
+      <raAction id="54" />
     </actions>
     <models>
       <imageIdModel id="60" imageId="56000" />
@@ -29,15 +35,30 @@
       <imageIdModel id="74" imageId="56301" />
       <imageIdModel id="75" imageId="56311" />
       <imageIdModel id="81" imageId="56002" />
+      <imageIdModel id="82" imageId="56411" />
       <raBoolModel id="92" />
       <raBoolModel id="94" />
       <raDataModel id="93" modelType="Richtext" />
       <raDataModel id="98" modelType="Richtext" />
       <raDataModel id="99" modelType="Richtext" />
+      <raDataModel id="100" modelType="Richtext" />
+      <raDataModel id="101" modelType="Richtext" />
+      <raDataModel id="102" modelType="Richtext" />
+      <raDataModel id="103" modelType="Richtext" />
+      <raDataModel id="104" modelType="Richtext" />
+      <raDataModel id="105" modelType="Richtext" />
+      <raDataModel id="106" modelType="Richtext" />
+      <raDataModel id="107" modelType="Richtext" />
+      <raDataModel id="108" modelType="Richtext" />
+      <raDataModel id="109" modelType="Richtext" />
+      <raDataModel id="110" modelType="Richtext" />
+      <raDataModel id="111" modelType="Richtext" />
+      <raDataModel id="112" modelType="Richtext" />
     </models>
     <hmiStates>
       <hmiState id="100" text="MHD+ Suite">
         <optionComponents>
+          <button id="30" action="47" text="DME Fault Code" />
           <button id="29" action="46" text="MHD+ SUITE SETTING" />
         </optionComponents>
         <components>
@@ -177,7 +198,134 @@
           <checkbox id="313" action="49" model="94" text="USB에서 업데이트 설치" />
           <label id="312" model="93" />
           <label id="315" model="98" />
+          <label id="316" model="112" />
           <label id="314" model="99" />
+        </components>
+      </hmiState>
+      <hmiState id="102" parentId="100" text="DME Fault Code">
+        <components>
+          <image id="400" model="82">
+            <properties>
+              <property id="20" value="16" />
+              <property id="21" value="11" />
+              <property id="9" value="1228" />
+              <property id="10" value="352" />
+              <property id="2" value="false" />
+              <property id="3" value="true" />
+            </properties>
+          </image>
+          <label id="401" model="100">
+            <properties>
+              <property id="20" value="38" />
+              <property id="21" value="22" />
+              <property id="9" value="1180" />
+              <property id="10" value="55" />
+            </properties>
+          </label>
+          <label id="402" model="101">
+            <properties>
+              <property id="20" value="42" />
+              <property id="21" value="85" />
+              <property id="9" value="255" />
+              <property id="10" value="55" />
+            </properties>
+          </label>
+          <label id="403" model="102">
+            <properties>
+              <property id="20" value="42" />
+              <property id="21" value="152" />
+              <property id="9" value="255" />
+              <property id="10" value="55" />
+            </properties>
+          </label>
+          <label id="404" model="103">
+            <properties>
+              <property id="20" value="42" />
+              <property id="21" value="219" />
+              <property id="9" value="255" />
+              <property id="10" value="55" />
+            </properties>
+          </label>
+          <label id="405" model="104">
+            <properties>
+              <property id="20" value="42" />
+              <property id="21" value="286" />
+              <property id="9" value="255" />
+              <property id="10" value="55" />
+            </properties>
+          </label>
+          <button id="410" action="50" text="코드 읽기">
+            <properties>
+              <property id="20" value="29" />
+              <property id="21" value="372" />
+              <property id="9" value="288" />
+              <property id="10" value="52" />
+            </properties>
+          </button>
+          <button id="413" action="51" text="다음 페이지">
+            <properties>
+              <property id="20" value="334" />
+              <property id="21" value="372" />
+              <property id="9" value="288" />
+              <property id="10" value="52" />
+            </properties>
+          </button>
+          <button id="411" action="54" text="USB에 저장">
+            <properties>
+              <property id="20" value="639" />
+              <property id="21" value="372" />
+              <property id="9" value="288" />
+              <property id="10" value="52" />
+            </properties>
+          </button>
+          <button id="412" action="53" text="코드 지우기">
+            <properties>
+              <property id="20" value="944" />
+              <property id="21" value="372" />
+              <property id="9" value="288" />
+              <property id="10" value="52" />
+            </properties>
+          </button>
+          <label id="406" model="105">
+            <properties>
+              <property id="20" value="306" />
+              <property id="21" value="85" />
+              <property id="9" value="920" />
+              <property id="10" value="58" />
+            </properties>
+          </label>
+          <label id="407" model="106">
+            <properties>
+              <property id="20" value="306" />
+              <property id="21" value="152" />
+              <property id="9" value="920" />
+              <property id="10" value="58" />
+            </properties>
+          </label>
+          <label id="408" model="107">
+            <properties>
+              <property id="20" value="306" />
+              <property id="21" value="219" />
+              <property id="9" value="920" />
+              <property id="10" value="58" />
+            </properties>
+          </label>
+          <label id="409" model="108">
+            <properties>
+              <property id="20" value="306" />
+              <property id="21" value="286" />
+              <property id="9" value="920" />
+              <property id="10" value="58" />
+            </properties>
+          </label>
+        </components>
+      </hmiState>
+      <hmiState id="103" parentId="102" text="코드를 지울까요?">
+        <components>
+          <button id="420" action="52" text="지우기 확인" />
+          <label id="421" model="109" />
+          <label id="422" model="110" />
+          <label id="423" model="111" />
         </components>
       </hmiState>
     </hmiStates>
