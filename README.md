@@ -130,9 +130,14 @@ CarPlay 내비의 길 안내(회전 그림, 거리, 도로명)를 순정 HUD에 
 - 시프트 라이트가 깜빡이는 도중에 업시프트할 때 깜빡임이 바르게 멈추는지
 
 **알려진 문제 (아직 고치지 않음)**
-- 카카오내비로 안내받는 중에 시동을 껐다 켜면, CarPlay가 다시 연결된 뒤 HUD에 경로 대신 곡 정보가 나올 수 있습니다. iPhone이 "경로 없음"을 보내기 때문이며, 왜 보내는지는 아직 모릅니다. 안내를 새로 시작하면 다시 나옵니다.
-- 카카오내비의 회전교차로는 그림만 나오고 나가는 방향은 표시되지 않습니다.
-- CarPlay가 연결될 때마다 짧은 로그가 생겨, 보관 중인 주행 로그가 밀려날 수 있습니다.
+- 카카오내비로 안내받는 중에 시동을 껐다 켜면, CarPlay가 다시 연결된 뒤 HUD에 경로 대신 곡 정보가 나올 수 있습니다. iPhone이 "경로 없음"을 보내기 때문이며, 왜 보내는지는 아직 모릅니다. 목적지를 다시 찍자 돌아온 적이 있습니다. 다른 내비 앱은 확인하지 못했습니다.
+- 카카오내비의 회전교차로는 그림만 나오고 나가는 방향은 표시되지 않습니다(카카오내비가 출구 각도를 보내지 않음).
+- CarPlay가 연결될 때마다 짧은 로그가 생겨, 보관 중인 주행 로그가 밀려날 수 있습니다. 문제가 생기면 시동을 끄기 전에 로그를 USB에 복사하세요.
+
+### 인스톨러 1.4.1
+**아직 테스트하지 못한 것**
+- CPA Refine 제거
+- 이전 앱 폴더를 USB에 백업하고 되살리기
 
 ## 크레딧
 화면·통신 공통 코드 일부와 MHD+ Suite Refine은 [iDriveDeck](https://github.com/inotbarnacle/iDriveDeck)(MIT 라이선스)에서 가져왔습니다 → [`source/taxi-meter/LICENSE-iDriveDeck.txt`](source/taxi-meter/LICENSE-iDriveDeck.txt), [`source/mhd-suite-refine/LICENSE`](source/mhd-suite-refine/LICENSE)
