@@ -143,7 +143,7 @@ class SafeModePage(unittest.TestCase):
                 self.assertNotIn(a, state['20'])
             self.assertIn('action="800"', state['791'])
             self.assertNotIn('checkbox', state['791'])
-            self.assertEqual('action="810"' in state['791'], version.endswith('_Test'))  # a release has no way back row
+            self.assertIn('action="810"', state['791'])  # releases too since 1.4.8 (the owner, 2026-12-26)
             self.assertLess(state['801'].index('먼저 로그를 USB에 복사하세요'), state['801'].index('action="196"'))
             self.assertIn('action="814" id="816" model="815"', state['811'])
             self.assertEqual(re.findall('<(?:button|checkbox|label) .*', state['801'])[-1], '<label id="798" model="640" />')
