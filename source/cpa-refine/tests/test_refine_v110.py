@@ -140,11 +140,11 @@ class RefineMenu(unittest.TestCase):
         cpm = (SRC / 'cpm.cpp').read_text()
         self.assertFalse(hasattr(refine_menu, 'IDLE'))  # 1.1.1: the song tests are out (1.1.4: their lists too)
         self.assertNotIn('action="602"', xml)
-        texts = (refine_menu.TEXT_STATUS, refine_menu.TEXT_HINT, refine_menu.TEXT_VERSION, refine_menu.TEXT_VERSION_MAIN,
+        texts = (refine_menu.TEXT_STATUS, refine_menu.TEXT_HINT, refine_menu.TEXT_VERSION,
                  refine_menu.TEXT_BLANK_MAIN)
         for t in texts:
             self.assertIn('raDataModel id="%d"' % t, xml)
-        self.assertIn('kTextStatus = %d, kTextHint = %d, kTextVersion = %d, kTextVersionMain = %d' % texts[:4], cpm)
+        self.assertIn('kTextStatus = %d, kTextHint = %d, kTextVersion = %d;' % texts[:3], cpm)
         self.assertIn('kTextBlankMain = %d' % refine_menu.TEXT_BLANK_MAIN, cpm)
         for a in (8, 242, 147, 151, 155):
             self.assertIn('action="%d"' % a, xml)
@@ -165,7 +165,7 @@ class RefineMenu(unittest.TestCase):
         self.assertEqual(len(items), 6, items)
         self.assertTrue(rows[-4].startswith('<label id="644" model="%d"' % refine_menu.TEXT_BLANK_MAIN), rows)
         self.assertTrue(rows[-3].startswith('<label id="645" model="%d"' % refine_menu.TEXT_BLANK_MAIN), rows)
-        self.assertTrue(rows[-2].startswith('<label id="643" model="%d"' % refine_menu.TEXT_VERSION_MAIN), rows)
+        self.assertTrue(rows[-2].startswith('<label id="643" model="%d"' % refine_menu.TEXT_VERSION), rows)  # 1.4.8_Test: a label again
         self.assertIn('usb::setText(usb::kTextBlankMain, " ");', cpm)
         self.assertEqual((ROOT / 'plugin' / 'CarPlayMenu-hud.xml').read_text(), xml, 'run build.sh')
 

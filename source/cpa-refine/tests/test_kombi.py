@@ -469,10 +469,10 @@ class KombiTest(Harness, unittest.TestCase):
             self.tick(d=7, lanes='', metres=400, dist='400', road='Elm Street', now=now)
             self.assertEqual(self.k.take(), [], now)
 
-    def test_rejection_clears_retries_and_stops_after_three(self):
+    def test_rejection_clears_retries_and_rests_after_three(self):
         # v1.9.09 (G32 2019, Kakao Map, 2026-12-12: a rejected route graph left the arrow frozen until a reboot): a rejection clears
         # the KOMBI at once (the factory cancel, 6 requests on a fresh connection), the whole graph again 10 s later, and after 3
-        # rejections in a row it stays cleared and off
+        # rejections in a row it stays cleared for 2 minutes (CPA Refine 1.4.8_Test; off for good before)
         self.k.reject.add(0x3)
         st, logs = self.tick(now=1000)
         self.assertEqual(st['failed'], '0')
@@ -485,13 +485,15 @@ class KombiTest(Harness, unittest.TestCase):
         self.assertTrue(any('(2 of 3)' in l for l in logs), logs)
         self.assertEqual(st['failed'], '0')
         st, logs = self.tick(now=22000)
-        self.assertTrue(any('rejected the route graph (3 of 3): cleared; CarPlay arrows off until the HMI restarts' in l
+        self.assertTrue(any('rejected the route graph (3 of 3): cleared; again in 2 minutes or with a new route' in l
                             for l in logs), logs)
-        self.assertEqual(st['failed'], '1')
+        self.assertEqual(st['failed'], '0')
         self.k.take()
-        self.tick(d=7, now=40000)
-        self.tick(have=0, now=41000)
+        self.tick(d=7, now=141000)
         self.assertEqual(self.k.take(), [])
+        self.k.reject.clear()
+        st, logs = self.tick(d=7, now=142500)
+        self.assertEqual(st['shown'], '1')
         self.assertTrue(cancel)
 
     def test_rejection_count_starts_again_after_a_graph_taken(self):

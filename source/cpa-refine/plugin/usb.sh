@@ -7,6 +7,8 @@
 #                         plugin/, VERSION.txt and carplay-advanced.sh in it: copied to /fs/sda1/opt/cpa-own and installed like the
 #                         manual install (install --mode hud --yes; the installer keeps its backup and rolls back on an error). Only
 #                         the HUD-only install: the full plugin's install checks the HMI by hash, which needs a computer.
+#   usb.sh back   [who]   CPA Refine 1.4.7_Test: the version before (its release folder, kept by carplay-advanced.sh keep_previous in
+#                         /fs/sda1/opt/cpa-prev) checked and installed as an update is; no stick needed
 # Started by the menu plugin (in the HMI) or, asked through /dev/shmem/carplaymenu-usbreq, by librghook inside mm-ipod or, without
 # CarPlay, by the HUD widget's process (src/widget.h usbService; who: hmi, mm-ipod or widget). One run at a time. The result for the menu: /dev/shmem/carplaymenu-usb.result ("run ...", then "ok ..." or "fail ...");
 # every step in /dev/shmem/carplaymenu-usb.log, the installer's output in /dev/shmem/carplaymenu-update.log (also copied to the stick).
@@ -40,6 +42,7 @@ LOG=/dev/shmem/carplaymenu-usb.log
 ULOG=/dev/shmem/carplaymenu-update.log
 LOCK=/dev/shmem/carplaymenu-usb.lock
 DEST=/fs/sda1/opt/cpa-own
+PREV=/fs/sda1/opt/cpa-prev  # CPA Refine 1.4.7_Test: the previous version's release folder (one)
 PLUGIN=/var/opt/hmi/data/rw/Plugins/CarPlayMenu
 # v1.5.02: the logs kept on the disk (boot.sh keeps .1 .. .4 of each): usb.sh's lines and the installer's output go there too
 KEEP=/var/opt/hmi/data/rw/carplaymenu/logs
@@ -366,6 +369,23 @@ update() {
     done
   done
   [ -n "$best" ] || { result "fail no update folder (SHA256SUMS, plugin/VERSION, carplay-advanced.sh) on the stick"; return 1; }
+  install_pkg
+}
+# CPA Refine 1.4.7_Test (the owner, 2026-12-26): back to the version before, from the menu. The kept folder is copied to $DEST like
+# one from the stick, so the installer never runs from the folder keep_previous may replace.
+back() {
+  [ -f $PLUGIN/hud_only ] || { result "fail not a HUD-only install: the full plugin is installed from a computer"; return 1; }
+  best= bestu=
+  for d in $PREV/*; do
+    [ -d "$d/plugin" ] && [ -f "$d/SHA256SUMS" ] && [ -f "$d/plugin/VERSION" ] && [ -f "$d/carplay-advanced.sh" ] && best=$d
+  done
+  [ -n "$best" ] || { result "fail no previous version kept in $PREV"; return 1; }
+  read pv < "$best/plugin/VERSION" 2>/dev/null
+  log "back: $best (version $pv)"
+  for u in $(usb_dirs); do bestu=$u; done  # a stick is not needed; with one the installer's log goes there too
+  install_pkg
+}
+install_pkg() {  # $best (a release folder) checked, copied to $DEST and installed; $bestu: the stick for the log, or nothing
   name=${best##*/}
   # v1.5: an installer lock left by a run that died (its pid gone) is removed, as by hand over SSH; a live run is left alone
   IL=/var/opt/carplay-advanced.lock
@@ -379,6 +399,15 @@ update() {
   fi
   check_sums "$best" || return 1
   mkdir -p $DEST || { result "fail cannot make $DEST"; return 1; }
+  # CPA Refine 1.4.8_Test: another version in a folder of the same name (both named "CPA"): it is the installed one, kept under a name
+  # of its own so the installer (carplay-advanced.sh keep_previous) still finds it for "back"
+  ov= nv=
+  read ov < "$DEST/$name/plugin/VERSION" 2>/dev/null
+  read nv < "$best/plugin/VERSION" 2>/dev/null
+  if [ -n "$ov" ] && [ "$ov" != "$nv" ]; then
+    rm -rf "$DEST/$name-$ov"
+    mv "$DEST/$name" "$DEST/$name-$ov" && log "update: $name there is version $ov: kept as $name-$ov"
+  fi
   rm -rf "$DEST/$name"
   cp -r "$best" "$DEST/" || { result "fail cannot copy $best to $DEST"; return 1; }
   log "update: installing $name"
@@ -390,8 +419,10 @@ update() {
   [ -s $ULOG ] && cat $ULOG >> $KEEP/carplaymenu-update.log 2>/dev/null  # never an empty file (the phone app's backup copy)
   echo 1 > $ULOG.kept 2>/dev/null  # v1.6: this run's log is in the kept one (reboot_unit keeps an unfinished run's)
   ts=$(stamp)
-  mkdir -p "$bestu/$LOGDIR" 2>/dev/null
-  cp $ULOG "$bestu/$LOGDIR/cpa_${ts}_update.log" 2>/dev/null
+  if [ -n "$bestu" ]; then
+    mkdir -p "$bestu/$LOGDIR" 2>/dev/null
+    cp $ULOG "$bestu/$LOGDIR/cpa_${ts}_update.log" 2>/dev/null
+  fi
   if [ $rc -eq 0 ] && grep -q 'SUCCESS' $ULOG; then
     # v1.6.09: the copies of earlier versions go (each about 2.4 MB, nothing removed them); only after a good install, only folders
     # named CPA_own_v* in $DEST, never the one just installed
@@ -474,6 +505,7 @@ reboot_unit() {
 case "$ACT" in
   copy) copy_logs ;;
   update) update ;;
+  back) back ;;
   reboot) reboot_unit ;;
   *) result "fail unknown action '$ACT'" ;;
 esac

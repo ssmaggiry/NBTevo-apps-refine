@@ -1,4 +1,4 @@
-# CPA Refine 소스 (v1.4.6)
+# CPA Refine 소스 (v1.4.8)
 
 CarPlay 길 안내, 곡 정보, 시프트 인디케이터를 순정 HUD에 보여 주는 CarPlayMenu 플러그인의 소스입니다.
 **BMW G30 전용**(NBTEvo_ID5_2403, 이더넷 KOMBI, 순정 HUD)이고, 다른 차에서는 확인하지 않았습니다.

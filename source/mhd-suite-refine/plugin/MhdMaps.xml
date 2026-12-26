@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<!-- MHD+ Suite Refine v1.6.1 (full screen area x 16..1243, y 11..465). Based on ID6 Apps MhdMaps (MIT License). -->
+<!-- MHD+ Suite Refine v1.6.2 (full screen area x 16..1243, y 11..465). Based on ID6 Apps MhdMaps (MIT License). -->
 <pluginApps>
   <pluginApp applicationType="VehicleInformation" applicationWeight="208" text="MHD+ Suite">
     <entryButton id="1" action="10">

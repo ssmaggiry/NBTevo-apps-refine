@@ -30,6 +30,7 @@ int main(void) {
     {"USB1 5000 copy\n", 5200}, {"USB1 5000 update\n", 5200}, {"USB1 5000 copy\n", 16000}, {"USB1 5000 copy\n", 4000},
     {"USB1 5000 rm\n", 5200}, {"CPR1 5000\n", 5200}, {"USB1 copy\n", 5200}, {"USB1 4294967000 update", 200},
     {"USB1 5000 reboot\n", 5200}, {"USB1 5000 reboot\n", 15001}, {"USB1 5000 rebootx\n", 5200},
+    {"USB1 5000 back\n", 5200}, {"USB1 5000 backx\n", 5200},
   };
   char a[8];
   for (unsigned i = 0; i < sizeof t / sizeof t[0]; i++) { int d = rg_usb_due(t[i].c, t[i].now, a, sizeof a); printf("%d%s,", d, d ? a : ""); }
@@ -47,7 +48,7 @@ class Usb(unittest.TestCase):
             Path(d, 'm.c').write_text(MAIN)
             subprocess.run(['clang', '-w', '-I', str(ROOT / 'src'), '-o', str(Path(d, 'm')), str(Path(d, 'm.c'))], check=True)
             out = subprocess.run([str(Path(d, 'm'))], capture_output=True, text=True, check=True).stdout.strip()
-        self.assertEqual(out, '1copy,1update,0,0,0,0,0,1update,1reboot,0,0,')  # fresh, 11 s old, in the future, unknown, a restart, no time; across the wrap; v1.5.02: reboot, 10 s old, another word
+        self.assertEqual(out, '1copy,1update,0,0,0,0,0,1update,1reboot,0,0,1back,0,')  # fresh, 11 s old, in the future, unknown, a restart, no time; across the wrap; v1.5.02: reboot, 10 s old, another word
 
     def test_both_sides_and_menus(self):
         s = (ROOT / 'src' / 'rghook.c').read_text()

@@ -428,7 +428,12 @@ class Loop(unittest.TestCase):
         self.assertLess(rows[0][0], -2000)
         self.assertGreater(rows[-1][0], 1700)
         self.assertTrue(any(c == '3b' for _, _, c in rows))
-        self.assertFalse([r for r in rows if 0 <= r[0] < 300 and r[2].endswith('b')])
+        # 1.4.6: off when the RPM falls (100 rpm in 100 ms, RpmTrack kFall), not at the gear: the fed RPM stays at its 6400 top until
+        # about 100 ms after the shift and the first lower value may be only a little lower, depending on when the feed's 100 ms steps
+        # fall (6400 and 6304 still blinking: seen in Actions runs). From a clear fall on, no frame may blink
+        fallen = [r for r in rows if 0 <= r[0] < 500 and int(r[1].split('/')[0]) < 6250]
+        self.assertTrue(fallen)
+        self.assertFalse([r for r in fallen if r[2].endswith('b')])
         self.assertTrue(any(c == '4b' for ms, _, c in rows if ms > 1000))  # climbing in 4th
 
     # ---- the menu's USB rows without CarPlay (1.4.3_Test, usbService) ----

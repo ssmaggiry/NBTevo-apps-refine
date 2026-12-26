@@ -457,6 +457,38 @@ inline bool sameLanes(const Lanes &a, const Lanes &b) {
     if (a.kind[i] != b.kind[i] || !sameLaneDirections(a, i, b, i)) return false;
   return true;
 }
+// CPA Refine 1.4.8_Test (the car, 2026-12-26 15:56 KST, KakaoNavi: straight, left + U-turn, left, 4 x straight, right): the G30's KOMBI
+// refused every row of 8 lanes (method 0x0010, reply 0x81 / 0x25) and took every row of 3 to 6; 7 never came. So at most kLaneSend go
+// out. The owner's rule: only a straight lane between two straight lanes goes (the outer ones, those beside a turn and every lane to
+// take stay: which lane turns is what matters); a row still too long after that is not sent, the arrow alone is.
+enum {
+  kLaneSend = 6
+};
+inline void fitLanes(Lanes &l) {
+  while (l.n > kLaneSend) {
+    u32 at = 0;
+    for (u32 i = 1; i + 1 < l.n; i++) {
+      bool plain = l.kind[i] == kLaneOther;
+      for (u32 j = i - 1; j <= i + 1; j++)
+        if (l.arrow[j] != kStraight || l.extraCount[j])
+          plain = false;
+      if (plain)
+        at = i;
+    }
+    if (!at) {
+      l.n = 0;
+      return;
+    }
+    for (u32 i = at; i + 1 < l.n; i++) {
+      l.kind[i] = l.kind[i + 1];
+      l.arrow[i] = l.arrow[i + 1];
+      l.extraCount[i] = l.extraCount[i + 1];
+      memcpy(l.extra[i], l.extra[i + 1], sizeof l.extra[i]);
+      l.hl[i] = l.hl[i + 1];
+    }
+    l.n--;
+  }
+}
 
 // ---- the lane model 0x1B (method 0x0010), NBT-AAD's decoding of 126 factory frames -------------------------------------------
 //   body = handle | model id (0x1B000000) | 0x1B | len - 17 | 1 | model id | 0x1B | n | lanes | m | boundaries | d0 | d1 | d2 | 0
@@ -1743,6 +1775,8 @@ inline void manOf(const rg_view &v, Man &m) {
           m.lanes.extra[i][m.lanes.extraCount[i]++] = code;
       }
     }
+    if (gSeries())
+      fitLanes(m.lanes);
   }
 }
 
@@ -1999,6 +2033,17 @@ struct Output {
   bool lpEverLane;
   u32 lpTicks, lpGen, lpId;
   Lanes lpLanes;
+  // CPA Refine 1.4.8_Test: the last lane row the KOMBI refused though it took the same maneuver without it, and how many such rows
+  // this session: that row is not sent again, after kLaneRefusals no row at all
+  Lanes refusedRow;
+  u32 laneRefusals;
+  enum {
+    kLaneRefusals = 3
+  };
+  void dropRefused(Lanes &l) const {
+    if (l.n && (laneRefusals >= kLaneRefusals || (laneRefusals && sameLanes(l, refusedRow))))
+      l.n = 0;
+  }
   void lpResetProof() { lpTicks = lpGen = lpId = 0; lpLanes.n = 0; }
   void lpObserve(const Man &m, bool eligible) {
     if (!eligible || !m.lpGeneration || !m.lanes.n) { lpResetProof(); return; }
@@ -2036,6 +2081,19 @@ struct Output {
     frLastSeq = frRetryAt = 0;
     retryAt = 0;
     rejects = 0;
+    refusedRow.n = laneRefusals = 0;
+  }
+  // CPA Refine 1.4.8_Test: refused three times in a row, the next try is kRejectWaitMs away (the widget may show the song meanwhile:
+  // rgkombi.cpp); a new route tries at once
+  enum {
+    kRejectWaitMs = 120000
+  };
+  bool resting(u32 now) const {
+    return rejects >= 3 && retryAt && (int)(now - retryAt) < 0;
+  }
+  void newRoute() {
+    if (rejects >= 3)
+      rejects = retryAt = 0;
   }
   void reset() {
     shown = false;
@@ -2102,15 +2160,20 @@ struct Output {
   // known (the same car took the drive before it). Now a rejected route graph or distance update clears the KOMBI at once (also when
   // nothing is taken as shown), and the whole graph goes again 10 s later; after 3 rejections in a row it stays cleared and off
   // for the session (a graph taken in between starts the count again). Not tried in a car.
+  // CPA Refine 1.4.8_Test (the car, 2026-12-26: three refusals of one lane row, and no arrow, song or RPM screen until the next CarPlay
+  // session): never off for good; after 3 in a row the next try comes kRejectWaitMs later or with a new route.
   void rejected(const char *what, u32 now) {
     bool ok = c.cancel(g);
     clearFailed = !ok;
     reset();
     rejects++;
     if (rejects >= 3) {
-      log(ok ? "CarPlayMenu: KOMBI rejected the %s (3 of 3): cleared; CarPlay arrows off until the HMI restarts"
-             : "CarPlayMenu: KOMBI rejected the %s (3 of 3): the clear FAILED too; CarPlay arrows off until the HMI restarts", what);
-      failed = true;
+      rejects = 3;
+      log(ok ? "CarPlayMenu: KOMBI rejected the %s (3 of 3): cleared; again in 2 minutes or with a new route"
+             : "CarPlayMenu: KOMBI rejected the %s (3 of 3): the clear FAILED too; again in 2 minutes or with a new route", what);
+      retryAt = now + kRejectWaitMs;
+      if (!retryAt)
+        retryAt = 1;
       return;
     }
     const char n[2] = { (char)('0' + rejects), 0 };  // log() takes strings only
@@ -2144,6 +2207,22 @@ struct Output {
     log("FR-01: Type40 idx3 0x26; stop batch, defer cleanup to ownership check");
     return true;
   }
+  // CPA Refine 1.4.8_Test: the KOMBI refused the maneuver with its lane row: the same maneuver without the row. Taken: the row was the
+  // reason (dropRefused), and one arrow a lane, tried on the way, was not the cure
+  bool withoutLanes(const Man &m, u32 now) {
+    static Man n;
+    n = m;
+    n.lanes.n = 0;
+    if (!showManeuver(n, now))
+      return false;
+    compositeOff() = false;
+    refusedRow = m.lanes;
+    laneRefusals++;
+    char c[2] = { (char)('0' + m.lanes.n % 10), 0 };
+    log(laneRefusals >= kLaneRefusals ? "CarPlayMenu: KOMBI refused a row of %s lanes: the arrow without it; no lanes any more this session"
+                                      : "CarPlayMenu: KOMBI refused a row of %s lanes: the arrow without it", c);
+    return true;
+  }
   bool showManeuver(const Man &m, u32 now) {
     if (g_d1_context) g_d1_context("MANEUVER", m.index, m.metres, m.lanes.n, 0, g.m0, g.span);
     const Lanes *lp = m.lanes.n ? &m.lanes : 0;
@@ -2165,6 +2244,8 @@ struct Output {
             done = true;
         }
         if (!done && r == Client::kRejected) {
+          if (lp)
+            return withoutLanes(m, now);
           log("CarPlayMenu: KOMBI: in-place update rejected: whole graphs from now on");
           inplaceOk = false;
         } else if (!done) {
@@ -2172,6 +2253,8 @@ struct Output {
           return false;
         }
       } else if (r == Client::kRejected) {
+        if (lp)
+          return withoutLanes(m, now);
         log("CarPlayMenu: KOMBI: in-place update rejected: whole graphs from now on");
         inplaceOk = false;
       } else {
@@ -2199,6 +2282,8 @@ struct Output {
         r = send("route graph", b);
         if (frIntercept(r)) return false;
       }
+      if (r == Client::kRejected && lp)
+        return withoutLanes(m, now);
       if (r == Client::kRejected) {
         rejected("route graph", now);
         return false;
@@ -2295,6 +2380,7 @@ struct Output {
       candManValid = false;
     static Man mm;  // m with the lane row as it is to be shown (kLaneGapMs, kCandTicks ticks)
     mm = m;
+    dropRefused(mm.lanes);
     if (same && shown) {  // what is shown stays (a change not yet steady, or a street within 4 s of the last graph)
       mm.dir = lastDir;
       if (!roadSame)
@@ -2323,7 +2409,7 @@ struct Output {
           d[k++] = *q;
         for (const char *q = " ("; *q; q++)
           d[k++] = *q;
-        d[k++] = (char)('0' + mm.lanes.n % 10);
+        d[k++] = (char)('0' + lastLanes.n % 10);
         for (const char *q = " lanes)"; *q; q++)
           d[k++] = *q;
         d[k] = 0;
@@ -2378,6 +2464,7 @@ struct Output {
       candManValid = false;
     static Man mm;
     mm = m;
+    dropRefused(mm.lanes);
     if (same && shown) {
       mm.dir = lastDir;
       if (!roadSame) cpy(mm.road, lastRoad, sizeof mm.road);
@@ -2452,7 +2539,7 @@ struct Output {
           d[k++] = *q;
         for (const char *q = " ("; *q; q++)
           d[k++] = *q;
-        d[k++] = (char)('0' + mm.lanes.n % 10);
+        d[k++] = (char)('0' + lastLanes.n % 10);
         for (const char *q = " lanes)"; *q; q++)
           d[k++] = *q;
         d[k] = 0;

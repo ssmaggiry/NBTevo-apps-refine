@@ -20,6 +20,8 @@
     <raAction id="772" />
     <raAction id="774" />
     <raAction id="780" />
+    <raAction id="196" />
+    <raAction id="814" />
     <raAction id="744" />
     <raAction id="745" />
     <raAction id="746" />
@@ -30,6 +32,9 @@
     <hmiAction id="710" target="711" />
     <hmiAction id="730" target="731" />
     <hmiAction id="740" target="741" />
+    <hmiAction id="790" target="791" />
+    <hmiAction id="800" target="801" />
+    <hmiAction id="810" target="811" />
   </actions>
   <models>
     <textIdModel id="10" textId="1">
@@ -45,6 +50,8 @@
     <raBoolModel id="773" />
     <raBoolModel id="775" />
     <raBoolModel id="781" />
+    <raBoolModel id="197" />
+    <raBoolModel id="815" />
     <raBoolModel id="753" />
     <raBoolModel id="754" />
     <raBoolModel id="755" />
@@ -54,9 +61,14 @@
     <raDataModel id="630" modelType="Richtext" />
     <raDataModel id="631" modelType="Richtext" />
     <raDataModel id="632" modelType="Richtext" />
-    <raDataModel id="633" modelType="Richtext" />
     <raDataModel id="634" modelType="Richtext" />
     <raDataModel id="771" modelType="Richtext" />
+    <raDataModel id="635" modelType="Richtext" />
+    <raDataModel id="636" modelType="Richtext" />
+    <raDataModel id="637" modelType="Richtext" />
+    <raDataModel id="638" modelType="Richtext" />
+    <raDataModel id="639" modelType="Richtext" />
+    <raDataModel id="640" modelType="Richtext" />
   </models>
   <events />
   <hmiStates>
@@ -67,7 +79,7 @@
         <button action="620" id="642" text="Update &amp; Logs" />
         <label id="644" model="634" />
         <label id="645" model="634" />
-        <label id="643" model="633" />
+        <label id="643" model="632" />
       </components>
     </hmiState>
     <hmiState id="621" text="UPDATE &amp; LOGS">
@@ -77,7 +89,7 @@
         <checkbox action="155" id="158" model="156" text="USB에서 업데이트 설치" />
         <label id="670" model="630" />
         <label id="671" model="631" />
-        <label id="672" model="632" />
+        <button action="790" id="672" text="CPA Refine v1.4.8_build by burrow" />
       </components>
     </hmiState>
     <hmiState id="731" text="HUD ROUTE">
@@ -94,6 +106,30 @@
         <checkbox action="772" id="776" model="773" text="시프트 인디케이터" />
         <checkbox action="774" id="777" model="775" text="스포츠 모드 시 인디케이터" />
         <button action="740" id="742" text="Red Zone Setting" />
+      </components>
+    </hmiState>
+    <hmiState id="791" text="VERSION">
+      <components>
+        <button action="800" id="802" text="안전 모드 해제" />
+      </components>
+    </hmiState>
+    <hmiState id="811" text="PREVIOUS VERSION">
+      <components>
+        <label id="817" text="다시 설치한 뒤 재부팅합니다" />
+        <label id="818" model="637" />
+        <checkbox action="814" id="816" model="815" text="되돌리고 재부팅" />
+        <label id="819" model="638" />
+        <label id="820" model="639" />
+      </components>
+    </hmiState>
+    <hmiState id="801" text="SAFE MODE">
+      <components>
+        <label id="793" text="오류로 재부팅됐다면 반복될 수 있음" />
+        <label id="794" text="먼저 로그를 USB에 복사하세요" />
+        <checkbox action="196" id="797" model="197" text="해제하고 재부팅" />
+        <label id="795" model="635" />
+        <label id="796" model="636" />
+        <label id="798" model="640" />
       </components>
     </hmiState>
     <hmiState id="741" text="RED ZONE">
