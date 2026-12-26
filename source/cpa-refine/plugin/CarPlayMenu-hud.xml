@@ -111,6 +111,7 @@
     <hmiState id="791" text="VERSION">
       <components>
         <button action="800" id="802" text="안전 모드 해제" />
+        <button action="810" id="812" text="이전 버전으로 되돌리기" />
       </components>
     </hmiState>
     <hmiState id="811" text="PREVIOUS VERSION">

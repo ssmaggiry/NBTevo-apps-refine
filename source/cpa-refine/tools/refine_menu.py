@@ -37,8 +37,7 @@ at run time (English: text sent at run time is read as Latin-1 by the HMI).
             Red 6500 Blink 5525 Lights 3250 label 770, model 771
   791  VERSION (1.4.7_Test, the owner 2026-12-26: hidden behind the version row, on page 621 since 1.4.8_Test)
          >  안전 모드 해제                  -> 801 (button 800 / 802)
-         >  이전 버전으로 되돌리기          -> 811 (button 810 / 812): only when VERSION ends in _Test; a release leaves out this one
-                                            row, everything else (the page, its ids, the code) is the same
+         >  이전 버전으로 되돌리기          -> 811 (button 810 / 812): test builds and releases (the owner, 2026-12-26)
   811  PREVIOUS VERSION (1.4.7_Test): the release folder of the version before (carplay-advanced.sh keep_previous) installed again
             다시 설치한 뒤 재부팅합니다          label 817
             1.4.7_Test -> 1.4.6_Test            label 818, model 637
@@ -121,9 +120,8 @@ def build(version=VERSION):
           '      </components>', '    </hmiState>']
     L += ['    <hmiState id="791" text="VERSION">', '      <components>',  # 1.4.7_Test
           '        <button action="800" id="802" text="안전 모드 해제" />']
-    if test:
-        L.append('        <button action="810" id="812" text="이전 버전으로 되돌리기" />')
-    L += ['      </components>', '    </hmiState>',
+    L += ['        <button action="810" id="812" text="이전 버전으로 되돌리기" />',  # releases too since 1.4.8 (the owner)
+          '      </components>', '    </hmiState>',
           '    <hmiState id="811" text="PREVIOUS VERSION">', '      <components>',  # 1.4.7_Test
           '        <label id="817" text="다시 설치한 뒤 재부팅합니다" />',
           f'        <label id="818" model="{TEXT_BACK}" />',
