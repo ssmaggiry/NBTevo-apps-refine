@@ -225,32 +225,3 @@ func (h *HU) DirExists(dir string) bool {
 	out, _ := h.sh(`if [ -d "`+dir+`" ]; then echo YES; else echo NO; fi`, nil)
 	return strings.Contains(out, "YES")
 }
-
-// Reboot uses the head unit's own OnOffDSICommander appreset (the normal restart, as CPA does).
-func (h *HU) Reboot() error {
-	script := `if command -v sync >/dev/null 2>&1; then sync; fi; ` +
-		`for f in /opt/core/bin/OnOffDSICommander /opt/car/bin/OnOffDSICommander; do ` +
-		`if [ -x "$f" ]; then echo __OK__; "$f" appreset; exit 0; fi; done; ` +
-		`if [ -f /net/hu-jacinto/opt/car/bin/OnOffDSICommander ]; then echo __OK__; on -f hu-jacinto /opt/car/bin/OnOffDSICommander appreset; exit 0; fi; ` +
-		`echo __NOTOOL__`
-	type res struct {
-		out string
-		err error
-	}
-	ch := make(chan res, 1)
-	go func() { o, e := h.sh(script, nil); ch <- res{o, e} }()
-	var r res
-	select {
-	case r = <-ch:
-	case <-time.After(15 * time.Second): // the connection usually just dies
-		r.out = "__OK__"
-	}
-	h.Close()
-	if strings.Contains(r.out, "__NOTOOL__") {
-		return errors.New("재시작 도구(OnOffDSICommander)를 찾지 못함 — 볼륨 노브를 길게 눌러 재시작하세요")
-	}
-	if !strings.Contains(r.out, "__OK__") && r.err != nil {
-		return r.err
-	}
-	return nil
-}

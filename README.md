@@ -10,7 +10,7 @@ BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
 | CPA Refine (CarPlay 길 안내 → HUD, **G30 전용**) | [`source/cpa-refine/`](source/cpa-refine/) | [v1.4.8](../../releases/tag/cpa-refine-v1.4.8) |
 
 ## 설치는 Windows 인스톨러로
-[Releases](../../releases/tag/installer-v1.4.1)의 **`NBTevo-Installer-v1.4.1.zip`** 을 받아 압축을 풀고 `NBTevo-Installer.exe`를 실행하면, 이 파일 하나로 앱 설치·업데이트·제거·헤드유닛 재시작, 원하는 버전을 PC·USB에 저장(USB 업데이트용)까지 할 수 있습니다.
+[Releases](../../releases/tag/installer-v1.4.2)의 **`NBTevo-Installer-v1.4.2.zip`** 을 받아 압축을 풀고 `NBTevo-Installer.exe`를 실행하면, 이 파일 하나로 앱 설치·업데이트·제거·헤드유닛 재시작, 원하는 버전을 PC·USB에 저장(USB 업데이트용)까지 할 수 있습니다.
 ENET 케이블을 연결하고 Bavarian SSH로 SSH를 연 뒤 실행하세요. 루트 비밀번호는 자동으로 입력하고, 새로 릴리즈된 버전은 자동으로 목록에 나옵니다.
 → 사용법: [`installer/README_ko.md`](installer/README_ko.md)
 
@@ -116,7 +116,7 @@ v1.4.8에서 바뀐 점:
 소스와 빌드 방법: [`source/cpa-refine/`](source/cpa-refine/) (v1.4.8)
 
 ## 아직 테스트하지 못한 것과 알려진 문제
-2026-12-26까지의 실차(BMW G30 540i) 테스트 기준입니다.
+2026-12-27까지의 실차(BMW G30 540i) 테스트 기준입니다.
 
 ### 택시 미터기 1.8.4
 **아직 테스트하지 못한 것**
@@ -144,10 +144,15 @@ v1.4.8에서 바뀐 점:
 - 카카오내비로 안내받는 중에 시동을 껐다 켜면, CarPlay가 다시 연결된 뒤 HUD에 경로 대신 곡 정보가 나올 수 있습니다. iPhone이 "경로 없음"을 보내기 때문이며, 왜 보내는지는 아직 모릅니다. 이 버전은 경로를 다시 요청하지만 iPhone이 답하는지는 확인하지 못했습니다. 목적지를 다시 찍자 돌아온 적이 있습니다. 다른 내비 앱은 확인하지 못했습니다.
 - 카카오내비의 회전교차로는 그림만 나오고 나가는 방향은 표시되지 않습니다(카카오내비가 출구 각도를 보내지 않음).
 
-### 인스톨러 1.4.1
+### 인스톨러 1.4.2
+실차에서 앱 제거, 이전 앱 폴더의 USB 백업, [헤드유닛 재시작]을 확인했습니다. 1.4.1까지는 [헤드유닛 재시작]이 되지 않으니 1.4.2로 업데이트하세요.
+
 **아직 테스트하지 못한 것**
 - CPA Refine 제거
-- 이전 앱 폴더를 USB에 백업하고 되살리기
+- 백업된 앱 되살리기
+
+**알려진 문제 (아직 고치지 않음)**
+- USB에 백업할 때 파일 하나가 복사되지 않은 적이 있습니다(세 앱 가운데 하나, 원인은 아직 모름). 이때 이전 앱 폴더는 지워지지 않고 헤드유닛의 `PluginBackups`에 남습니다.
 
 ## 크레딧
 화면·통신 공통 코드 일부와 MHD+ Suite Refine은 [iDriveDeck](https://github.com/inotbarnacle/iDriveDeck)(MIT 라이선스)에서 가져왔습니다 → [`source/taxi-meter/LICENSE-iDriveDeck.txt`](source/taxi-meter/LICENSE-iDriveDeck.txt), [`source/mhd-suite-refine/LICENSE`](source/mhd-suite-refine/LICENSE)

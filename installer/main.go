@@ -20,7 +20,7 @@ import (
 	"time"
 )
 
-var Version = "1.4.1" // the installer's own version (release tag installer-v<version>)
+var Version = "1.4.2" // the installer's own version (release tag installer-v<version>)
 
 // Label follows the version on the screen only ("1.4.1_Test"); tags, file names and every version comparison use Version alone.
 // "sh build.sh release" sets the release label.
@@ -896,14 +896,13 @@ func (s *server) routes() http.Handler {
 			if !s.hu.Connected() {
 				return errors.New("먼저 헤드유닛에 연결하세요")
 			}
-			s.info("헤드유닛 재시작 명령 보냄 (OnOffDSICommander appreset)")
-			if err := s.hu.Reboot(); err != nil {
+			if err := s.hu.Reboot(s.info); err != nil {
 				return err
 			}
 			s.mu.Lock()
 			s.installed = nil
 			s.mu.Unlock()
-			s.logf("ok", "재시작 중 — 연결이 끊깁니다. 다시 쓰려면 Bavarian SSH로 SSH를 다시 연 뒤 [연결]")
+			s.logf("ok", "헤드유닛이 꺼진 것을 확인함, 재시작 중 — 다시 쓰려면 Bavarian SSH로 SSH를 다시 연 뒤 [연결]")
 			return nil
 		})
 		if err != nil {
