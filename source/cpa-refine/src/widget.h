@@ -201,14 +201,14 @@ u32 cfgNum(const char *name, u32 def, u32 max) {
 }
 
 // ---- the menu's USB rows (cpm.cpp usb::thread, rghook.c usb_watch_step) --------------------------------------------------------------
-// The menu writes "USB1 <ms> copy|update|reboot". mm-ipod looks every 300 ms and comes first; a request 1.2 s old is still there only
+// The menu writes "USB1 <ms> copy|update|reboot|back". mm-ipod looks every 300 ms and comes first; a request 1.2 s old is still there only
 // without CarPlay: taken here (the unlink decides who has it), under 10 s old. usb.sh gets this process's environment without
 // LD_PRELOAD and CPM_* (with them its shell would run this loop) and only the three standard files, none of our connections.
 alignas(8) const char kUsbReq[] = "/dev/shmem/carplaymenu-usbreq";
 alignas(8) char g_usbSh[160];
-int usbAct(const char *b, u32 now) {  // 0 copy, 1 update, 2 reboot; -1 not ours (yet)
+int usbAct(const char *b, u32 now) {  // 0 copy, 1 update, 2 reboot, 3 back (1.4.7_Test); -1 not ours (yet)
   static const char kHead[] = "USB1 ";
-  static const char *const kNames[3] = { "copy", "update", "reboot" };
+  static const char *const kNames[4] = { "copy", "update", "reboot", "back" };
   u32 i = 0, t = 0, digits = 0;
   for (; kHead[i]; i++)
     if (b[i] != kHead[i])
@@ -220,7 +220,7 @@ int usbAct(const char *b, u32 now) {  // 0 copy, 1 update, 2 reboot; -1 not ours
   u32 d = now - t;
   if (d < 1200 || d >= 10000)
     return -1;
-  for (int k = 0; k < 3; k++) {
+  for (int k = 0; k < 4; k++) {
     u32 n = 0;
     while (kNames[k][n] && b[i + n] == kNames[k][n])
       n++;
@@ -243,6 +243,7 @@ void usbService(u32 now) {
   alignas(8) static char aCopy[] = "copy";
   alignas(8) static char aUpdate[] = "update";
   alignas(8) static char aReboot[] = "reboot";
+  alignas(8) static char aBack[] = "back";
   alignas(8) static char a0[] = "ksh";
   alignas(8) static char aWho[] = "widget";
   alignas(8) static const char kKsh[] = "/bin/ksh";
@@ -253,7 +254,7 @@ void usbService(u32 now) {
   snprintf(g_usbSh, sizeof g_usbSh, "%s", readFile(kDirs[0], c, sizeof c) > 0 ? kDirs[0] : kDirs[1]);
   argv[0] = a0;
   argv[1] = g_usbSh;
-  argv[2] = k == 0 ? aCopy : k == 1 ? aUpdate : aReboot;
+  argv[2] = k == 0 ? aCopy : k == 1 ? aUpdate : k == 2 ? aReboot : aBack;
   argv[3] = aWho;
   argv[4] = 0;
   char ***ev = (char ***)dlsym(dlopen("libc.so.3", 2), "environ");

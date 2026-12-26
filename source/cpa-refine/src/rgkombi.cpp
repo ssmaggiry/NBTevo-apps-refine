@@ -550,6 +550,7 @@ void *worker(void *) {
   // CPA Refine 1.1.4: no song without a route (1.1.0 - 1.1.3 showed it as an arrow-less maneuver: the KOMBI always drew a unit
   // beside it, every unit byte 0-254 tried in the car 2026-12-16); the song shows on a route only, in place of the street
   bool watching = false, prevHave = false, yielded = false, everActive = false, inGap = false, waiting = false;
+  bool outputOff = false;  // CPA Refine 1.4.8_Test: nothing more goes to the KOMBI this session (this worker ended here before)
   u32 lastActive = 0, waitSince = 0, waitIdx = 0;
   u32 traceIdx = ~0u, traceEpoch = ~0u, traceCount = 0;
   int traceAction = -1;
@@ -608,9 +609,15 @@ void *worker(void *) {
     // iPhone sends (distance, the next maneuver), as while guiding (1.4.6); before, nothing was sent until Route Set came back
     bool within = gap || (got && everActive && v.hold && v.rs != 2);
     slog.poll(now);
-    cpwWrite(now, cfg ? cfg : kCfg, have || within, slog.w.active);  // CPA Refine 1.3.2_Test: the widget's state file
     bool started = have && !prevHave;
     prevHave = have;
+    if (started)
+      g_out.newRoute();
+    // CPA Refine 1.3.2_Test: the widget's state file. 1.4.8_Test: also once the output is off (this worker used to end there, and the
+    // widget with it: no song, no RPM screen); no arrow can come then, so no route is named and the song may show
+    cpwWrite(now, cfg ? cfg : kCfg, (have || within) && !outputOff && !g_out.resting(now), slog.w.active);
+    if (outputOff)
+      continue;
     if (slog.w.active && started && !g_out.frNeedsClear && !g_out.frWaiting) {
       slog.w.release();
       stampLog("kombi: BMW-route yield released: a new CarPlay route");
@@ -665,25 +672,29 @@ void *worker(void *) {
       if (rg_file_write(marker, mine) != 0) {
         stampLog("FR-01: marker write failed; output stopped");
         g_out.c.closeFd();
-        return 0;
+        outputOff = true;
+        continue;
       }
       if (!watching) { rg_watch_once(); watching = true; }
       if (slog.fd < 0) {
         stampLog("FR-01: BMW-route watch unavailable; no recovery packets sent");
         g_out.c.closeFd();
-        return 0;
+        outputOff = true;
+        continue;
       }
       const bool ok = g_out.c.frCancelFull(g_out.g);
       g_out.reset();
       g_out.clearFailed = !ok;
       if (!ok) {
         stampLog("FR-01: full cancel FAILED; output stopped; marker retained");
-        return 0;
+        outputOff = true;
+        continue;
       }
       rg_file_unlink(marker);
       if (alreadyTried) {
         stampLog("FR-01: retry budget exhausted; cleared; output stopped");
-        return 0;
+        outputOff = true;
+        continue;
       }
       // Require a new valid distance update AFTER cleanup and a 5 s cooldown.
       rg_view fresh;
@@ -727,7 +738,8 @@ void *worker(void *) {
         g_out.clear();
         if (g_out.clearFailed) {
           stampLog("B3-B3: old maneuver cancel FAILED; stopping G-series output");
-          return 0;
+          outputOff = true;
+          continue;
         }
         rg_file_unlink(marker);
         stampLog("LaneFix: cleared old maneuver while waiting for new data");
@@ -780,7 +792,7 @@ void *worker(void *) {
       rg_file_unlink(marker);
     if (g_out.failed) {
       stampLog("kombi: output off for this session");
-      return 0;
+      outputOff = true;
     }
   }
   return 0;

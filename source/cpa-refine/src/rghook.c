@@ -130,7 +130,7 @@ static u32 rg_now_ms(void) {
    runs as mm-ipod (allowed to write the stick and to install, where the HMI may not be), starts usb.sh from the plugin folder in a
    process of its own (spawnl P_NOWAITO: it outlives this session) for a request under 10 s old, once (the request is removed first).
    The menu starts usb.sh itself when nothing here took it within 3 s (no CarPlay session). 1 = due; act gets "copy" or "update"
-   (v1.5.02: or "reboot", the menu's "Restart head unit"). */
+   (v1.5.02: or "reboot", the menu's "Restart head unit"; 1.4.7_Test: or "back"). */
 #define RG_USB_REQ "/dev/shmem/carplaymenu-usbreq"
 #define RG_USB_SH "/var/opt/hmi/data/rw/Plugins/CarPlayMenu/usb.sh"
 int rg_usb_due(const char *c, u32 now, char *act, unsigned cap) {
@@ -154,6 +154,11 @@ int rg_usb_due(const char *c, u32 now, char *act, unsigned cap) {
   /* v1.5.02: "Restart head unit": usb.sh reboot (mm-ipod runs as root; the HMI's own sysmgr_reboot returned, 1.4.1) */
   if (q[0] == 'r' && q[1] == 'e' && q[2] == 'b' && q[3] == 'o' && q[4] == 'o' && q[5] == 't' && (q[6] == 0 || q[6] == '\n')) {
     act[0] = 'r', act[1] = 'e', act[2] = 'b', act[3] = 'o', act[4] = 'o', act[5] = 't', act[6] = 0;
+    return 1;
+  }
+  /* CPA Refine 1.4.7_Test: the previous version installed again: usb.sh back */
+  if (q[0] == 'b' && q[1] == 'a' && q[2] == 'c' && q[3] == 'k' && (q[4] == 0 || q[4] == '\n')) {
+    act[0] = 'b', act[1] = 'a', act[2] = 'c', act[3] = 'k', act[4] = 0;
     return 1;
   }
   return 0;
@@ -266,7 +271,17 @@ static void log_text(const char *s) {
          twice at a start, which pushed the drive before out) */
       int (*rn)(const char *, const char *) = (int (*)(const char *, const char *))libc("rename");
       char a[160], b[160];
-      if (rn && strlen(lp) < sizeof a - 4) {
+      /* CPA Refine 1.4.7_Test: wireless CarPlay's first (Bluetooth) session leaves a log of about 2.5 KB at every start; with five kept,
+         the drive of 2026-12-25 10:51 was pushed out within three hours. A log under 4 KB is written over, not kept. */
+      static u8 small[4096];
+      long had = 0;
+      int of = r_open(lp, 0, 0);
+      if (of >= 0) {
+        for (long k; had < (long)sizeof small && (k = r_read(of, small, sizeof small - (unsigned long)had)) > 0;)
+          had += k;
+        r_close(of);
+      }
+      if (rn && had >= (long)sizeof small && strlen(lp) < sizeof a - 4) {
         for (int k = 3; k >= 0; k--) {
           if (k)
             snprintf(a, sizeof a, "%s.%d", lp, k);
@@ -1107,6 +1122,7 @@ static void exit_fallback(struct rgs_man *M) {
   }
 }
 
+static void rr_state(u32 old_rs, u32 rs);
 static void on_rg_locked(u32 mid, const u8 *p, u32 n);
 static void kick(void) {
 #ifdef RGHOOK_KOMBI
@@ -1118,7 +1134,10 @@ static void kick(void) {
 }
 static void on_rg(u32 mid, const u8 *p, u32 n) {
   st_lock();
+  u32 rs0 = st.route_state;
   on_rg_locked(mid, p, n);
+  if (mid == 0x5201)
+    rr_state(rs0, st.route_state);
   st_unlock();
   kick();
 }
@@ -1628,17 +1647,15 @@ static void fix_packet(u8 *pk, u32 n) {
   if (n > 9)
     pk[n - 1] = checksum(pk + 9, n - 10);
 }
-static void inject_start(void) {
-  u8 m[64], pk[80];
-  u32 k = 6;
-  k += tlv16(m + k, 0, RG_COMP_ID);
-  k += tlv(m + k, 1, 0, 0);
-  k += tlv(m + k, 2, 0, 0);
-  k += tlv(m + k, 3, 0, 0); /* component, request SourceName, SourceSupportsRouteGuidance, SupportsExitInfo */
+/* our own control message to the iPhone, k bytes with its 6-byte header: the next link sequence number, delta + 1.
+   CPA Refine 1.4.8_Test: 1 = sent. A write that fails (nothing went out) counts nothing: the numbers were moved on before whatever
+   write() said, so the next packet left a gap on the link. The rest of a short write is finished here, as in write() below. */
+static int inject_msg(u8 *m, u32 k, u32 mid) {
+  u8 pk[80];
   m[0] = 0x40;
   m[1] = 0x40;
   wbe16(m + 2, k);
-  wbe16(m + 4, 0x5200);
+  wbe16(m + 4, mid);
   pk[0] = 0xff;
   pk[1] = 0x5a;
   pk[4] = ACK;
@@ -1647,13 +1664,64 @@ static void inject_start(void) {
   pk[7] = (u8)ctl_sess;
   memcpy(pk + 9, m, k);
   fix_packet(pk, 9 + k + 1);
-  r_write(transport_fd, pk, 9 + k + 1);
+  long n = 9 + k + 1, w = r_write(transport_fd, pk, n);
+  if (w <= 0) {
+    static int said;
+    if (!said)
+      log_text("inject: the transport took nothing: again with the next message\n");
+    said = 1;
+    return 0;
+  }
+  for (int tries = 0; w < n && tries < 500; tries++) {
+    long r = r_write(transport_fd, pk + w, n - w);
+    if (r > 0)
+      w += r;
+    else
+      usleep(2000);
+  }
+  if (w < n)
+    log_text("inject: transport stalled, part of a packet not sent\n");
   last_out_seq = (last_out_seq + 1) & 0xff;
   delta = (delta + 1) & 0xff;
+  return 1;
+}
+static int inject_start(void) {
+  u8 m[64];
+  u32 k = 6;
+  k += tlv16(m + k, 0, RG_COMP_ID);
+  k += tlv(m + k, 1, 0, 0);
+  k += tlv(m + k, 2, 0, 0);
+  k += tlv(m + k, 3, 0, 0); /* component, request SourceName, SourceSupportsRouteGuidance, SupportsExitInfo */
+  if (!inject_msg(m, k, 0x5200))
+    return 0;
   injected = 1;
   char b[96];
   snprintf(b, sizeof b, "inject StartRouteGuidanceUpdates seq=%u (delta now %u)\n", last_out_seq, delta);
   log_text(b);
+  return 1;
+}
+
+/* CPA Refine 1.4.7_Test (the car, 2026-12-25 12:59 and 13:50, KakaoNavi still guiding on the CarPlay screen): connected again within a
+   route, the iPhone names the route (state 1) for about 4 s, then says state 0 and nothing more until a new route is set. When that
+   happens within 20 s of our request, guidance is asked for again (Stop 0x5203, Start 0x5200) 0.5 s, 3 s and 15 s after it, while the
+   state stays 0. The first two are within the KOMBI's 5 s gap, so an answer keeps the arrow and the song never comes up. Whether the
+   iPhone answers is not known yet: the log shows it. An arrival (state 2, or the destination 300 m or less away) is left alone. */
+static u32 rr_start_ms, rr_drop_ms, rr_tries;
+static int rr_dropped;
+static void rr_state(u32 old_rs, u32 rs) { /* under st_lock, after a 0x5201 */
+  if (rs == 0 && old_rs == 1 && rr_start_ms && rg_now_ms() - rr_start_ms < 20000 && !(st.dist && st.dist <= 300)) {
+    rr_dropped = 1;
+    rr_drop_ms = rg_now_ms();
+    rr_tries = 0;
+  } else if (rs != 0) {
+    if (rr_dropped && rr_tries) {
+      char b[96];
+      snprintf(b, sizeof b, "rghook: 1.4.7 route state %u, %u ms after the route was dropped (asked again %u times)\n", rs,
+               rg_now_ms() - rr_drop_ms, rr_tries);
+      log_text(b);
+    }
+    rr_dropped = 0;
+  }
 }
 
 static void log_mid(const char *dir, u32 mid, u32 ml, const u8 *msg);
@@ -2219,6 +2287,22 @@ int rg_song(char *title, char *artist, unsigned cap, unsigned *seq) {
   st_unlock();
   return np.known != 0;
 }
+static void rr_tick(void) { /* the reading thread, after every packet: the song's position comes about twice a second */
+  static const u32 at[] = { 500, 3000, 15000 };
+  if (!rr_dropped || !injected || rr_tries >= 3 || rg_now_ms() - rr_drop_ms < at[rr_tries])
+    return;
+  lock();
+  if (!out_left && !out_hold_len) { /* not between the pieces of a driver packet */
+    u8 m[16];
+    u32 k = 6;
+    k += tlv16(m + k, 0, RG_COMP_ID);
+    if (inject_msg(m, k, 0x5203) && inject_start()) { /* 1.4.8_Test: not sent = not a try, again with the next packet */
+      rr_tries++;
+      log_text("rghook: 1.4.7 the route was dropped just after the connection: guidance asked for again\n");
+    }
+  }
+  unlock();
+}
 /* StartRouteGuidanceUpdates waits for both IdentificationAccepted (0x1D02) and AuthenticationSucceeded (0xAA05): a real iPhone (2026-11-11,
    MINI F54, wireless) identifies first and authenticates afterwards, and ignored the request sent between the two (no reply at all). */
 static void packet_done(void) {
@@ -2260,8 +2344,14 @@ static void packet_done(void) {
   accepted = ident_ok && auth_ok;
   if (accepted && !injected) {
     lock();
-    if (!out_left && !out_hold_len) /* not between the pieces of a driver packet: tried again with the next message */
-      inject_start();
+    if (!out_left && !out_hold_len) { /* not between the pieces of a driver packet: tried again with the next message */
+      if (inject_start()) {
+        rr_start_ms = rg_now_ms();
+        if (!rr_start_ms)
+          rr_start_ms = 1;
+        rr_dropped = 0;
+      }
+    }
     unlock();
 #ifdef RGHOOK_MOST
     /* The MOST client starts with the CarPlay session, not with the first route message: its loop also takes the HUD test channel
@@ -2269,6 +2359,8 @@ static void packet_done(void) {
     rgh_kick();
 #endif
   }
+  if (accepted)
+    rr_tick();
 #ifdef RGHOOK_KOMBI
   if (accepted)
     rgk_kick(); /* CPA Refine 1.3.2_Test (NEXTHUD's way): the KOMBI worker from the session start, so the widget's state file is there

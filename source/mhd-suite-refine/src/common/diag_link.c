@@ -288,6 +288,7 @@ static int most_request_link(struct diag_link *l, unsigned ecu, const unsigned c
     size_t len = 0;
     enum most_rc rc;
     int lock = -1;
+    l->link_refused = 0;
     if (l->lost) return -1;
     if (!diag_running || ecu != MOST_ECU_DME || n == 0 || n > 16) return -3;
     if (l->cfg.kind == DIAG_LOOP) {
@@ -303,6 +304,7 @@ static int most_request_link(struct diag_link *l, unsigned ecu, const unsigned c
         close(lock);
     }
     if (rc == MOST_CLOSED) { l->lost = 1; return -1; }
+    if (rc == MOST_NOROUTE) l->link_refused = 1;
     if (rc != MOST_REPLY) return -3;
     if (len >= 3 && reply[0] == 0x7f) { *negative = reply[2]; return -2; }
     if (len < pn || memcmp(reply, prefix, pn)) return -3;

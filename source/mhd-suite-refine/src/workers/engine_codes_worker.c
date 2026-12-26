@@ -40,6 +40,18 @@ static void code_wait(unsigned ms) {
     while (diag_running && (now=bd_mono_ms())<until) poll(0,0,(int)(until-now));
 }
 
+/* v1.6.2: the link and every answer of a clear, printed after the result line as "step: 14 FFFFFF -> NRC 22" for the plugin's log. */
+static char clear_steps[480];
+
+static void clear_step(const struct diag_link *link, const char *what, int n, unsigned negative) {
+    const size_t used=strlen(clear_steps);
+    if (n==-2) snprintf(clear_steps+used,sizeof clear_steps-used,"step: %s -> NRC %02X\n",what,negative);
+    else if (n==-3 && link->link_refused)
+        snprintf(clear_steps+used,sizeof clear_steps-used,"step: %s -> refused by head unit (%02X)\n",what,
+                 (unsigned)most_refusal_code() & 0xffu);
+    else snprintf(clear_steps+used,sizeof clear_steps-used,"step: %s -> %s\n",what,n>0 ? "ok" : "no valid reply");
+}
+
 static void restore_code_session(struct diag_link *link) {
     const unsigned char request[]={0x10,0x01}, prefix[]={0x50,0x01};
     unsigned char response[16];
@@ -51,8 +63,9 @@ static void restore_code_session(struct diag_link *link) {
 static void fault_codes(struct diag_link *link, int clear) {
     /* Fault, pending, confirmed, failed since clear, or warning requested.
      * Bits 0x10 and 0x40 only report incomplete tests. */
-    enum { fault_status = 0xaf, clear_timeout = 15000 };
-    const unsigned char read_request[]={0x19,0x02,fault_status}, read_reply[]={0x59,0x02};
+    enum { fault_status = 0xaf, bmw_fault_status = 0x0c, clear_timeout = 15000 };
+    unsigned char read_request[]={0x19,0x02,fault_status};
+    const unsigned char read_reply[]={0x59,0x02};
     const unsigned char clear_request[]={0x14,0xff,0xff,0xff}, clear_reply[]={0x54};
     unsigned char reply[4094];
     unsigned negative;
@@ -60,60 +73,80 @@ static void fault_codes(struct diag_link *link, int clear) {
     int n, i, count=0, shown=0, full, extended=0;
     if (!diag_link_up(link)) { puts("Diagnostic gateway unavailable"); return; }
     if (clear) {
+        const char *how="14 FFFFFF, default session";
+        snprintf(clear_steps,sizeof clear_steps,"step: link %s\n",diag_link_on_most(link) ? "MOST" : "HSFZ");
         n=diag_link_request(link,0x12,clear_request,4,clear_reply,1,reply,sizeof reply,clear_timeout,&negative);
+        clear_step(link,how,n,negative);
         if (n==-2 && negative==0x21) {
             // The ECU explicitly refused because it was busy. A timeout is never retried.
             code_wait(350);
             n=diag_link_request(link,0x12,clear_request,4,clear_reply,1,reply,sizeof reply,clear_timeout,&negative);
+            clear_step(link,how,n,negative);
         }
         if (n==-2 && (negative==0x22 || negative==0x31 || negative==0x7e || negative==0x7f)) {
-            const unsigned original_nrc=negative;
             const unsigned char request[]={0x10,0x03}, prefix[]={0x50,0x03};
             unsigned session_nrc;
             const int session=diag_link_request(link,0x12,request,2,prefix,2,reply,sizeof reply,2000,&session_nrc);
+            clear_step(link,"10 03",session,session_nrc);
             if (session>=2) {
                 extended=1;
                 n=diag_link_request(link,0x12,clear_request,4,clear_reply,1,reply,sizeof reply,clear_timeout,&negative);
-            } else if (session==-2 && original_nrc!=0x22) {
-                printf("Clear refused (NRC %02X); extended session refused (%02X)\n",original_nrc,session_nrc);
-                return;
-            } else negative=original_nrc;
+                clear_step(link,"14 FFFFFF, extended session",n,negative);
+            }
+        }
+        // A refusal by the head unit means that the DME never got the clear, so another one is safe.
+        if ((n==-2 || (n==-3 && link->link_refused)) && diag_running) {
+            // v1.6.2: the G30 DME refuses the UDS clear; try the standard OBD one (service 04), in the default session.
+            const unsigned char obd_request[]={0x04}, obd_reply[]={0x44};
+            if (extended) { restore_code_session(link); extended=0; }
+            diag_link_tick(link);   /* a new minute for the MOST watchdog */
+            n=diag_link_request(link,0x12,obd_request,1,obd_reply,1,reply,sizeof reply,clear_timeout,&negative);
+            clear_step(link,"OBD 04",n,negative);
+            if (n>1) n=1;
         }
         if (n!=1) {
             if (extended) restore_code_session(link);
             if (n==-2 && (negative==0x22 || negative==0x83 || negative==0x88))
-                printf("Clear refused (NRC %02X). Park with ignition on and engine off.\n",negative);
+                printf("Clear refused (NRC %02X). Try with ignition on, engine off.\n",negative);
             else if (n==-2 && negative==0x33)
                 puts("Clear refused (NRC 33). The DME requires authorized diagnostics.");
             else if (n==-2) printf("Clear rejected by DME (NRC %02X)\n",negative);
+            else if (n==-3 && link->link_refused) puts("Clear refused by the head unit. The DME did not get it.");
             else puts("Clear unconfirmed. Read engine codes before retrying.");
+            fputs(clear_steps,stdout);
             return;
         }
         // The acknowledgement confirms the request. Allow fault memory to settle
         // and verify in the same session before restoring its default.
         code_wait(350);
     }
-    n=diag_link_request(link,0x12,read_request,3,read_reply,2,reply,sizeof reply,1800,&negative);
+    n=diag_link_request(link,0x12,read_request,3,read_reply,2,reply,sizeof reply,3500,&negative);
+    if (n==-2 && negative==0x31 && diag_running) {   // upstream 0.7.20: a DME that takes only pending and confirmed
+        read_request[2]=bmw_fault_status;
+        n=diag_link_request(link,0x12,read_request,3,read_reply,2,reply,sizeof reply,3500,&negative);
+    }
     if (clear && n<3 && diag_running) {
         // Recheck is read-only. Reconnect on a lost HSFZ link without issuing another clear.
         if (n==-1 && !diag_link_on_most(link)) diag_link_drop(link);
         if (diag_link_up(link))
-            n=diag_link_request(link,0x12,read_request,3,read_reply,2,reply,sizeof reply,1800,&negative);
+            n=diag_link_request(link,0x12,read_request,3,read_reply,2,reply,sizeof reply,3500,&negative);
     }
     if (extended) restore_code_session(link);
     if (n==-2) {
         printf(clear ? "Clear accepted; recheck refused (NRC %02X)\n" : "Read rejected (NRC %02X)\n",negative);
+        fputs(clear_steps,stdout);
         return;
     }
     full = diag_link_on_most(link) && n==MOST_INNER_MAX;   /* the tunnel reply filled its cap */
     if (full) n-=(n-3)%4;   /* it may end mid-record */
-    if (n<3 || (n-3)%4!=0) { puts(clear ? "Clear acknowledged; recheck unavailable" : "No valid code response"); return; }
-    supported_fault_status=reply[2] & fault_status;
+    if (n<3 || (n-3)%4!=0) { puts(clear ? "Clear acknowledged; recheck unavailable" : "No valid code response"); fputs(clear_steps,stdout); return; }
+    supported_fault_status=reply[2] & read_request[2];
     for (i=3;i<n;i+=4)
         if (reply[i+3] & supported_fault_status) ++count;
     if (clear) printf("Clear accepted; %d engine %s remain%s\n",count,
                       count==1 ? "code" : "codes",count==1 ? "s" : "");
     else printf("Engine: %d %s\n",count,count==1 ? "code" : "codes");
+    fputs(clear_steps,stdout);
     for (i=3;i<n && shown<128;i+=4) {
         if (!(reply[i+3] & supported_fault_status)) continue;
         printf("%02X%02X%02X  status %02X\n",reply[i],reply[i+1],reply[i+2],reply[i+3]);

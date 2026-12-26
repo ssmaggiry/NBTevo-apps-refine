@@ -1789,10 +1789,14 @@ const char *const kBootPending = "/var/opt/hmi/data/rw/carplaymenu/boot_pending"
 const char *const kSafeMode = "/var/opt/hmi/data/rw/carplaymenu/safe_mode";
 const u32 kStableS = 60;
 bool g_safe;
+namespace usb {
+void countText();
+}
 void *stableThread(void *) {
   for (u32 i = 0; i < kStableS * 2; i++)
     usleep(500000);
   unlink(kBootPending);
+  usb::countText();  // 1.4.7_Test
   logLine(g_safe ? "CarPlayMenu: boot guard: HMI up for a minute (safe mode stays until Restart to apply)"
                  : "CarPlayMenu: boot guard: HMI up for a minute, this boot counts as good");
   return 0;
@@ -2181,8 +2185,13 @@ const char *const kReq = "/dev/shmem/carplaymenu-usbreq";      // rghook.c RG_US
 const char *const kRes = "/dev/shmem/carplaymenu-usb.result";  // usb.sh: "run ...", then "ok ..." / "fail ..."
 // CPA Refine 1.1.0: the update page's status, hint and version lines (Richtext models of tools/refine_menu.py), as TaxiMeter's and
 // MHD Refine's: English, at most 36 characters a line (the HMI reads text sent at run time as Latin-1)
-const unsigned kTextStatus = 630, kTextHint = 631, kTextVersion = 632, kTextVersionMain = 633;
+const unsigned kTextStatus = 630, kTextHint = 631, kTextVersion = 632;  // 633: the main page's version until 1.4.6
 const unsigned kTextBlankMain = 634;  // CPA Refine 1.1.4: the empty line over the main page's version (as TaxiMeter's page)
+// CPA Refine 1.4.7_Test: "되돌리고 재부팅": usb.sh back installs the version before again (its release folder kept by the installer,
+// carplay-advanced.sh keep_previous, which writes its version to kPrevFile). Its row is in a _Test build's menu only.
+const unsigned kActBack = 814, kModelBack = 815, kTextBack = 637, kTextBackStatus = 638, kTextBackHint = 639;
+const char *const kPrevFile = "/var/opt/hmi/data/rw/carplaymenu/prev_version";
+const unsigned kTextSafe = 635, kTextSafeHint = 636;  // CPA Refine 1.4.7_Test: the safe mode page's two lines
 void setText(unsigned model, const char *text) {
   if (!g_app || !kHudOnly)
     return;
@@ -2197,6 +2206,60 @@ void status(const char *st, const char *hint) {
   setText(kTextStatus, st);
   setText(kTextHint, hint ? hint : "");
 }
+void safeStatus(const char *st, const char *hint) {  // 1.4.7_Test
+  setText(kTextSafe, st);
+  setText(kTextSafeHint, hint);
+}
+void backStatus(const char *st, const char *hint) {  // 1.4.7_Test
+  setText(kTextBackStatus, st);
+  setText(kTextBackHint, hint);
+}
+// the kept previous version, "" if none (or the same as this one)
+void prevVersion(char *v, unsigned cap) {
+  long n = 0;
+  int fd = open(kPrevFile, 0);
+  if (fd >= 0) {
+    n = read(fd, v, cap - 1);
+    close(fd);
+  }
+  unsigned i = 0;
+  while ((long)i < n && v[i] > ' ')
+    i++;
+  v[i] = 0;
+  const char *me = CPA_VERSION;
+  for (i = 0; v[i] && v[i] == me[i]; i++) {
+  }
+  if (!v[i] && !me[i])
+    v[0] = 0;
+}
+void backInit() {
+  char v[24], a[40];
+  prevVersion(v, sizeof v);
+  if (v[0])
+    snprintf(a, sizeof a, "%s -> %s", CPA_VERSION, v);
+  else
+    snprintf(a, sizeof a, "No previous version kept");
+  setText(kTextBack, a);
+  backStatus("", "");
+}
+// CPA Refine 1.4.7_Test (the owner, 2026-12-26): the safe mode page's last line, the count as boot.sh's guard will use it at the next
+// boot: boot_strikes while this boot has not run its minute (boot_pending there), 0 once it has (or after "해제하고 재부팅", which
+// removes boot_pending at once). At 2 boot.sh goes into safe mode and starts from 0 again; at 2 in safe mode it turns the plugin off.
+const unsigned kTextCount = 640;
+void countText() {
+  char b[8], a[40];
+  long n = 0;
+  unsigned c = 0;
+  int fd = flagGet(kBootPending) ? open("/var/opt/hmi/data/rw/carplaymenu/boot_strikes", 0) : -1;
+  if (fd >= 0) {
+    n = read(fd, b, sizeof b);
+    close(fd);
+  }
+  for (long i = 0; i < n && i < 2 && b[i] >= '0' && b[i] <= '9'; i++)
+    c = c * 10 + (unsigned)(b[i] - '0');
+  snprintf(a, sizeof a, flagGet(kSafeMode) ? "Short boots in safe mode: %u / 2" : "Short boots in a row: %u / 2", c);
+  setText(kTextCount, a);
+}
 bool has(const char *s, const char *w) {
   for (; *s; s++) {
     unsigned i = 0;
@@ -2210,6 +2273,10 @@ bool has(const char *s, const char *w) {
 // usb.sh's result line ("ok ..." / "fail ...") in two short lines
 void statusOf(int kind, int st, const char *line) {
   char a[40], b[40];
+  if (st < 2 && kind == 3) {
+    backStatus("No answer from usb.sh", "Copy logs to USB for details");
+    return;
+  }
   if (st < 2) {
     status("No answer from usb.sh", "See the log on the USB stick");
     return;
@@ -2234,6 +2301,19 @@ void statusOf(int kind, int st, const char *line) {
       snprintf(b, sizeof b, "%s", t);
       status("Copy failed", b);
     }
+    return;
+  }
+  if (kind == 3) {  // 1.4.7_Test
+    if (st == 2)
+      backStatus("Previous version installed", "Restarting in 3 s");
+    else if (has(t, "no previous"))
+      backStatus("No previous version kept", "Install it from USB");
+    else if (has(t, "SHA256") || has(t, "missing") || has(t, "check"))
+      backStatus("Check failed: SHA256", "This version kept");
+    else if (has(t, "another"))
+      backStatus("Busy, try again later", "This version kept");
+    else
+      backStatus("Failed", "This version kept");
     return;
   }
   if (kind == 1) {
@@ -2284,11 +2364,12 @@ int result(char *line, unsigned cap) {
 alignas(8) const char kActCopyW[] = "copy";
 alignas(8) const char kActUpdateW[] = "update";
 alignas(8) const char kActRebootW[] = "reboot";
+alignas(8) const char kActBackW[] = "back";  // 1.4.7_Test
 alignas(8) const char kKshPath[] = "/bin/ksh";
 alignas(8) const char kKshArg0[] = "ksh";
 alignas(8) const char kWhoHmi[] = "hmi";
-alignas(8) const char *const kActs[3] = {kActCopyW, kActUpdateW, kActRebootW};
-const unsigned kModels[3] = {kModelCopy, kModelUpdate, kModelReboot};
+alignas(8) const char *const kActs[4] = {kActCopyW, kActUpdateW, kActRebootW, kActBackW};
+const unsigned kModels[4] = {kModelCopy, kModelUpdate, kModelReboot, kModelBack};
 void *thread(void *a) {
   int kind = (int)(long)a;
 again:
@@ -2300,6 +2381,7 @@ again:
       unlink(kSafeMode);
       logLine("CarPlayMenu: leaving safe mode: the switches apply after the restart");
     }
+    countText();  // 1.4.7_Test: 0 now
   }
   bool up = kind == 1;
   alignas(8) const char *act = kActs[kind];
@@ -2307,6 +2389,10 @@ again:
     status("Copying logs...", "");
   else if (kind == 1)
     status("Checking USB update...", "");
+  else if (kind == 3)
+    backStatus("Installing previous version...", "Do not turn off the car");
+  else
+    safeStatus("Safe mode off, restarting...", "Please wait");
   unsigned model = kModels[kind];
   char m[200], line[160];
   unlink(kRes);
@@ -2333,8 +2419,12 @@ again:
     logLine(m);
     if (pid == -1) {
       logLine(flagGet(kScript) ? "CarPlayMenu: USB: usb.sh could not be started" : "CarPlayMenu: USB: usb.sh is not in the plugin folder");
-      if (kind != 2)
+      if (kind == 3)
+        backStatus("Needs a CarPlay connection", "Connect CarPlay and try again");
+      else if (kind != 2)
         status("Needs a CarPlay connection", "Connect CarPlay and try again");
+      else  // safe_mode is gone already: any restart will do
+        safeStatus("Safe mode off, restart failed", "Hold the volume knob to restart");
       if (flagGet(kScript))  // v1.5.03: the HMI may not start it (car 2026-12-01, pid -1): say what works instead
         logLine(kind == 2 ? "CarPlayMenu: Restart head unit: not done: it needs a CarPlay connection (mm-ipod runs usb.sh); connect "
                             "CarPlay and press it again"
@@ -2358,6 +2448,8 @@ again:
   logLine(m);
   if (kind != 2)
     statusOf(kind, st, line);
+  else if (st != 2)
+    safeStatus("Safe mode off, restart failed", "Hold the volume knob to restart");
   if (st < 2 && up)
     logLine("CarPlayMenu: USB update: the menu waits no longer; if usb.sh is stuck, \"Copy logs to USB\" still copies what it wrote "
             "and \"Restart head unit\" restarts after 2 more minutes without a line from it");
@@ -2405,11 +2497,13 @@ bool start(int kind) {
       }
       return true;
     }
+    if (kind == 3)  // CPA Refine 1.4.8_Test: said on its page (it was only logged; the other rows' page shows what is running)
+      backStatus("Busy: another task is running", "Wait a moment and press again");
     logLine("CarPlayMenu: USB: busy with the last one");
     return true;
   }
 go:
-  logLine(kind == 1 ? "CarPlayMenu: Install update from USB" : kind == 2 ? "CarPlayMenu: Restart head unit" : "CarPlayMenu: Copy logs to USB");
+  logLine(kind == 1 ? "CarPlayMenu: Install update from USB" : kind == 2 ? "CarPlayMenu: Restart head unit" : kind == 3 ? "CarPlayMenu: Back to the previous version" : "CarPlayMenu: Copy logs to USB");
   int t;
   if (pthread_create(&t, 0, thread, (void *)(long)kind) != 0) {
     g_busy = 0;
@@ -2425,7 +2519,28 @@ bool onUpdate(void *, const bmw::Parcel &) {
   return start(1);
 }
 bool onReboot(void *, const bmw::Parcel &) {
+  // CPA Refine 1.4.7_Test (the owner, 2026-12-26): "해제하고 재부팅" on the safe mode page: thread() removes safe_mode, then usb.sh
+  // restarts the unit. Out of safe mode a press does nothing (no restart by mistake).
+  if (kHudOnly && !g_safe) {
+    if (g_app)
+      g_app->updateModel(kModelReboot, false);
+    safeStatus("Not in safe mode", "Nothing to do");
+    logLine("CarPlayMenu: leave safe mode: pressed, but not in safe mode");
+    return true;
+  }
   return start(2);
+}
+bool onBack(void *, const bmw::Parcel &) {  // 1.4.7_Test
+  char v[24];
+  prevVersion(v, sizeof v);
+  if (!v[0]) {
+    if (g_app)
+      g_app->updateModel(kModelBack, false);
+    backStatus("No previous version kept", "Install it from USB");
+    logLine("CarPlayMenu: back to the previous version: none kept");
+    return true;
+  }
+  return start(3);
 }
 // v1.7.01: Tests > Test: HUD lane cell (action 216, model 217; v1.7.04: Test: lane alignment, v1.7.05: Test: lane cell), v1.7.02: Test: cluster lane row,
 // v1.7.03: Test: cluster layers (action 221, model 222); the owner's
@@ -2938,6 +3053,10 @@ bool appOnInit(bmw::PluginApp *self) {
     self->addHandler(usb::kActUpdate, d);
     d.stub = usb::onReboot;
     self->addHandler(usb::kActReboot, d);  // v1.5.02
+    if (kHudOnly) {
+      d.stub = usb::onBack;
+      self->addHandler(usb::kActBack, d);  // 1.4.7_Test
+    }
     d.stub = usb::onVersion;
     self->addHandler(usb::kActVersion, d);  // v1.6
     d.stub = usb::onTest5;
@@ -2975,16 +3094,16 @@ bool appOnInit(bmw::PluginApp *self) {
   int ct = carLevel();
   for (int k = 0; k < kNCars && !kHudOnly; k++)
     self->updateModel(kCars[k].model, k == ct);
-  if (!kHudOnly) {
-    self->updateModel(usb::kModelReboot, false);
+  self->updateModel(usb::kModelReboot, false);  // 1.4.7_Test: the HUD-only menu has the row too (safe mode page)
+  if (!kHudOnly)
     self->updateModel(usb::kModelVersion, false);
-  }
   self->updateModel(usb::kModelCopy, false);
   self->updateModel(usb::kModelUpdate, false);
   if (kHudOnly) {  // CPA Refine 1.1.0
     usb::setText(usb::kTextVersion, "CPA Refine v" CPA_VERSION CPA_LABEL);
     usb::setText(usb::kTextBlankMain, " ");
-    usb::setText(usb::kTextVersionMain, "CPA Refine v" CPA_VERSION CPA_LABEL);
+    self->updateModel(usb::kModelBack, false);  // 1.4.7_Test
+    usb::backInit();
     int sl = shiftLevel();  // 1.4.0_Test
     for (int k = 0; k < kShiftN; k++)
       self->updateModel(kShift[k].model, k == sl);
@@ -2994,11 +3113,13 @@ bool appOnInit(bmw::PluginApp *self) {
       self->updateModel(kScreen[k].model, k == sn);
     // CPA Refine 1.3.2_Test: boot.sh's bootloop guard now runs for this menu too (2 failed boots: safe mode); a USB install leaves it
     if (flagGet(kSafeMode))
-      usb::status("Safe mode: 2 failed boots", "Reinstall from USB to leave");
+      usb::status("Safe mode: 2 failed boots", "Version row: leave safe mode");
     else if (flagGet("/var/opt/hmi/data/rw/carplaymenu/widget_failed"))
       usb::status("HUD widget off: a reset", "Copy logs to USB for details");
     else
       usb::status("", "");
+    usb::safeStatus(g_safe ? "Safe mode is ON" : "Safe mode is OFF", g_safe ? "CPA functions are off" : "Nothing to do");
+    usb::countText();  // 1.4.7_Test
   }
   logLine("CarPlayMenu: onInit, handlers registered");
   if (kHudOnly)

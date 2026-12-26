@@ -40,6 +40,8 @@ ISSUES_URL=https://github.com/st1ng/nbtevo-carplay-advanced/issues/new
 PLUGIN=/var/opt/hmi/data/rw/Plugins/CarPlayMenu
 PLUGIN_DISK=/fs/sda1/opt/hmi/data/ID5/Plugins/CarPlayMenu   # the same folder on the disk: /var is a link the launcher makes later
 SETTINGS=/var/opt/hmi/data/rw/carplaymenu
+CPA_OWN=/fs/sda1/opt/cpa-own      # usb.sh's copy of the release folder it installs (CPA Refine 1.4.7_Test: read by keep_previous)
+CPA_PREV=/fs/sda1/opt/cpa-prev    # CPA Refine 1.4.7_Test: the release folder of the version before (one), for usb.sh back
 START_SCREEN=/bin/start_screen.sh
 LAYOUT=/opt/hmi/data/ro/mini/id5/widget/generated/Spec_State_Merged.pbw
 LAYOUT_ID5=/opt/hmi/ID5/data/ro/mini/id5/widget/generated/Spec_State_Merged.pbw
@@ -1929,6 +1931,35 @@ copy_verified() {   # copy_verified <from> <to>: copy and compare
     cp "$1" "$2" || die "Cannot copy $1 to $2"
     diff "$1" "$2" >/dev/null 2>&1 || die "Copy verification failed: $2"
 }
+# CPA Refine 1.4.7_Test (the owner, 2026-12-26: "back to the previous version" in the menu): the release folder of the version this
+# install replaced goes from $CPA_OWN to $CPA_PREV, before usb.sh (also an older one, which runs this installer) removes the earlier
+# copies. Taken only if its menu library is the one that was installed (now in the backup) and its version is another: the same version
+# installed again leaves the kept one. $SETTINGS/prev_version names what is kept, for the menu. A failure is only said.
+keep_previous() {
+    kp_new=
+    if [ -f "$PAYLOAD/VERSION" ]; then read -r kp_new < "$PAYLOAD/VERSION" || :; fi
+    for kp_d in "$CPA_OWN"/*; do
+        if [ -f "$kp_d/SHA256SUMS" ] && [ -f "$kp_d/carplay-advanced.sh" ] && [ -f "$kp_d/plugin/VERSION" ] \
+            && diff "$kp_d/plugin/libCarPlayMenu-hud.so" "$BACKUP/plugin/libCarPlayMenu.so" >/dev/null 2>&1; then
+            kp_v=
+            read -r kp_v < "$kp_d/plugin/VERSION" || :
+            if [ -n "$kp_v" ] && [ "$kp_v" != "$kp_new" ]; then
+                rm -rf "$CPA_PREV"
+                if mkdir -p "$CPA_PREV" && mv "$kp_d" "$CPA_PREV/"; then
+                    say "Previous version kept for the menu: $kp_v ($CPA_PREV/${kp_d##*/})."
+                else
+                    say "Note: the previous version $kp_v could not be kept in $CPA_PREV."
+                fi
+                break
+            fi
+        fi
+    done
+    rm -f "$SETTINGS/prev_version"
+    for kp_d in "$CPA_PREV"/*; do
+        if [ -f "$kp_d/plugin/VERSION" ] && [ -d "$SETTINGS" ]; then cat "$kp_d/plugin/VERSION" > "$SETTINGS/prev_version" || :; fi
+    done
+    return 0
+}
 voice_patch() {     # CPA Refine 1.1.6: the patched Connectivity copy (see "4. after the commit")
     vp_probe=$PLUGIN/libcpprobe.so
     [ -f "$vp_probe" ] || { say 'CarPlay voice patch: no libcpprobe.so; not made.'; return 0; }
@@ -2310,6 +2341,7 @@ if [ "$ACTION" = install ]; then
     # earlier version installed, or no copy) the next boot runs the original. Not part of the transaction: a failure is only said.
     if [ "$MODE" = hud ]; then
         voice_patch
+        keep_previous || say 'Note: the previous version could not be kept.'
     fi
     relink
     say 'Links for the switched-on options made with the new boot.sh.'

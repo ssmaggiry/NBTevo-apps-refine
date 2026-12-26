@@ -203,6 +203,11 @@ class MhdMaps : public bmw::PluginApp {
         snprintf(line, sizeof line, "%s -> %s", pendingKind_ == kClear ? "clear engine codes" : "read engine codes",
                  codes_.head);
         note("INFO", line);
+        for (const char* p = strstr(result_, "\nstep: "); p; p = strstr(p, "\nstep: ")) {   // v1.6.2: each answer of a clear
+            ++p;
+            snprintf(line, sizeof line, "clear %.*s", static_cast<int>(strcspn(p, "\r\n")), p);
+            note("INFO", line);
+        }
         for (unsigned i = 0; i < codes_.count; i += 8u) {   // eight codes a line
             int n = snprintf(line, sizeof line, "engine codes:");
             for (unsigned j = i; j < codes_.count && j < i + 8u; ++j)

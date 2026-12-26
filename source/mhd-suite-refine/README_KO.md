@@ -1,6 +1,6 @@
-# MHD+ Suite Refine v1.6.1
+# MHD+ Suite Refine v1.6.2
 
-설정 화면 맨 아래 줄은 `MHD+ Refine v1.6.1_build by burrow`, 시험판은 `MHD+ Refine v1.6.1_Test` (36자 제한 때문에 "Suite"를 뺌).
+설정 화면 맨 아래 줄은 `MHD+ Refine v1.6.2_build by burrow`, 시험판은 `MHD+ Refine v1.6.2_Test` (36자 제한 때문에 "Suite"를 뺌).
 
 iDriveDeck의 MHD+ Suite(MhdMaps)를 수정한 버전입니다. 원본은 MIT 라이선스(ID6 Apps contributors)이며 LICENSE 파일을 함께 둡니다.
 
@@ -29,6 +29,15 @@ iDriveDeck의 MHD+ Suite(MhdMaps)를 수정한 버전입니다. 원본은 MIT �
 ## 버전 규칙 (택시미터와 같음)
 - x.y.z: 자잘한 수정은 z, 기능 추가는 y, 완전히 새로 만들면 x
 
+## v1.6.2
+1.6.2_Test에서 `_Test`만 뺀 정식판.
+- **코드 지우기는 이 버전에서도 되지 않는다.** 실차 로그(12/26)에서 네 번 모두 DME가 아래 세 단계를 전부 거부했다(NRC 22, 엔진을 켰을 때와 껐을 때 모두). 코드를 지울 때는 전용 진단기를 쓴다. USB 업데이트, 코드 읽기, USB에 저장, 맵 전환은 정상.
+- 코드 지우기: DME가 BMW 진단용 지우기(`14 FF FF FF`)를 거부하면 진단 세션을 바꿔 한 번 더(1.6.1까지와 같음), 그래도 거부하면 **OBD 표준 지우기(서비스 04)** 를 기본 세션에서 한 번 보낸다. 실차에서는 이것도 거부됐다.
+- DME의 답을 단계마다 로그에 남긴다(`clear step: 14 FFFFFF, default session -> NRC 22`). 답이 없을 때는 다른 지우기를 더 보내지 않는다.
+- 로그에 연결 종류(`link HSFZ` / `link MOST`)와, DME가 아니라 헤드유닛이 요청을 막았는지(`refused by head unit`)도 남긴다(OwlDrive 방식, MIT). 헤드유닛이 막았으면 DME가 받지 못한 것이라 표준 지우기를 이어서 보낸다.
+- 코드 읽기: DME가 `19 02 AF`를 거부하면(NRC 31) `19 02 0C`로 다시 읽고, 답을 3.5초까지 기다린다(iDriveDeck 0.7.20).
+- OBD 표준 지우기는 배출가스 자가진단 완료 기록도 초기화한다. 며칠 타면 다시 채워지지만, 자동차 검사 직전에는 쓰지 않는다.
+
 ## v1.6.1
 - 설정 화면의 버전 줄이 다섯째 줄에 있던 것을 맨 아래 줄(여섯째)로: 안내 줄과 버전 줄 사이에 빈 줄 하나. 1.6.1_Test에서 `_Test`만 뺀 정식판.
 
@@ -40,7 +49,7 @@ iDriveDeck의 MHD+ Suite(MhdMaps)를 수정한 버전입니다. 원본은 MIT �
   - [USB에 저장]: 읽은 코드 전체(번호·상태·설명)와 읽은 시각(한국시간)을 USB의 `MHD Suite Refine Log/DME_Fault_Code_<날짜>_<시각>.txt`로 저장. 먼저 코드를 읽어야 한다.
   - 읽은 코드는 로그에도 남는다.
 - 명령 프로그램은 파일을 늘리지 않고 `mhd-maps-qnx` 안에 넣었다. v1.5.6 이하의 USB 업데이트가 모르는 파일이 든 패키지를 거부하기 때문이다.
-- 실차 확인(12/26, 주인): 코드 지우기를 뺀 모든 기능 정상. **코드 지우기는 실차에서 되지 않음**(1.6.1까지, 원인 확인 중). 옛 `EngineCodes` 앱은 필요 없어지면 공개 인스톨러 [제거] 탭에서 지운다.
+- 실차 확인(12/26, 주인): 코드 지우기를 뺀 모든 기능 정상. **코드 지우기는 실차에서 되지 않음**(1.6.2까지, 원인 확인 중). 옛 `EngineCodes` 앱은 필요 없어지면 공개 인스톨러 [제거] 탭에서 지운다.
 
 ## v1.5.6
 - 로그, USB로 복사한 로그 파일 이름, 백업 폴더 이름의 시각을 한국시간으로(`src/common/mhd_time.h`). 헤드유닛 시계가 UTC라 9시간 늦게 찍혔다(12/24 실차 로그에서 확인).
@@ -105,7 +114,7 @@ iDriveDeck의 MHD+ Suite(MhdMaps)를 수정한 버전입니다. 원본은 MIT �
     sh build_refine_docker.sh
 - 프레임워크 파일 필요 없음 (택시미터와 같은 방식)
 - 결과: deploy/ = MhdMaps/(처음 설치용, 워커 포함) + SHA256SUMS + README_ko.txt (그대로 USB 업데이트용)
-- 마지막에 "ready: ... version 1.6.1"이 나오면 성공. "load check FAILED"가 나오면 설치하지 말고 출력을 확인
+- 마지막에 "ready: ... version 1.6.2"이 나오면 성공. "load check FAILED"가 나오면 설치하지 말고 출력을 확인
 
 ## 2. IDEmu 확인
 - 시작 화면이 맵 1 진하게 / AUTO / OFF로 보이는지

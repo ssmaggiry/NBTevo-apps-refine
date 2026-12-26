@@ -35,6 +35,7 @@ int main(void) {
 
     /* the longest reply the worker sends fits the plugin's buffer */
     n = (unsigned)sprintf(many, "Clear accepted; 1000 engine codes remain\n");
+    for (i = 0; i < 6; ++i) n += (unsigned)sprintf(many + n, "step: 14 FFFFFF, extended session -> no valid reply\n");
     for (i = 0; i < 128; ++i) n += (unsigned)sprintf(many + n, "%06X  status 2F\n", i + 1);
     n += (unsigned)sprintf(many + n, "More codes returned; first 128 shown\nMore codes may exist\n");
     CHECK(n < sizeof many);
@@ -42,11 +43,11 @@ int main(void) {
 
     {   /* every clear result fits two lines of 36 characters */
         static const char *const heads[] = {
-            "Clear accepted; 0 engine codes remain", "Clear refused (NRC 22). Park with ignition on and engine off.",
+            "Clear accepted; 0 engine codes remain", "Clear refused (NRC 22). Try with ignition on, engine off.",
             "Clear refused (NRC 33). The DME requires authorized diagnostics.",
-            "Clear refused (NRC 7F); extended session refused (22)", "Clear rejected by DME (NRC 31)",
+            "Clear rejected by DME (NRC 31)",
             "Clear unconfirmed. Read engine codes before retrying.", "Clear accepted; recheck refused (NRC 21)",
-            "Clear acknowledged; recheck unavailable", "Diagnostic gateway unavailable",
+            "Clear acknowledged; recheck unavailable", "Clear refused by the head unit. The DME did not get it.", "Diagnostic gateway unavailable",
             "Diagnostics busy. Wait a moment and try again.", "Diagnostics busy. Try again in a moment.",
             "Clearing engine codes...", "Could not start diagnostics", "Select the button below to read codes"};
         for (i = 0; i < sizeof heads / sizeof heads[0]; ++i) {
@@ -54,7 +55,7 @@ int main(void) {
             if (strlen(a) > 37 || strlen(b) > 36) { printf("FAIL too long: %s | %s\n", a, b); ++fails; }
         }
         mhd_codes_two_lines(heads[1], a, sizeof a, b, sizeof b);
-        CHECK(!strcmp(a, "Clear refused (NRC 22)") && !strcmp(b, "Park with ignition on and engine off"));
+        CHECK(!strcmp(a, "Clear refused (NRC 22)") && !strcmp(b, "Try with ignition on, engine off"));
     }
     {   /* saving to the stick */
         char base[] = "/tmp/mhdcodesXXXXXX", root[64], stick[80], where[320], text[1024], cmd[80];
