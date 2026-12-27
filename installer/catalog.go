@@ -416,7 +416,7 @@ func matchApp(c Catalog, zb []byte) (*App, *Package, error) {
 		}
 	}
 	if firstErr == nil {
-		firstErr = errors.New("목록에 있는 앱의 배포 zip이 아님")
+		firstErr = errNotListed
 	}
 	return nil, nil, firstErr
 }

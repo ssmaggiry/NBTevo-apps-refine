@@ -20,7 +20,7 @@ import (
 	"time"
 )
 
-var Version = "1.4.2" // the installer's own version (release tag installer-v<version>)
+var Version = "1.5.0" // the installer's own version (release tag installer-v<version>)
 
 // Label follows the version on the screen only ("1.4.1_Test"); tags, file names and every version comparison use Version alone.
 // "sh build.sh release" sets the release label.
@@ -63,6 +63,8 @@ type server struct {
 	repoDirs   map[string][]devFile // app id -> releases/<app>/ files of the public repository
 	drives     []Drive
 	appBackups []backupGroup // 1.4.1: PluginBackups (appbackups.go)
+	others     []App         // 1.5.0: installed apps that are not in apps.json (otherapps.go); shown only with devOn
+	picked     *pickedZip    // 1.5.0: the zip chosen on the page, checked
 	huUSB      string        // the USB stick in the head unit when it was last read, "" = none
 }
 
@@ -211,10 +213,20 @@ func (s *server) readInstalled() {
 		}
 		m[a.ID] = v
 	}
+	var others []App
+	if list, err := s.hu.scanPlugins(); err == nil {
+		var vs map[string]string
+		others, vs = otherApps(apps, list)
+		for id, v := range vs {
+			m[id] = v
+		}
+	} else {
+		s.info("목록에 없는 앱은 읽지 못함: %v", err)
+	}
 	usb, _ := s.findUSB()
 	bk := s.readAppBackups(apps, m, usb)
 	s.mu.Lock()
-	s.installed, s.present, s.appBackups, s.huUSB = m, pr, bk, usb
+	s.installed, s.present, s.others, s.appBackups, s.huUSB = m, pr, others, bk, usb
 	s.mu.Unlock()
 }
 
@@ -243,6 +255,13 @@ func (s *server) appByID(id string) (App, bool) {
 	for _, a := range s.catalog.Apps {
 		if a.ID == id {
 			return a, true
+		}
+	}
+	if s.devOn() {
+		for _, a := range s.others {
+			if a.ID == id {
+				return a, true
+			}
 		}
 	}
 	return App{}, false
@@ -436,6 +455,7 @@ type appView struct {
 	Installed *string      `json:"installed"` // null = unknown (not connected)
 	Versions  []AppVersion `json:"versions"`
 	External  bool         `json:"external"`
+	Unlisted  bool         `json:"unlisted"` // 1.5.0: not in apps.json
 	UsbOnly   bool         `json:"usbOnly"`
 	Script    bool         `json:"scriptInstall"` // 1.2.0: installed over SSH by the app's own script (CPA Refine)
 	Removable bool         `json:"removable"`
@@ -453,7 +473,7 @@ func (s *server) state() map[string]any {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var apps []appView
-	devOn := s.devToken != "" && s.devRepo != ""
+	devOn := s.devOn()
 	for _, a := range s.catalog.Apps {
 		if a.DevOnly && !devOn {
 			continue
@@ -467,6 +487,12 @@ func (s *server) state() map[string]any {
 			v.Installed = &iv
 		}
 		apps = append(apps, v)
+	}
+	if devOn && s.installed != nil {
+		for _, a := range s.others {
+			iv := s.installed[a.ID]
+			apps = append(apps, appView{ID: a.ID, Name: a.Name, Installed: &iv, External: true, Unlisted: true, Removable: true, Plugins: a.Plugins})
+		}
 	}
 	connected := s.hu.Connected()
 	node := ""
@@ -632,33 +658,53 @@ func (s *server) routes() http.Handler {
 		writeJSON(w, map[string]bool{"ok": true})
 	})
 
-	mux.HandleFunc("/api/install-zip", func(w http.ResponseWriter, r *http.Request) {
-		zb, err := io.ReadAll(io.LimitReader(r.Body, 200<<20))
+	// a zip the user picks: read and checked here, the page then asks with what is in it, and install-zip installs exactly that
+	mux.HandleFunc("/api/check-zip", func(w http.ResponseWriter, r *http.Request) {
+		zb, err := io.ReadAll(io.LimitReader(r.Body, maxZip+1))
+		if err == nil && len(zb) > maxZip {
+			err = errors.New("파일이 너무 큼")
+		}
 		if err != nil {
 			httpErr(w, err)
 			return
 		}
-		name, wantUSB := r.URL.Query().Get("name"), r.URL.Query().Get("usb") == "1"
-		err = s.start("zip 설치", func() error {
+		name := r.URL.Query().Get("name")
+		var v *zipView
+		done := make(chan error, 1)
+		err = s.start("zip 검사", func() (err error) {
+			defer func() { done <- err }()
 			if !s.hu.Connected() {
 				return errors.New("먼저 헤드유닛에 연결하세요")
 			}
-			s.mu.Lock()
-			c := s.catalog
-			s.mu.Unlock()
-			a, p, err := matchApp(c, zb)
-			if err != nil {
-				return fmt.Errorf("%s: %v", name, err)
+			if v, err = s.checkZip(name, zb); err != nil {
+				return fmt.Errorf("%s: %w", name, err)
 			}
-			if a.UsbOnly && !a.scriptInstall() {
-				return fmt.Errorf("%s: %s 은(는) 인스톨러로 설치하지 않음 — 압축을 풀어 USB에 넣고 차에서 설치하세요", name, a.Name)
+			return nil
+		})
+		if err == nil {
+			err = <-done
+		}
+		if err == nil && v == nil {
+			err = errors.New("zip을 읽지 못함")
+		}
+		if err != nil {
+			httpErr(w, err)
+			return
+		}
+		writeJSON(w, v)
+	})
+
+	mux.HandleFunc("/api/install-zip", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			ID  string
+			USB bool
+		}
+		json.NewDecoder(r.Body).Decode(&req)
+		err := s.start("zip 설치", func() error {
+			if !s.hu.Connected() {
+				return errors.New("먼저 헤드유닛에 연결하세요")
 			}
-			s.info("── %s: %s v%s 설치 시작 ──", name, a.Name, p.Version)
-			s.info("zip 검사 통과 (SHA-256, ARM 실행 파일, manifest)")
-			if a.scriptInstall() {
-				return s.installScript(*a, p)
-			}
-			return s.install(*a, p, false, wantUSB)
+			return s.installPicked(req.ID, req.USB)
 		})
 		if err != nil {
 			httpErr(w, err)

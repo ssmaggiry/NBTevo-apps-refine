@@ -121,7 +121,9 @@ func (s *server) readAppBackups(apps []App, installed map[string]string, usb str
 			i, ok := at[g.ID]
 			if !ok {
 				if a == nil && s.hu.DirExists(places[bdir]+"/"+pl) {
-					g.Installed = "?"
+					if g.Installed = installed[g.ID]; g.Installed == "" {
+						g.Installed = "?"
+					}
 				}
 				i = len(out)
 				at[g.ID] = i

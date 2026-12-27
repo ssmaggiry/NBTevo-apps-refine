@@ -131,7 +131,7 @@
       <div id="apps-install"></div>
       <div class="row" style="margin-top:12px;border-top:1px solid var(--line);padding-top:12px">
         <label class="file"><input type="file" id="zip" accept=".zip"><span>zip 파일로 설치…</span></label>
-        <span class="hint" style="margin:0">인터넷이 안 될 때: 미리 받아 둔 릴리즈 zip을 골라 설치</span>
+        <span class="hint" style="margin:0" id="ziphint">인터넷이 안 될 때: 미리 받아 둔 릴리즈 zip을 골라 설치</span>
       </div>
       <div class="hint">업데이트하면 이전 앱은 헤드유닛에 꽂은 USB에 백업하고, USB가 없으면 삭제합니다. 끝나면 ③ 헤드유닛 재시작.</div>
     </div>
@@ -190,6 +190,9 @@ async function api(path, body, raw) {
 // where an app's previous folder will go: true = to the stick in the head unit, false = no stick, deleted; null = could not ask
 const huUsb = async () => { try { return (await api('hu-usb', {})).usb; } catch (e) { alert(e.message); return null; } };
 const NOBACK = '\n\n⚠ 지금 사용하는 인스톨러로는 다시 설치할 수 없습니다. 백업하려면 USB를 헤드유닛에 꽂은 뒤 다시 시도하세요.';
+const NOBACK_ZIP = '\n\n⚠ 목록에 없는 앱이라, 다시 설치하려면 그 앱의 zip 파일이 있어야 합니다.';
+const devOn = () => !!(st && st.dev && st.dev.on); // zips of apps that are not in the list, too
+const noBack = a => a.unlisted && devOn() ? NOBACK_ZIP : NOBACK;
 const run = async (p, b, raw) => { try { await api(p, b, raw); } catch (e) { alert(e.message); } poll(); };
 
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
@@ -279,7 +282,7 @@ function renderApps() {
     const on = st.apps.filter(a => a.installed !== null && a.installed !== '');
     rm = on.length ? on.map(a => {
       const by = a.external ? (a.plugins || []).map(p => takenBy[p]).find(Boolean) : '';
-      const tag = (by ? '<span class="tag new">' + esc(by) + '이(가) 대신함</span>' : '') + (a.warn ? '<span class="tag" style="background:rgba(240,180,41,.15);color:var(--warn)">다른 앱에 영향</span>' : '');
+      const tag = (a.unlisted ? '<span class="tag off">목록에 없는 앱</span>' : '') + (by ? '<span class="tag new">' + esc(by) + '이(가) 대신함</span>' : '') + (a.warn ? '<span class="tag" style="background:rgba(240,180,41,.15);color:var(--warn)">다른 앱에 영향</span>' : '');
       let body;
       if (a.removable && a.scriptInstall) body = `<button class="danger" data-remove="${esc(a.id)}" ${busy ? 'disabled' : ''}>제거</button>
         <label class="hint" style="margin:0"><input type="checkbox" data-keepcfg="${esc(a.id)}" ${keepCfg[a.id] ? 'checked' : ''} ${busy ? 'disabled' : ''}> 설정 남기기</label>`;
@@ -303,7 +306,7 @@ function renderApps() {
           <table class="bk"><tr><th>보관한 때</th><th>있는 곳</th><th>버전</th><th>보관한 이유</th><th></th></tr>`
           + a.backups.map((b, i) => `<tr><td>${esc(b.when)}${i === 0 && n > 1 ? '<span class="tag new">최신</span>' : ''}</td><td>${b.usb ? 'USB' : '헤드유닛'}</td><td>${b.version ? 'v' + esc(b.version) : '-'}</td><td>${esc(b.why)}</td>
             <td style="text-align:right;white-space:nowrap">${b.restorable ? `<button class="sm" data-bkback="${id}" data-id="${esc(b.id)}" ${dis}>되살리기</button> ` : ''}<button class="danger sm" data-bkdel="${id}" data-id="${esc(b.id)}" ${dis}>삭제</button></td></tr>`).join('') + '</table>'
-          + (a.external ? '<div class="hint" style="margin:0">인스톨러로 다시 설치할 수 없는 앱입니다. 삭제하면 되돌릴 수 없습니다.</div>' : '') + '</div>';
+          + (a.external ? `<div class="hint" style="margin:0">${a.unlisted && devOn() ? '목록에 없는 앱입니다. 다시 설치하려면 그 앱의 zip 파일이 있어야 합니다.' : '인스톨러로 다시 설치할 수 없는 앱입니다.'} 삭제하면 되돌릴 수 없습니다.</div>` : '') + '</div>';
       }).join('') + '</div>';
   }
   $('apps-remove').innerHTML = rm;
@@ -339,12 +342,12 @@ function renderApps() {
     const usb = await huUsb();
     if (usb === null) return;
     const [a, b] = bkOf(el), by = (a.plugins || []).map(p => takenBy[p]).find(Boolean);
-    if (confirm(`${a.name} 백업을 되살릴까요?\n${bkName(b)}\n\n` + (a.installed ? (usb ? '지금 설치된 앱은 USB에 백업하고 바꿉니다.' : '헤드유닛에 USB가 없어 지금 설치된 앱은 백업하지 않고 삭제합니다.' + (a.external ? NOBACK : '')) : '앱을 원래 자리에 넣습니다.')
+    if (confirm(`${a.name} 백업을 되살릴까요?\n${bkName(b)}\n\n` + (a.installed ? (usb ? '지금 설치된 앱은 USB에 백업하고 바꿉니다.' : '헤드유닛에 USB가 없어 지금 설치된 앱은 백업하지 않고 삭제합니다.' + (a.external ? noBack(a) : '')) : '앱을 원래 자리에 넣습니다.')
       + (by ? `\n\n⚠ 지금 ${by}이(가) 이 앱을 대신하고 있습니다. 둘 다 있으면 겹칠 수 있습니다.` : '') + '\n끝나면 헤드유닛을 재시작해야 적용됩니다.')) run('app-backup', { Do: 'restore', App: a.id, ID: b.id, USB: usb });
   });
   root.querySelectorAll('[data-bkdel]').forEach(el => el.onclick = () => {
     const [a, b] = bkOf(el);
-    if (confirm(`${a.name} 백업을 삭제할까요?\n${bkName(b)}\n\n삭제하면 되돌릴 수 없습니다.` + (a.external ? '\n⚠ 지금 사용하는 인스톨러로는 다시 설치할 수 없습니다.' : ''))) run('app-backup', { Do: 'delete', App: a.id, ID: b.id });
+    if (confirm(`${a.name} 백업을 삭제할까요?\n${bkName(b)}\n\n삭제하면 되돌릴 수 없습니다.` + (!a.external ? '' : a.unlisted && devOn() ? NOBACK_ZIP.slice(1) : '\n⚠ 지금 사용하는 인스톨러로는 다시 설치할 수 없습니다.'))) run('app-backup', { Do: 'delete', App: a.id, ID: b.id });
   });
   root.querySelectorAll('[data-bktidy]').forEach(el => el.onclick = () => {
     const a = st.appBackups.find(x => x.id === el.dataset.bktidy), hu = a.backups.filter(b => !b.usb);
@@ -364,7 +367,7 @@ function renderApps() {
     const usb = await huUsb();
     if (usb === null) return;
     const w = a.warn ? `\n\n⚠ ${a.warn}` : ''; // one question only, also for apps that cannot be installed again
-    if (!confirm(`${a.name} 을(를) 제거할까요?\n\n` + (usb ? '헤드유닛에 꽂은 USB에 백업한 뒤 삭제합니다.' : '헤드유닛에 USB가 없어 백업하지 않고 완전히 삭제합니다.' + (a.external ? NOBACK : '')) + w)) return;
+    if (!confirm(`${a.name} 을(를) 제거할까요?\n\n` + (usb ? '헤드유닛에 꽂은 USB에 백업한 뒤 삭제합니다.' : '헤드유닛에 USB가 없어 백업하지 않고 완전히 삭제합니다.' + (a.external ? noBack(a) : '')) + w)) return;
     let restore = false;
     const all = a.allReplaces || [];
     if (all.length) restore = confirm(`보관해 둔 ${all.join('·')}을(를) 되살릴까요?\n\n[확인] 되살림  [취소] 되살리지 않음`);
@@ -422,7 +425,8 @@ async function poll() {
   if (dv.on) { dp.className = 'pill ' + (dv.err ? 'err' : 'ok'); dp.textContent = dv.repo + ' · zip ' + dv.files + ' · 빌드 ' + dv.builds; if (!$('devrepo').value) $('devrepo').value = dv.repo; }
   else { dp.className = 'pill'; dp.textContent = '사용 안 함'; }
   $('devsave').disabled = !!st.busy;
-  const key = JSON.stringify([st.apps, st.appBackups, st.huUsb, st.busy, st.connected, st.online, drv.length]);
+  $('ziphint').textContent = dv.on ? '미리 받아 둔 zip을 골라 설치. 저장소 토큰이 있어 목록에 없는 새 앱의 zip도 됩니다.' : '인터넷이 안 될 때: 미리 받아 둔 릴리즈 zip을 골라 설치';
+  const key = JSON.stringify([st.apps, dv.on, st.appBackups, st.huUsb, st.busy, st.connected, st.online, drv.length]);
   if (key !== lastKey && document.activeElement.tagName !== 'SELECT') { lastKey = key; renderApps(); }
   const lg = $('log');
   const lk = st.log.length + (st.log.length ? st.log[st.log.length-1].t + st.log[st.log.length-1].msg : '');
@@ -450,10 +454,15 @@ $('quit').onclick = async () => { if (st && st.busy) { alert('작업이 끝난 �
 $('zip').onchange = async e => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f) return;
-  const usb = await huUsb();
+  let z;
+  try { z = await api('check-zip?name=' + encodeURIComponent(f.name), await f.arrayBuffer(), true); } catch (err) { alert(err.message); poll(); return; }
+  const usb = z.scriptInstall ? false : await huUsb(); // CPA Refine: its own script keeps its copies
   if (usb === null) return;
-  if (!confirm(f.name + ' 을(를) 설치할까요?\n\n이미 설치된 앱이면 이전 앱은 ' + (usb ? 'USB에 백업합니다.' : '백업하지 않고 삭제합니다 (헤드유닛에 USB 없음).'))) return;
-  run('install-zip?usb=' + (usb ? 1 : 0) + '&name=' + encodeURIComponent(f.name), await f.arrayBuffer(), true);
+  const now = z.installed ? `\n헤드유닛: ${z.installed === '?' ? '설치됨 (버전 모름)' : 'v' + z.installed + ' 설치됨'}` : '\n헤드유닛: 설치 안 됨';
+  const old = z.installed && !z.scriptInstall ? '\n\n' + (usb ? '지금 설치된 앱은 헤드유닛에 꽂은 USB에 백업합니다.' : '헤드유닛에 USB가 없어 지금 설치된 앱은 백업하지 않고 삭제합니다.') : '';
+  const other = z.listed ? '' : `\n\n⚠ 앱 목록에 없는 앱입니다 (앱 번호 ${(z.numbers || []).join(', ')}).\n이름과 번호는 지금 설치된 앱과 겹치지 않습니다. 직접 만들었거나 출처를 아는 zip만 설치하세요.`;
+  if (!confirm(`${z.name} v${z.version} 을(를) 헤드유닛에 설치할까요?\n파일: ${f.name}${now}${old}${other}${(z.warn || []).map(w => '\n\n⚠ ' + w).join('')}`)) return;
+  run('install-zip', { ID: z.id, USB: usb });
 };
 
 poll(); setInterval(poll, 1000);
