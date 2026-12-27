@@ -39,6 +39,8 @@ for s in states.values():
         if "20" in p and c.tag != "x":
             check(p["20"] >= 16 and p["20"] + p["9"] <= 1244 and p["21"] >= 11 and p["21"] + p["10"] <= 465,
                   f"component {c.get('id')} inside the screen area")
+check("103" not in states, "no confirmation page: the HMI would show it as a preview")
+check({b.get("id"): b.get("action") for b in xml.iter("button")}["412"] in {a.get("id") for a in xml.iter("raAction")}, "the clear button opens no page")
 rows = states["101"].findall("components/*")
 check(len(rows) == 6 and rows[5].get("model") == "99", "the version is on the sixth (bottom) row of the settings page")
 names = set(z.namelist())
@@ -49,6 +51,9 @@ for n in names:
     w, h = struct.unpack(">II", data[16:24])
     check(open(os.path.join(ROOT, "images", n), "rb").read() == data, f"{n} is the one in images/")
 check(os.path.getsize(zpath) <= 1024000, "image zip at most 1,024,000 bytes")
+shown = {m.get("id"): m.get("imageId") for m in xml.iter("imageIdModel")}
+check(shown["83"] == "56420" and all(shown[str(i)] == "56002" for i in [60, *range(70, 76)]), "the menu's preview starts with the logo alone")
+check([c.get("id") for c in states["100"].findall("components/*")][-1] == "250", "the preview picture lies on top")
 ra = {a.get("id") for a in xml.iter("raAction")}
 handled = set(re.findall(r"addHandler\((\d+)u, action\)", src))
 handled |= {re.search(rf"\b{k} = (\d+)u", src).group(1) for k in re.findall(r"addHandler\((k\w+), action\)", src)}

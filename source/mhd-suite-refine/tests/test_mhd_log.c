@@ -113,7 +113,7 @@ int main(void) {
     CHECK(mhd_log_copy_usb(&l, roots, "1208_1550", &count, &same, where, sizeof where) == MHD_USB_OK);
     CHECK(count == 3);
     /* as root the "read-only" umass0 is writable too, and it sorts first */
-    CHECK(strstr(where, geteuid() == 0 ? "/mnt/umass0/MHD Suite Refine Log" : "/mnt/umass1t12/MHD Suite Refine Log") != 0);
+    CHECK(strstr(where, geteuid() == 0 ? "/mnt/umass0/logs/MHD Suite Refine Log" : "/mnt/umass1t12/logs/MHD Suite Refine Log") != 0);
     snprintf(p, sizeof p, "%s/mhd_1208_1550_now.log", where);   CHECK(exists(p));
     snprintf(p, sizeof p, "%s/mhd_1208_1550_prev2.log", where); CHECK(contains(p, "start 9"));
     snprintf(p, sizeof p, "%s/.mhd_test", where);              CHECK(!exists(p));

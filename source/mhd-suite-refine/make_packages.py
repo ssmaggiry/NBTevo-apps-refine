@@ -20,6 +20,8 @@ import argparse, hashlib, io, os, shutil, sys, tempfile, zipfile
 PLUGIN = "MhdMaps"
 LOGO_ID = "56000.png"          # the top logo (630 x 66, RGBA), shown at x=315 y=12 (v1.5.4)
 LOGO_W, LOGO_H = 630, 66
+PREVIEW_ID = "56420.png"       # the menu's preview; the public package gets images/56420-public.png (no xHP logo)
+PREVIEW_PUBLIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "images", "56420-public.png")
 WORKERS = ["mhd-maps-qnx", "exhaust-flap-worker-qnx"]
 PLUGIN_FILES = ["libMhdMaps.so"] + WORKERS + ["MhdMaps.xml", "MhdMaps.manifest", "MhdMaps_ALL_Images.zip", "VERSION"]
 
@@ -76,7 +78,7 @@ def version_of(files):
 
 
 def replace_logo(images_zip, png):
-    """Swap 56000.png inside MhdMaps_ALL_Images.zip, keeping every other entry and its order."""
+    """Swap 56000.png and the preview 56420.png inside MhdMaps_ALL_Images.zip, keeping every other entry and its order."""
     from PIL import Image  # Pillow
     logo = Image.open(png).convert("RGBA")
     h = LOGO_H
@@ -89,12 +91,15 @@ def replace_logo(images_zip, png):
     if logo.size == (LOGO_W, LOGO_H):   # already the finished picture: as it is (pasting it again would thin its soft edges)
         with open(png, "rb") as f:
             new_png = f.read()
+    with open(PREVIEW_PUBLIC, "rb") as f:
+        new = {LOGO_ID: new_png, PREVIEW_ID: f.read()}
     out = io.BytesIO()
     with zipfile.ZipFile(io.BytesIO(images_zip)) as zin, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zout:
-        if LOGO_ID not in zin.namelist():
-            sys.exit("%s not in the image zip" % LOGO_ID)
+        for name in new:
+            if name not in zin.namelist():
+                sys.exit("%s not in the image zip" % name)
         for info in zin.infolist():
-            zout.writestr(info.filename, new_png if info.filename == LOGO_ID else zin.read(info.filename))
+            zout.writestr(info.filename, new.get(info.filename) or zin.read(info.filename))
     return out.getvalue()
 
 

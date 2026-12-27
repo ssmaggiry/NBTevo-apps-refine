@@ -1,10 +1,10 @@
-# MHD+ Suite Refine v1.6.2
+# MHD+ Suite Refine v1.6.3
 
-설정 화면 맨 아래 줄은 `MHD+ Refine v1.6.2_build by burrow`, 시험판은 `MHD+ Refine v1.6.2_Test` (36자 제한 때문에 "Suite"를 뺌).
+설정 화면 맨 아래 줄은 `MHD+ Refine v1.6.3_build by burrow`, 시험판은 `MHD+ Refine v1.6.3_Test` (36자 제한 때문에 "Suite"를 뺌).
 
 iDriveDeck의 MHD+ Suite(MhdMaps)를 수정한 버전입니다. 원본은 MIT 라이선스(ID6 Apps contributors)이며 LICENSE 파일을 함께 둡니다.
 
-> **공개 사본 안내**: 이 폴더는 개발 저장소의 소스를 그대로 옮긴 것입니다. 단, 헤더 이미지(`images/56000.png`, `plugin/MhdMaps_ALL_Images.zip` 안의 `56000.png`)는 상표 문제로 원본 로고 대신 공개용 그림으로 바꿔 두었습니다. 이 폴더로 빌드하면 공개용 배포본과 같은 화면이 나옵니다.
+> **공개 사본 안내**: 이 폴더는 개발 저장소의 소스를 그대로 옮긴 것입니다. 단, 헤더 이미지(`images/56000.png`, `plugin/MhdMaps_ALL_Images.zip` 안의 `56000.png`)와 메뉴 미리보기(`56420.png`)는 공개용 그림으로 바꿔 두었습니다. 이 폴더로 빌드하면 공개용 배포본과 같은 화면이 나옵니다.
 
 ## 바뀐 점
 - 메인 화면 한 장: 맵 1~4 타일, 배기 밸브 타일(AUTO → ON → OFF → AUTO), 맥스쿨링 타일(OFF↔ON)
@@ -21,13 +21,20 @@ iDriveDeck의 MHD+ Suite(MhdMaps)를 수정한 버전입니다. 원본은 MIT �
 - 헤더: 개발 저장소 쪽은 MHD·xHP 로고, 이 공개 사본은 교체한 그림
 - 선택된 맵·밸브 OPEN: 오렌지 네온 / 맥스쿨링 ON: 파란 네온 / 선택 안 됨: 어두운 타일
 - 배기 밸브: 버튼 아이콘, 맥스쿨링: 팬(OFF 3날개·물결 2개, ON 6날개·물결 4개)
-- 이미지 ID: 56000 헤더, 56101~56104 맵, 56111~56114 선택 맵, 56301/56302/56303 밸브(AUTO/ON/OFF), 56311/56312 쿨링, 56401 알림, 56411 폴트코드 목록 바탕
+- 이미지 ID: 56000 헤더, 56101~56104 맵, 56111~56114 선택 맵, 56301/56302/56303 밸브(AUTO/ON/OFF), 56311/56312 쿨링, 56401 알림, 56411 폴트코드 목록 바탕, 56420 메뉴 미리보기
 - 디자인만 바꿀 때는 MhdMaps_ALL_Images.zip만 교체하면 됨 (빌드 불필요)
-- MHD·xHP 로고는 각 회사 상표라 공개 사본과 공개용 zip에는 넣지 않음
+- 헤더의 MHD·xHP 로고는 각 회사 상표라 공개 사본과 공개용 zip의 헤더에는 넣지 않음
   - v1.5.3부터 `make_packages.py --public-logo`로 헤더 이미지(56000)를 갈아 끼운 **공개용** zip을 따로 만든다. 개인용 zip은 원본 로고 그대로.
 
 ## 버전 규칙 (택시미터와 같음)
 - x.y.z: 자잘한 수정은 z, 기능 추가는 y, 완전히 새로 만들면 x
+
+## v1.6.3
+- **메뉴 미리보기**: 메뉴에서 이 앱을 고르고 있을 때는 로고 그림(56420)만 보이고, 열면 원래 화면이 나온다.
+- **코드 지우기를 두 번 누르기로**: 확인 화면을 없앴다. 처음 누르면 맨 윗줄에 `Press again to clear codes`가 뜨고, 5초 안에 다시 누르면 지우기를 보낸다. 안 누르면 원래 줄로 돌아온다. 전에는 버튼에 커서만 올려도 확인 화면이 미리보기로 떴다.
+- USB에 복사하는 로그와 저장한 코드 파일이 USB의 `logs/MHD Suite Refine Log/`로 들어간다(모든 앱 공통, 전에는 USB 맨 위).
+- 코드 지우기 자체는 그대로다: DME가 거부하는 문제는 고치지 않았다.
+- PC 시험만 마침, 실차 확인 전.
 
 ## v1.6.2
 1.6.2_Test에서 `_Test`만 뺀 정식판.
@@ -44,9 +51,9 @@ iDriveDeck의 MHD+ Suite(MhdMaps)를 수정한 버전입니다. 원본은 MIT �
 ## v1.6.0 (1.6.0_Test만)
 - **DME Fault Code**: OPTIONS > DME Fault Code. iDriveDeck의 Engine Fault Codes 앱(`EngineCodes`) 기능을 옮겼다. 그 앱이 없어도 동작한다.
   - [코드 읽기]를 누를 때만 DME에서 읽는다. 한 번에 4개씩 코드·상태(Active / Stored / Pending)·설명(영어). 5개부터는 [다음 페이지]. 이 화면에는 OPTIONS가 없다.
-  - [코드 지우기](맨 오른쪽) > 지우기 확인: DME의 고장 기록과 프리즈 프레임을 지우고 다시 읽는다. 되돌릴 수 없다. DME가 거부하면 이유를 보여 준다(주차, 시동 끄고 전원만 켠 상태에서).
+  - [코드 지우기](맨 오른쪽, v1.6.3부터 5초 안에 두 번 누르기): DME의 고장 기록과 프리즈 프레임을 지우고 다시 읽는다. 되돌릴 수 없다. DME가 거부하면 이유를 보여 준다(주차, 시동 끄고 전원만 켠 상태에서).
   - 설명표(`src/common/dme_descriptions.h`)는 iDriveDeck이 340i에서 모은 것이라 없는 코드는 `Description unavailable`.
-  - [USB에 저장]: 읽은 코드 전체(번호·상태·설명)와 읽은 시각(한국시간)을 USB의 `MHD Suite Refine Log/DME_Fault_Code_<날짜>_<시각>.txt`로 저장. 먼저 코드를 읽어야 한다.
+  - [USB에 저장]: 읽은 코드 전체(번호·상태·설명)와 읽은 시각(한국시간)을 USB의 `logs/MHD Suite Refine Log/DME_Fault_Code_<날짜>_<시각>.txt`로 저장. 먼저 코드를 읽어야 한다.
   - 읽은 코드는 로그에도 남는다.
 - 명령 프로그램은 파일을 늘리지 않고 `mhd-maps-qnx` 안에 넣었다. v1.5.6 이하의 USB 업데이트가 모르는 파일이 든 패키지를 거부하기 때문이다.
 - 실차 확인(12/26, 주인): 코드 지우기를 뺀 모든 기능 정상. **코드 지우기는 실차에서 되지 않음**(1.6.2까지, 원인 확인 중). 옛 `EngineCodes` 앱은 필요 없어지면 공개 인스톨러 [제거] 탭에서 지운다.
@@ -87,7 +94,7 @@ iDriveDeck의 MHD+ Suite(MhdMaps)를 수정한 버전입니다. 원본은 MIT �
 - 로그를 USB 맨 위 "MHD Suite Refine Log" 폴더 안에 저장
 
 ## v1.5 추가: OPTIONS > MHD+ SUITE SETTING
-- 로그를 USB에 복사: 최근 3번 시동분 (v1.5.5부터; USB의 MHD Suite Refine Log 폴더에 mhd_MMDD_HHMM_now.log, prev1~2)
+- 로그를 USB에 복사: 최근 3번 시동분 (v1.5.5부터; USB의 logs/MHD Suite Refine Log 폴더에 mhd_MMDD_HHMM_now.log, prev1~2)
   - 기록 내용: 시작 버전, 저장된 맵, 맵/밸브/쿨링 요청과 DME 응답, 작업 프로그램 실행 실패, 업데이트 결과
 - USB에서 업데이트 설치: USB 맨 위의 MhdMaps_update 폴더로 교체 (SSH 불필요)
   - 모든 파일 SHA-256 검사, ARM 파일·매니페스트(MhdMaps, 103) 확인 후에만 교체
@@ -114,7 +121,7 @@ iDriveDeck의 MHD+ Suite(MhdMaps)를 수정한 버전입니다. 원본은 MIT �
     sh build_refine_docker.sh
 - 프레임워크 파일 필요 없음 (택시미터와 같은 방식)
 - 결과: deploy/ = MhdMaps/(처음 설치용, 워커 포함) + SHA256SUMS + README_ko.txt (그대로 USB 업데이트용)
-- 마지막에 "ready: ... version 1.6.2"이 나오면 성공. "load check FAILED"가 나오면 설치하지 말고 출력을 확인
+- 마지막에 "ready: ... version 1.6.3"이 나오면 성공. "load check FAILED"가 나오면 설치하지 말고 출력을 확인
 
 ## 2. IDEmu 확인
 - 시작 화면이 맵 1 진하게 / AUTO / OFF로 보이는지
@@ -147,4 +154,4 @@ iDrive 재시작. 원본 설치기로 MHD+ Suite를 다시 설치해도 원본�
 4) 밸브 AUTO → ON → OFF → AUTO (밸브가 없으니 타일 변화만 확인)
 5) 맵 3 선택 → iDrive 재시작 → 맵 3이 그대로 표시되는지
 6) SSH로 /var/opt/hmi/data/ID5/MhdMapsData/last-map.txt 삭제 → iDrive 재시작 → 화면 열 때 맨 아래 알림, 시동 후 맵 1로 전환되는지
-7) OPTIONS > MHD+ SUITE SETTING: 맨 아래 버전(v1.5.1) 표시, 로그를 USB에 복사 → USB의 MHD Suite Refine Log 폴더에 mhd_*.log 생기는지, 상태 문구가 영어로 깨지지 않는지
+7) OPTIONS > MHD+ SUITE SETTING: 맨 아래 버전(v1.5.1) 표시, 로그를 USB에 복사 → USB의 logs/MHD Suite Refine Log 폴더에 mhd_*.log 생기는지, 상태 문구가 영어로 깨지지 않는지
