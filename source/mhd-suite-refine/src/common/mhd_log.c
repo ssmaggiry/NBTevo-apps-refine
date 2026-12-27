@@ -285,6 +285,13 @@ int mhd_usb_mounts(const char *const *roots, char mounts[][128], int max) {
     return n;
 }
 
+int mhd_usb_log_folder(const char *mount, char *folder, unsigned size) {
+    fmt(folder, size, "%s/" MHD_USB_LOGS, mount);
+    if (mkdir(folder, 0755) != 0 && errno != EEXIST) return 0;
+    fmt(folder, size, "%s/" MHD_USB_LOGS "/" MHD_USB_LOG_FOLDER, mount);
+    return mkdir(folder, 0755) == 0 || errno == EEXIST;
+}
+
 mhd_usb_result mhd_log_copy_usb(const mhd_log *l, const char *const *roots, const char *stamp, int *count,
                                   int *same, char *where, unsigned where_size) {
     char mounts[8][128], ts[16], from[256], to[256];
@@ -311,8 +318,7 @@ mhd_usb_result mhd_log_copy_usb(const mhd_log *l, const char *const *roots, cons
         char folder[200];
         if (!mhd_usb_writable(mounts[m])) continue;
         /* v1.5.1: everything goes into one folder on the stick */
-        fmt(folder, sizeof folder, "%s/" MHD_USB_LOG_FOLDER, mounts[m]);
-        if (mkdir(folder, 0755) != 0 && errno != EEXIST) continue;
+        if (!mhd_usb_log_folder(mounts[m], folder, sizeof folder)) continue;
         for (i = 0; i < MHD_LOG_KEEP; ++i) {
             if (i == 0) {
                 fmt(from, sizeof from, "%s", l->log);

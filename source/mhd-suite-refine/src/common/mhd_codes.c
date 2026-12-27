@@ -59,20 +59,18 @@ void mhd_codes_row(const mhd_codes *c, unsigned page, unsigned row, char *code, 
     *description = dme_code_description(c->item[i].code);
 }
 
-void mhd_codes_two_lines(const char *head, char *first, unsigned first_size, char *second, unsigned second_size) {
-    const char *cut = strstr(head, ". "), *semi = strstr(head, "; ");
-    size_t n;
-    if (!cut || (semi && semi < cut)) cut = semi;
-    if (!cut) {
-        snprintf(first, first_size, "%s", head);
-        snprintf(second, second_size, "%s", "");
-        return;
-    }
-    snprintf(first, first_size, "%.*s", (int)(cut - head), head);
-    if (strstr(cut, "requires authorized")) cut = ". Needs authorized diagnostics";   /* 39 characters otherwise */
-    snprintf(second, second_size, "%s", cut + 2);
-    n = strlen(second);
-    if (n && second[n - 1] == '.') second[n - 1] = 0;
+int mhd_confirm_press(mhd_confirm *c, unsigned now_ms) {
+    if (c->armed && now_ms - c->at < 300u) return 0;      /* one press that arrives twice */
+    if (c->armed && now_ms - c->at <= MHD_CONFIRM_MS) { c->armed = 0; return 1; }
+    c->armed = 1;
+    c->at = now_ms;
+    return 0;
+}
+
+int mhd_confirm_expired(mhd_confirm *c, unsigned now_ms) {
+    if (!c->armed || now_ms - c->at + 50u < MHD_CONFIRM_MS) return 0;      /* a timer may come a little early */
+    c->armed = 0;
+    return 1;
 }
 
 int mhd_codes_valid(const mhd_codes *c) {
@@ -110,8 +108,7 @@ mhd_usb_result mhd_codes_save_usb(const mhd_codes *c, time_t read_at, const char
     }
     for (m = 0; m < n; ++m) {
         if (!mhd_usb_writable(mounts[m])) continue;
-        snprintf(folder, sizeof folder, "%s/" MHD_USB_LOG_FOLDER, mounts[m]);
-        if (mkdir(folder, 0755) != 0 && errno != EEXIST) continue;
+        if (!mhd_usb_log_folder(mounts[m], folder, sizeof folder)) continue;
         snprintf(where, where_size, "%s/DME_Fault_Code_%s.txt", folder, stamp);
         if (write_codes(where, c, when, version)) return MHD_USB_OK;
     }

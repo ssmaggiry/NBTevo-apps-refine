@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<!-- MHD+ Suite Refine v1.6.2 (full screen area x 16..1243, y 11..465). Based on ID6 Apps MhdMaps (MIT License). -->
+<!-- MHD+ Suite Refine v1.6.3 (full screen area x 16..1243, y 11..465). Based on ID6 Apps MhdMaps (MIT License). -->
 <pluginApps>
   <pluginApp applicationType="VehicleInformation" applicationWeight="208" text="MHD+ Suite">
     <entryButton id="1" action="10">
@@ -19,23 +19,24 @@
       <raAction id="48" />
       <raAction id="49" />
       <hmiAction id="47" target="102" />
-      <hmiAction id="53" target="103" />
       <raAction id="50" />
       <raAction id="51" />
       <raAction id="52" />
       <raAction id="54" />
     </actions>
     <models>
-      <imageIdModel id="60" imageId="56000" />
+      <!-- the menu shows this page as its preview: blank but for the logo (83) until the page is really opened -->
+      <imageIdModel id="60" imageId="56002" />
       <imageIdModel id="62" imageId="56002" />
-      <imageIdModel id="70" imageId="56111" />
-      <imageIdModel id="71" imageId="56102" />
-      <imageIdModel id="72" imageId="56103" />
-      <imageIdModel id="73" imageId="56104" />
-      <imageIdModel id="74" imageId="56301" />
-      <imageIdModel id="75" imageId="56311" />
+      <imageIdModel id="70" imageId="56002" />
+      <imageIdModel id="71" imageId="56002" />
+      <imageIdModel id="72" imageId="56002" />
+      <imageIdModel id="73" imageId="56002" />
+      <imageIdModel id="74" imageId="56002" />
+      <imageIdModel id="75" imageId="56002" />
       <imageIdModel id="81" imageId="56002" />
       <imageIdModel id="82" imageId="56411" />
+      <imageIdModel id="83" imageId="56420" />
       <raBoolModel id="92" />
       <raBoolModel id="94" />
       <raDataModel id="93" modelType="Richtext" />
@@ -50,9 +51,6 @@
       <raDataModel id="106" modelType="Richtext" />
       <raDataModel id="107" modelType="Richtext" />
       <raDataModel id="108" modelType="Richtext" />
-      <raDataModel id="109" modelType="Richtext" />
-      <raDataModel id="110" modelType="Richtext" />
-      <raDataModel id="111" modelType="Richtext" />
       <raDataModel id="112" modelType="Richtext" />
     </models>
     <hmiStates>
@@ -190,6 +188,16 @@
               <property id="3" value="true" />
             </properties>
           </image>
+          <image id="250" model="83">
+            <properties>
+              <property id="20" value="70" />
+              <property id="21" value="11" />
+              <property id="9" value="380" />
+              <property id="10" value="420" />
+              <property id="2" value="false" />
+              <property id="3" value="true" />
+            </properties>
+          </image>
         </components>
       </hmiState>
       <hmiState id="101" parentId="100" text="MHD+ SUITE SETTING">
@@ -278,7 +286,7 @@
               <property id="10" value="52" />
             </properties>
           </button>
-          <button id="412" action="53" text="코드 지우기">
+          <button id="412" action="52" text="코드 지우기">
             <properties>
               <property id="20" value="944" />
               <property id="21" value="372" />
@@ -318,14 +326,6 @@
               <property id="10" value="58" />
             </properties>
           </label>
-        </components>
-      </hmiState>
-      <hmiState id="103" parentId="102" text="코드를 지울까요?">
-        <components>
-          <button id="420" action="52" text="지우기 확인" />
-          <label id="421" model="109" />
-          <label id="422" model="110" />
-          <label id="423" model="111" />
         </components>
       </hmiState>
     </hmiStates>

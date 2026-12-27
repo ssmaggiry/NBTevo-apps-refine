@@ -6,7 +6,7 @@ BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
 | 앱 | 폴더 | 최신 버전 |
 |---|---|---|
 | 택시 미터기 (TaxiMeter) | [`source/taxi-meter/`](source/taxi-meter/) | [v1.8.4](../../releases/tag/taxi-meter-v1.8.4) |
-| MHD+ Suite Refine (MhdMaps) | [`source/mhd-suite-refine/`](source/mhd-suite-refine/) | [v1.6.2](../../releases/tag/mhd-suite-refine-v1.6.2) |
+| MHD+ Suite Refine (MhdMaps) | [`source/mhd-suite-refine/`](source/mhd-suite-refine/) | [v1.6.3](../../releases/tag/mhd-suite-refine-v1.6.3) |
 | CPA Refine (CarPlay 길 안내 → HUD, **G30 전용**) | [`source/cpa-refine/`](source/cpa-refine/) | [v1.4.8](../../releases/tag/cpa-refine-v1.4.8) |
 | DDU (Driver Display Unit, 레이싱 대시 화면) | 배포본만 ([`releases/ddu/`](releases/ddu/)) | [v1.0.4](../../releases/tag/ddu-v1.0.4) |
 
@@ -71,6 +71,11 @@ v1.8.1에서 바뀐 점: 설정 화면에 **유상 운송 금지 안내**(여객
 [iDriveDeck](https://github.com/inotbarnacle/iDriveDeck)의 MHD+ Suite(`MhdMaps`)를 고친 플러그인입니다. 한 화면에서 맵 1~4, 배기 밸브(AUTO → ON → OFF), 맥스쿨링(OFF ↔ ON)을 바로 누를 수 있습니다. DME가 승인했을 때만 타일이 바뀌고, 마지막 맵을 기억해 재시동 후에도 그대로 보여 줍니다.
 
 **v1.5.4부터 단독 설치됩니다.** 차에 명령을 보내는 프로그램 2개(`mhd-maps-qnx`, `exhaust-flap-worker-qnx`)를 iDriveDeck 원본 소스(MIT)로 직접 빌드해 함께 넣었기 때문에 iDriveDeck이 없어도 됩니다. iDriveDeck이 설치된 차에서는 그 MHD+ Suite 자리를 대신합니다(다른 iDriveDeck 앱은 그대로). 맵 전환은 해당 튠이 올라간 차에서만 동작합니다.
+
+v1.6.3에서 바뀐 점:
+- 메뉴에서 이 앱을 고르면 로고 그림이 미리보기로 나옵니다.
+- 폴트코드 지우기는 확인 화면 없이 [코드 지우기]를 5초 안에 두 번 누르는 방식입니다. 버튼에 커서만 올려도 확인 화면이 뜨던 것을 없앴습니다. 지우기 자체는 아직 되지 않습니다(아래 [알려진 문제](#mhd-suite-refine-163)).
+- USB에 복사하는 로그와 저장한 폴트코드 파일이 USB의 `logs/MHD Suite Refine Log/` 폴더로 들어갑니다.
 
 v1.6.2에서 바뀐 점:
 - 폴트코드 지우기를 DME가 거부하면 OBD 표준 지우기도 시도하고, DME의 답을 단계마다 로그에 남깁니다. **실차에서는 이것도 거부되어 코드 지우기는 아직 되지 않습니다. 코드를 지울 때는 전용 진단기를 이용하세요.**
@@ -140,8 +145,11 @@ v1.4.8에서 바뀐 점:
 **알려진 문제 (아직 고치지 않음)**
 - 주행 중에 차속이 몇 초 끊겼다가 스스로 돌아온 적이 있습니다. 끊긴 동안 요금은 멈춥니다. 원인은 아직 모릅니다.
 
-### MHD+ Suite Refine 1.6.2
-실차에서 코드 지우기를 뺀 모든 기능이 정상인 것을 확인했습니다: 맵 전환, 배기 밸브, 맥스쿨링, 코드 읽기와 USB에 저장, 설정 화면.
+### MHD+ Suite Refine 1.6.3
+**아직 테스트하지 못한 것**
+- 1.6.3에서 바뀐 것 모두 (PC 시험만 했습니다): 메뉴 미리보기 그림과 그 위치, 앱을 열 때 타일이 바로 나오는지, 코드 지우기 두 번 누르기, 새 로그 위치
+
+나머지는 1.6.2까지 실차에서 정상인 것을 확인했습니다(코드 지우기 제외): 맵 전환, 배기 밸브, 맥스쿨링, 코드 읽기와 USB에 저장, 설정 화면.
 
 **알려진 문제 (아직 고치지 않음)**
 - **폴트코드 지우기가 되지 않습니다.** 실차(G30 540i)에서 [코드 지우기]를 누르면 DME가 지우기 명령을 모두 거부합니다(NRC 22). 엔진을 켰을 때도 껐을 때도 같았고, 원인은 확인 중입니다. 코드 읽기는 됩니다. **코드를 지울 때는 전용 진단기를 이용하세요.**

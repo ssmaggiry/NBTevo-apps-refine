@@ -17,7 +17,8 @@ extern "C" {
 #endif
 
 /* Folder made at the top of the stick for the copied logs (v1.5.1). */
-#define MHD_USB_LOG_FOLDER "MHD Suite Refine Log"
+#define MHD_USB_LOGS "logs"                          /* v1.6.3: the stick's folder for the logs of every app */
+#define MHD_USB_LOG_FOLDER "MHD Suite Refine Log"    /* and this app's folder in it */
 #define MHD_DATA_DIR "/var/opt/hmi/data/ID5/MhdMapsData"
 enum { MHD_LOG_KEEP = 3, MHD_LOG_KEPT_BEFORE = 5, MHD_LOG_MAX_BYTES = 65536, MHD_LOG_SHORT_S = 120 };
 
@@ -49,6 +50,8 @@ mhd_usb_result mhd_log_copy_usb(const mhd_log *l, const char *const *roots, cons
 /* The mounted sticks ("<root>/<prefix><digit><alnum...>" folders), sorted; roots as above. Returns how many. */
 int mhd_usb_mounts(const char *const *roots, char mounts[][128], int max);
 int mhd_usb_writable(const char *mount);
+/* Makes <stick>/logs/MHD Suite Refine Log when missing. 1 when it is there. */
+int mhd_usb_log_folder(const char *mount, char *folder, unsigned size);
 
 #ifdef __cplusplus
 }
