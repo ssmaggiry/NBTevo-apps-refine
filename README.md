@@ -8,6 +8,7 @@ BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
 | 택시 미터기 (TaxiMeter) | [`source/taxi-meter/`](source/taxi-meter/) | [v1.8.4](../../releases/tag/taxi-meter-v1.8.4) |
 | MHD+ Suite Refine (MhdMaps) | [`source/mhd-suite-refine/`](source/mhd-suite-refine/) | [v1.6.2](../../releases/tag/mhd-suite-refine-v1.6.2) |
 | CPA Refine (CarPlay 길 안내 → HUD, **G30 전용**) | [`source/cpa-refine/`](source/cpa-refine/) | [v1.4.8](../../releases/tag/cpa-refine-v1.4.8) |
+| DDU (Driver Display Unit, 레이싱 대시 화면) | 배포본만 ([`releases/ddu/`](releases/ddu/)) | [v1.0.4](../../releases/tag/ddu-v1.0.4) |
 
 ## 설치는 Windows 인스톨러로
 [Releases](../../releases/tag/installer-v1.4.2)의 **`NBTevo-Installer-v1.4.2.zip`** 을 받아 압축을 풀고 `NBTevo-Installer.exe`를 실행하면, 이 파일 하나로 앱 설치·업데이트·제거·헤드유닛 재시작, 원하는 버전을 PC·USB에 저장(USB 업데이트용)까지 할 수 있습니다.
@@ -18,35 +19,35 @@ ENET 케이블을 연결하고 Bavarian SSH로 SSH를 연 뒤 실행하세요. �
 
 > ⚠️ 헤드유닛에 SSH 루트로 파일을 넣는 비공식 수정입니다. 문제가 생겨도 책임지지 않으며, 본인 차에서 본인 책임으로 사용하세요.
 
-## 설치·업데이트·삭제 (세 앱 공통)
+## 설치·업데이트·삭제 (모든 앱 공통)
 
 ### 내려받기
 [Releases](../../releases)에서 `<앱>-v<버전>.zip`을 받아 압축을 풉니다(같은 파일이 [`releases/`](releases/)에도 있습니다). 두 곳 모두 최신 버전만 둡니다. 안에는 앱 폴더, `SHA256SUMS`(파일 검사 목록), `README_ko.txt`(설치·업데이트 안내)가 들어 있습니다.
 
 ### 처음 설치
-- **인스톨러**: [연결] → 앱 [설치] → [헤드유닛 재시작]. 세 앱 모두 됩니다(CPA는 인스톨러 v1.2.0부터).
-- **직접 SSH로** (택시·MHD): 헤드유닛 SSH(HMI 쪽 hu-omap)를 열고, 플러그인 폴더를 통째로 `/var/opt/hmi/data/ID5/Plugins/`에 복사한 뒤(WinSCP 등) 실행 파일에 `chmod 755`를 하고, 주차 상태에서 볼륨 노브를 길게 눌러 iDrive를 재시작합니다. My Vehicle 메뉴에 앱이 생깁니다.
+- **인스톨러**: [연결] → 앱 [설치] → [헤드유닛 재시작]. 네 앱 모두 됩니다(CPA는 인스톨러 v1.2.0부터).
+- **직접 SSH로** (택시·MHD·DDU): 헤드유닛 SSH(HMI 쪽 hu-omap)를 열고, 플러그인 폴더를 통째로 `/var/opt/hmi/data/ID5/Plugins/`에 복사한 뒤(WinSCP 등) 실행 파일에 `chmod 755`를 하고, 주차 상태에서 볼륨 노브를 길게 눌러 iDrive를 재시작합니다. My Vehicle 메뉴에 앱이 생깁니다.
 - CPA는 직접 할 때 폴더 복사가 아니라 zip 안의 설치 스크립트(`carplay-advanced.sh`)를 SSH로 실행합니다(인스톨러가 하는 일과 같음). 방법은 zip 안의 `README_ko.txt`에 있습니다.
 
 ### 업데이트 (USB)
 1. 압축을 푼 폴더를 이름 그대로 USB(FAT32 또는 exFAT)에 복사합니다.
 2. 앱 설정 메뉴의 **USB에서 업데이트 설치**를 누릅니다 (메뉴 위치는 아래 표).
-3. 택시·MHD는 `Installed v…`가 뜨면 주차 상태에서 볼륨 노브를 길게 눌러 재시작합니다. CPA는 헤드유닛이 저절로 다시 시작합니다(주차 상태에서).
+3. 택시·MHD·DDU는 `Installed v…`가 뜨면 주차 상태에서 볼륨 노브를 길게 눌러 재시작합니다. CPA는 헤드유닛이 저절로 다시 시작합니다(주차 상태에서).
 
 - 앱은 USB 맨 위부터 두 단계 아래 폴더까지 찾아보고, 여러 버전이 있으면 가장 높은 버전을 설치합니다.
 - 모든 파일을 SHA-256으로 확인한 뒤에만 교체하고, 실패하면 아무것도 바뀌지 않습니다.
 - 같은 메뉴에서 최근 시동분의 로그를 USB에 복사할 수 있고, 맨 아래에 설치된 버전이 보입니다.
 
 ### 삭제
-택시·MHD는 인스톨러의 [제거], 또는 SSH로 `/var/opt/hmi/data/ID5/Plugins/<플러그인>` 폴더를 지우거나 옮긴 뒤 iDrive를 재시작합니다. CPA는 인스톨러 v1.4.1부터 [제거]로 지웁니다(앱의 제거 스크립트를 실행하고, 원본 파일 백업은 헤드유닛에 남습니다).
+택시·MHD·DDU는 인스톨러의 [제거], 또는 SSH로 `/var/opt/hmi/data/ID5/Plugins/<플러그인>` 폴더를 지우거나 옮긴 뒤 iDrive를 재시작합니다. CPA는 인스톨러 v1.4.1부터 [제거]로 지웁니다(앱의 제거 스크립트를 실행하고, 원본 파일 백업은 헤드유닛에 남습니다).
 
 ### 앱별 차이
-| | 택시 미터기 | MHD+ Suite Refine | CPA Refine |
-|---|---|---|---|
-| 앱 폴더 | `TaxiMeter` | `MhdMaps` | `plugin` (설치 스크립트가 넣음) |
-| 실행 파일 (chmod 755) | `shift-deck-qnx` | `mhd-maps-qnx`, `exhaust-flap-worker-qnx` | 설치 스크립트가 처리 |
-| USB 업데이트 메뉴 | OPTIONS > 설정 | OPTIONS > MHD+ SUITE SETTING | CarPlay 연결 상태에서 Media/Radio > CarPlay Advanced > Update & Logs |
-| 옛 버전에서 처음 올릴 때만 | v1.7.1 이하: 폴더 이름을 `TaxiMeter_update`로 | v1.5.2 이하: 폴더 이름을 `MhdMaps_update`로 | CPA_own v1.7: 폴더 이름을 `CPA_own_v1.8`로 |
+| | 택시 미터기 | MHD+ Suite Refine | CPA Refine | DDU |
+|---|---|---|---|---|
+| 앱 폴더 | `TaxiMeter` | `MhdMaps` | `plugin` (설치 스크립트가 넣음) | `DDU` |
+| 실행 파일 (chmod 755) | `shift-deck-qnx` | `mhd-maps-qnx`, `exhaust-flap-worker-qnx` | 설치 스크립트가 처리 | `ddu-worker-qnx`, `ddu-screen-qnx` |
+| USB 업데이트 메뉴 | OPTIONS > 설정 | OPTIONS > MHD+ SUITE SETTING | CarPlay 연결 상태에서 Media/Radio > CarPlay Advanced > Update & Logs | DDU Setting > Update & Logs |
+| 옛 버전에서 처음 올릴 때만 | v1.7.1 이하: 폴더 이름을 `TaxiMeter_update`로 | v1.5.2 이하: 폴더 이름을 `MhdMaps_update`로 | CPA_own v1.7: 폴더 이름을 `CPA_own_v1.8`로 | 없음 |
 
 옛 버전용으로 이름을 바꾼 폴더는 USB 맨 위에 넣습니다.
 
@@ -61,7 +62,7 @@ v1.8.2에서 바뀐 점: 지난번에 차속을 받은 경로부터 연결해서
 
 v1.8.1에서 바뀐 점: 설정 화면에 **유상 운송 금지 안내**(여객자동차 운수사업법 제90조)를 넣고 드라이브 모드 표시 줄을 뺐습니다. 로그는 최근 3번 시동분만 남기고, USB에 이미 있는 로그는 다시 복사하지 않습니다.
 
-내려받기: [`releases/taxi-meter/`](releases/taxi-meter/) 또는 [Releases](../../releases)의 `taxi-meter-v<버전>.zip`. 설치·업데이트는 [위 공통 안내](#설치업데이트삭제-세-앱-공통)를 따릅니다.
+내려받기: [`releases/taxi-meter/`](releases/taxi-meter/) 또는 [Releases](../../releases)의 `taxi-meter-v<버전>.zip`. 설치·업데이트는 [위 공통 안내](#설치업데이트삭제-모든-앱-공통)를 따릅니다.
 
 ### 빌드
 공개 QNX 6.5 툴체인([luka-dev/qnx65-armv7-toolchain](https://github.com/luka-dev/qnx65-armv7-toolchain), GCC 4.9)으로 빌드합니다. Releases의 zip은 개발 저장소에서 빌드해 확인한 것입니다. PC에서 직접 빌드하는 방법과 기능 설명은 [`source/taxi-meter/README_ko.md`](source/taxi-meter/README_ko.md)를 보세요.
@@ -86,7 +87,7 @@ v1.5.4에서 바뀐 점:
 - 화면을 쓸 수 있는 영역(가로 16~1243, 세로 11~465)까지 넓혀 타일이 커졌습니다.
 - USB 업데이트에 성공하면 `PluginBackups/`에 바로 이전 버전 하나만 남기고 오래된 MhdMaps 백업은 지웁니다.
 
-내려받기: [Releases](../../releases)의 `mhd-suite-refine-v<버전>.zip`(같은 파일이 [`releases/mhd-suite-refine/`](releases/mhd-suite-refine/)에 `-공개용` 이름으로도 있음). 설치·업데이트·삭제는 [위 공통 안내](#설치업데이트삭제-세-앱-공통)를 따릅니다. iDriveDeck의 원래 MHD+ Suite로 돌리려면 원본 iDriveDeck 설치기로 다시 설치하세요.
+내려받기: [Releases](../../releases)의 `mhd-suite-refine-v<버전>.zip`(같은 파일이 [`releases/mhd-suite-refine/`](releases/mhd-suite-refine/)에 `-공개용` 이름으로도 있음). 설치·업데이트·삭제는 [위 공통 안내](#설치업데이트삭제-모든-앱-공통)를 따릅니다. iDriveDeck의 원래 MHD+ Suite로 돌리려면 원본 iDriveDeck 설치기로 다시 설치하세요.
 
 ### 소스와 빌드
 소스는 [`source/mhd-suite-refine/`](source/mhd-suite-refine/)에 있습니다. 원본 iDriveDeck의 `mhd_maps.cpp`(MIT, 원본은 `src/mhd_maps.orig.cpp`)를 고친 것이고, 워커는 iDriveDeck 소스를 바꾸지 않고 그대로 쓰되, 폴트코드 워커는 `mhd-maps-qnx` 안에 합쳐 빌드합니다(`src/workers/UPSTREAM.md`). 헤더 로고는 상표 문제로 원본과 다른 그림으로 교체해 두었습니다.
@@ -105,7 +106,7 @@ sh build_refine_docker.sh     # ARM 빌드(플러그인 + 워커 2개) → deplo
 CarPlay 내비의 길 안내(회전 그림, 거리, 도로명)를 순정 HUD에 보여 주는 CarPlayMenu 플러그인입니다. 목적지 없이 달릴 때도 CarPlay 안내음(카메라·방지턱)이 나오고, 경로 안내가 없을 때는 HUD에 지금 듣는 곡(커버·곡목·아티스트·진행 바)을 보여 줍니다(HUD 위젯, 메뉴에서 끌 수 있음). v1.4.1부터는 스포츠 모드에서 RPM 게이지와 시프트 라이트로 바뀝니다(메뉴에서 끄거나 항상 켤 수 있음, 레드존 4500~7000 선택).
 기반은 CPA_own v2.0(PirouetteFlip, 원본 st1ng nbtevo-carplay-advanced)이며, 라이선스는 PolyForm Noncommercial 1.0.0입니다([`LICENSE`](source/cpa-refine/LICENSE), [`NOTICE`](source/cpa-refine/NOTICE)). 판매 금지.
 
-내려받기: [Releases](../../releases)의 `cpa-refine-v<버전>.zip`(같은 파일이 [`releases/cpa-refine/`](releases/cpa-refine/)에도 있음). 설치·업데이트는 [위 공통 안내](#설치업데이트삭제-세-앱-공통)를 따릅니다(인스톨러 v1.2.0부터). 메뉴 설명과 되돌리기 방법은 zip 안의 `README_ko.txt`를 보세요.
+내려받기: [Releases](../../releases)의 `cpa-refine-v<버전>.zip`(같은 파일이 [`releases/cpa-refine/`](releases/cpa-refine/)에도 있음). 설치·업데이트는 [위 공통 안내](#설치업데이트삭제-모든-앱-공통)를 따릅니다(인스톨러 v1.2.0부터). 메뉴 설명과 되돌리기 방법은 zip 안의 `README_ko.txt`를 보세요.
 
 v1.4.8에서 바뀐 점:
 - 차선이 7개 이상인 길에서 길 안내와 HUD 위젯이 꺼지던 문제를 고쳤습니다(차에서는 아직 확인하지 못함).
@@ -114,6 +115,19 @@ v1.4.8에서 바뀐 점:
 - 길 안내 중에 CarPlay가 다시 연결됐을 때 iPhone이 경로를 거두면 경로를 다시 요청합니다(iPhone이 답하는지는 아직 확인하지 못함).
 
 소스와 빌드 방법: [`source/cpa-refine/`](source/cpa-refine/) (v1.4.8)
+
+## DDU (Driver Display Unit)
+![DDU 화면](previews/ddu.png)
+
+엔진 값을 헤드유닛 전체 화면(1440 × 540)에 보여 주는 레이싱 대시입니다. My Vehicle > Driver Display Unit에서 엽니다. 차에서 값을 읽기만 하고 설정은 바꾸지 않습니다.
+
+- RPM, 기어, 부스트, AFR, 토크, 레일압, 온도, 타이어 온도와 공기압, 앞뒤 구동력 배분을 한 화면에 보여 줍니다. PS와 구동력 배분은 계산한 추정값입니다.
+- **시프트 라이트**: 레드존을 직접 고르거나 CPA Refine의 레드존을 따라갑니다. 깜빡임은 끌 수 있습니다.
+- **MHD Suite 동기화**: MHD+ Suite Refine에서 마지막으로 바꾼 맵을 보여 줍니다. 없어도 DDU는 동작합니다.
+- **안전 모드**: 시동 뒤나 화면을 연 뒤 1분 안에 헤드유닛이 다시 시작되는 일이 두 번 이어지면 전체 화면을 켜지 않습니다.
+- 메뉴에서 USB 업데이트, 로그 복사(USB의 `logs/DDU Log`), 이전 버전으로 되돌리기를 할 수 있습니다.
+
+내려받기: [Releases](../../releases)의 `ddu-v<버전>.zip`(같은 파일이 [`releases/ddu/`](releases/ddu/)에도 있음). 설치·업데이트는 [위 공통 안내](#설치업데이트삭제-모든-앱-공통)를 따릅니다. 참고한 코드와 글꼴의 라이선스는 zip 안의 `LICENSES/`에 있고, PolyForm Noncommercial 부분이 있어 상업적으로 쓸 수 없습니다.
 
 ## 아직 테스트하지 못한 것과 알려진 문제
 2026-12-27까지의 실차(BMW G30 540i) 테스트 기준입니다.
@@ -143,6 +157,17 @@ v1.4.8에서 바뀐 점:
 **알려진 문제 (아직 고치지 않음)**
 - 카카오내비로 안내받는 중에 시동을 껐다 켜면, CarPlay가 다시 연결된 뒤 HUD에 경로 대신 곡 정보가 나올 수 있습니다. iPhone이 "경로 없음"을 보내기 때문이며, 왜 보내는지는 아직 모릅니다. 이 버전은 경로를 다시 요청하지만 iPhone이 답하는지는 확인하지 못했습니다. 목적지를 다시 찍자 돌아온 적이 있습니다. 다른 내비 앱은 확인하지 못했습니다.
 - 카카오내비의 회전교차로는 그림만 나오고 나가는 방향은 표시되지 않습니다(카카오내비가 출구 각도를 보내지 않음).
+
+### DDU 1.0.4
+1.0.2를 주차 상태와 주행 중에 확인했습니다: 비정상 종료 없음, 화면을 열고 약 2초 안에 모든 값 표시.
+
+**아직 테스트하지 못한 것**
+- 1.0.3과 1.0.4에서 바뀐 것 모두 (PC 시험만 했습니다): 끊긴 뒤 값 읽는 속도 회복, 두 줄 상태 표시, 메뉴 미리보기 그림, 로그를 `logs/DDU Log`에 복사
+- 노크 보정값(Retard): 주행 내내 0이어서 맞는 값인지 확인하지 못했습니다.
+- G30 540i가 아닌 차
+
+**알려진 문제 (아직 고치지 않음)**
+- 주행 중에 차가 몇 초 동안 답하지 않아 RPM을 뺀 값이 멈춘 적이 있습니다. 원인은 아직 모릅니다. 1.0.3부터 이유를 로그에 남깁니다.
 
 ### 인스톨러 1.4.2
 실차에서 앱 제거, 이전 앱 폴더의 USB 백업, [헤드유닛 재시작]을 확인했습니다. 1.4.1까지는 [헤드유닛 재시작]이 되지 않으니 1.4.2로 업데이트하세요.
