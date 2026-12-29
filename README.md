@@ -8,6 +8,7 @@ BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
 | 택시 미터기 (TaxiMeter) | [`source/taxi-meter/`](source/taxi-meter/) | [v1.8.7](../../releases/tag/taxi-meter-v1.8.7) |
 | MHD+ Suite Refine (MhdMaps) | [`source/mhd-suite-refine/`](source/mhd-suite-refine/) | [v1.6.3](../../releases/tag/mhd-suite-refine-v1.6.3) · 테스트 중: [v1.7.0_Test](../../releases/tag/mhd-suite-refine-v1.7.0_Test) |
 | CPA Refine (CarPlay 길 안내 → HUD, **G30 전용**) | [`source/cpa-refine/`](source/cpa-refine/) | [v1.4.8](../../releases/tag/cpa-refine-v1.4.8) |
+| HUD Advanced (CPA Refine의 다음 버전, **G30 전용**) | 배포본만 ([`releases/hud-advanced/`](releases/hud-advanced/)) | 테스트 중: [v1.2.5_Test](../../releases/tag/hud-advanced-v1.2.5_Test) |
 | DDU (Driver Display Unit, 레이싱 대시 화면) | 배포본만 ([`releases/ddu/`](releases/ddu/)) | [v1.0.4](../../releases/tag/ddu-v1.0.4) · 테스트 중: [v1.1.0_Test](../../releases/tag/ddu-v1.1.0_Test) |
 
 ## 설치는 Windows 인스톨러로
@@ -173,6 +174,15 @@ PC 시험만 했고 실제 차에서는 아직 확인하지 못했습니다. 안
 **알려진 문제 (아직 고치지 않음)**
 - 카카오내비로 안내받는 중에 시동을 껐다 켜면, CarPlay가 다시 연결된 뒤 HUD에 경로 대신 곡 정보가 나올 수 있습니다. iPhone이 "경로 없음"을 보내기 때문이며, 왜 보내는지는 아직 모릅니다. 이 버전은 경로를 다시 요청하지만 iPhone이 답하는지는 확인하지 못했습니다. 목적지를 다시 찍자 돌아온 적이 있습니다. 다른 내비 앱은 확인하지 못했습니다.
 - 카카오내비의 회전교차로는 그림만 나오고 나가는 방향은 표시되지 않습니다(카카오내비가 출구 각도를 보내지 않음).
+
+### HUD Advanced 1.2.5_Test (테스트 중)
+CPA Refine의 다음 버전이고, 설치하면 CPA Refine 자리에 들어갑니다. PC 시험만 했고 이 버전은 실제 차에서 아직 확인하지 못했습니다. 안정판은 CPA Refine 1.4.8입니다. 바뀐 것과 설치 방법은 [릴리즈 안내](../../releases/tag/hud-advanced-v1.2.5_Test)에 있습니다. 인스톨러 목록에는 나오지 않습니다.
+
+**아직 테스트하지 못한 것**
+- 부스트·흡기온·레일압·유압·미션 온도 읽기, P·R·N·D에서도 나오는 RPM 게이지, 커진 정보 글자, MHD Map Logging Mode
+- 7차선 이상인 길, 구간단속
+
+단속카메라, 구간단속, 동 이름 자료는 들어 있지 않습니다. 따로 넣지 않으면 그 경고와 동 이름은 나오지 않습니다.
 
 ### DDU 1.1.0_Test (테스트 중)
 PC 시험만 했고 실제 차에서는 아직 확인하지 못했습니다. 안정판은 1.0.4입니다. 바뀐 것과 설치 방법은 [릴리즈 안내](../../releases/tag/ddu-v1.1.0_Test)에 있습니다. 인스톨러 목록에는 나오지 않습니다.
