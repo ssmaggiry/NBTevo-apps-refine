@@ -343,7 +343,9 @@ taxi_usb_result taxi_log_copy_usb(const taxi_log *l, const char *const *roots, c
     if (n == 0) return TAXI_USB_NO_STICK;
     for (m = 0; m < n; ++m) {
         if (!taxi_usb_writable(mounts[m])) continue;
-        /* v1.6.2: into "Taxi Meter Log" at the top of the stick (made when missing; the stick's top if it cannot be) */
+        /* v1.8.5: into "logs/Taxi Meter Log" (v1.6.2 to v1.8.4: "Taxi Meter Log"; made when missing; the stick's top if it cannot be) */
+        fmt(dir, sizeof dir, "%s/" TAXI_USB_LOGS, mounts[m]);
+        (void)mkdir(dir, 0777);
         fmt(dir, sizeof dir, "%s/" TAXI_USB_LOG_DIR, mounts[m]);
         if (mkdir(dir, 0777) != 0 && errno != EEXIST) fmt(dir, sizeof dir, "%s", mounts[m]);
         for (i = 0; i < TAXI_LOG_KEEP; ++i) {
@@ -354,11 +356,6 @@ taxi_usb_result taxi_log_copy_usb(const taxi_log *l, const char *const *roots, c
                 fmt(from, sizeof from, "%s.%d", l->log, i);
                 fmt(to, sizeof to, "%s/taxi_%s_prev%d.log", dir, ts, i);
             }
-            if (copy_new(dir, from, to, &already)) ++copied;
-        }
-        for (i = 0; i < 2; ++i) {             /* the worker's driving-mode probe log, when it ran */
-            fmt(from, sizeof from, i ? "%s/logs/probe.log.1" : "%s/logs/probe.log", l->dir);
-            fmt(to, sizeof to, i ? "%s/taxi_%s_probe_prev.log" : "%s/taxi_%s_probe.log", dir, ts);
             if (copy_new(dir, from, to, &already)) ++copied;
         }
         if (where && where_size) fmt(where, where_size, "%s", dir);

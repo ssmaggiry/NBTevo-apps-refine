@@ -12,8 +12,7 @@
 [처음 설치 - SSH]
 1. 헤드유닛 SSH를 연다 (예: Bavarian SSH 도구). HMI 쪽(hu-omap)에 접속해야 한다.
 2. WinSCP 등으로 TaxiMeter 폴더를 통째로 /var/opt/hmi/data/ID5/Plugins/ 에 복사한다.
-3. 실행 권한을 준다:  chmod 755 /var/opt/hmi/data/ID5/Plugins/TaxiMeter/shift-deck-qnx
-4. 주차 상태에서 볼륨 노브를 길게 눌러 iDrive를 재시작한다.
+3. 주차 상태에서 볼륨 노브를 길게 눌러 iDrive를 재시작한다.
 
 [업데이트 - USB]
 1. 이 폴더를 이름 그대로 USB(FAT32 또는 exFAT)에 복사한다.

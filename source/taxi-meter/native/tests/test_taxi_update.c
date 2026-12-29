@@ -190,6 +190,7 @@ int main(void) {
     CHECK(run(version, detail) == TAXI_UPD_OK && !strcmp(version, "1.10.0") && strstr(detail, "Taxi Meter new"));
     make_installed();                                   /* the log folder and a folder without SHA256SUMS are skipped */
     add_package("Taxi Meter Log", "9.9\n", 1, 1);
+    add_package("logs/Taxi Meter Log", "9.7\n", 1, 1);
     snprintf(p, sizeof p, "mkdir -p %s/mnt/umass1/x/TaxiMeter && echo 9.8 > %s/mnt/umass1/x/TaxiMeter/VERSION", base, base);
     sh(p);
     CHECK(run(version, detail) == TAXI_UPD_NOT_FOUND && still_old());

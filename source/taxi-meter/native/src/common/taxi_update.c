@@ -298,7 +298,7 @@ static void consider(const char *dir, package *best) {
 /* Folders not worth opening: hidden ones, the stick's system folders, our own log folder, the plugin folder. */
 static int skip_dir(const char *name) {
     return name[0] == '.' || !strcmp(name, "System Volume Information") || !strcmp(name, "$RECYCLE.BIN") ||
-           !strcmp(name, TAXI_USB_LOG_DIR) || !strcmp(name, "TaxiMeter");
+           !strcmp(name, TAXI_USB_LOGS) || !strcmp(name, "Taxi Meter Log") || !strcmp(name, "TaxiMeter");
 }
 
 static void search(const char *dir, int depth, package *best) {

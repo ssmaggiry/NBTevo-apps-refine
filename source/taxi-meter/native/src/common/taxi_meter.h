@@ -32,6 +32,7 @@ enum {
     TAXI_MODEL_HIT = 90, TAXI_MODEL_NEXT_DIG0 = 95,   /* 95..98 */
     TAXI_MODEL_FARE_HI0 = 100,                        /* the leftmost of the six fare digits (the other five are FARE0..4) */
     TAXI_MODEL_DIST_HI = 102,                         /* hundreds digit of the distance (up to 999.99 km) */
+    TAXI_MODEL_COVER = 112,                           /* the menu's preview over the page, see tools/make_cover.py */
     TAXI_MODEL_DRIVE_HI0 = 103, TAXI_MODEL_LOW_HI0 = 106   /* 103..105 / 106..108: hours tens, hours ones, colon of the h:mm:ss clocks */
 };
 
@@ -62,6 +63,7 @@ enum {
     TAXI_IMG_NEXTUNIT_NORMAL = TAXI_IMG_BASE + 560, TAXI_IMG_NEXTUNIT_SPORT = TAXI_IMG_BASE + 561,
     TAXI_IMG_NEXTUNIT_BLANK = TAXI_IMG_BASE + 562,   /* the readout is shown only while the base distance runs: afterwards label +1, digits +10, this */
     TAXI_IMG_NOTICE = TAXI_IMG_BASE + 570,           /* v1.8.1: the notice page, drawn by the layout tool */
+    TAXI_IMG_COVER = TAXI_IMG_BASE + 580,
     TAXI_IMG_HIT = TAXI_IMG_BASE + 900                                                         /* 1x1 transparent */
 };
 
@@ -130,6 +132,41 @@ static inline int taxi_mode_from_cf0(int value) {
     case 0x0a: return TAXI_MODE_ADAPTIVE;
     default: return value < 0 ? TAXI_MODE_UNKNOWN : TAXI_MODE_OTHER;
     }
+}
+/* v1.8.5: the drive mode as the HMI's Car Data Service gives it (driving.mode35up): JSON in 16-bit characters,
+ * {"mode":4}, with CF0's numbers (seen on the car, 2026-12-22 and 27). -1: no mode in it ({"error":401}), or over 255. */
+static inline int taxi_cds_mode(const unsigned short *s) {
+    static const char key[] = "\"mode\"";
+    int i, k, v;
+    for (i = 0; s && s[i] && i < 200; ++i) {
+        for (k = 0; key[k] && s[i + k] == (unsigned short)key[k]; ++k) {}
+        if (key[k]) continue;
+        i += k;
+        while (s[i] == ' ' || s[i] == ':') ++i;
+        if (s[i] < '0' || s[i] > '9') return -1;
+        for (v = 0; s[i] >= '0' && s[i] <= '9'; ++i) { v = v * 10 + (s[i] - '0'); if (v > 255) return -1; }
+        return v;
+    }
+    return -1;
+}
+/* v1.8.5: the first number after the first ':' of a CDS value ({"RPMSpeed":662}), in tenths; -1 for none, an error or a
+ * negative one. */
+static inline long taxi_cds_tenths(const unsigned short *s) {
+    static const char bad[] = "error";
+    int i, k, at = -1;
+    long v = 0;
+    for (i = 0; s && s[i] && i < 200; ++i) {
+        for (k = 0; bad[k] && s[i + k] == (unsigned short)bad[k]; ++k) {}
+        if (!bad[k]) return -1;
+        if (at < 0 && s[i] == ':') at = i + 1;
+    }
+    if (at < 0) return -1;
+    while (s[at] == ' ' || s[at] == '"') ++at;
+    if (s[at] < '0' || s[at] > '9') return -1;
+    for (; s[at] >= '0' && s[at] <= '9'; ++at) { v = v * 10 + (s[at] - '0'); if (v > 100000) return -1; }
+    v *= 10;
+    if (s[at] == '.' && s[at + 1] >= '0' && s[at + 1] <= '9') v += s[at + 1] - '0';
+    return v;
 }
 int taxi_mode_sport(int mode);              /* 1 surcharge on, 0 off, -1 unknown (leave it to the button) */
 const char *taxi_mode_name(int mode);

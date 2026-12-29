@@ -124,28 +124,15 @@ int main(void) {
     CHECK(count == 3);
     /* as root the "read-only" umass0 is writable too, and it sorts first */
     CHECK(strstr(where, geteuid() == 0 ? "/mnt/umass0" : "/mnt/umass1t12") != 0);
-    CHECK(strlen(where) > 15 && !strcmp(where + strlen(where) - 15, "/Taxi Meter Log"));   /* v1.6.2 folder */
+    CHECK(strlen(where) > 20 && !strcmp(where + strlen(where) - 20, "/logs/Taxi Meter Log"));   /* v1.8.5 folder */
     snprintf(p, sizeof p, "%s/taxi_1208_1550_now.log", where);   CHECK(exists(p));
     snprintf(p, sizeof p, "%s/taxi_1208_1550_prev2.log", where); CHECK(contains(p, "start 9"));
     snprintf(p, sizeof p, "%s/taxi_1208_1550_prev3.log", where); CHECK(!exists(p));
     snprintf(p, sizeof p, "%s/.taxi_test", where);              CHECK(!exists(p));
-    snprintf(p, sizeof p, "%s/taxi_1208_1550_probe.log", where); CHECK(!exists(p));   /* no probe ran yet */
-
-    /* the worker's probe log goes along once it exists */
-    {
-        FILE *f;
-        snprintf(p, sizeof p, "%s/logs/probe.log", l.dir);
-        f = fopen(p, "w");
-        CHECK(f != 0);
-        if (f) { fputs("NEW 29 DB32 kph=0 len=2 0102\n", f); fclose(f); }
-        CHECK(taxi_log_copy_usb(&l, roots, "1208_1551", &count, &same, where, sizeof where) == TAXI_USB_OK);
-        CHECK(count == 1 && same == 3);   /* the three logs are on the stick already */
-        snprintf(p, sizeof p, "%s/taxi_1208_1551_probe.log", where); CHECK(contains(p, "DB32"));
-    }
 
     /* the same logs again: nothing new is copied; a log that grew replaces its shorter copy */
     CHECK(taxi_log_copy_usb(&l, roots, "1208_1552", &count, &same, where, sizeof where) == TAXI_USB_OK);
-    CHECK(count == 0 && same == 4);
+    CHECK(count == 0 && same == 3);
     snprintf(p, sizeof p, "%s/taxi_1208_1552_now.log", where);   CHECK(!exists(p));
     {   /* the log is full by now (size cap above): the line is added by hand */
         FILE *g = fopen(l.log, "a");
@@ -153,7 +140,7 @@ int main(void) {
         if (g) { fputs("grown after the copy\n", g); fclose(g); }
     }
     CHECK(taxi_log_copy_usb(&l, roots, "1208_1553", &count, &same, where, sizeof where) == TAXI_USB_OK);
-    CHECK(count == 1 && same == 3);
+    CHECK(count == 1 && same == 2);
     snprintf(p, sizeof p, "%s/taxi_1208_1553_now.log", where);   CHECK(size_of(p) == size_of(l.log));
     snprintf(p, sizeof p, "%s/taxi_1208_1550_now.log", where);   CHECK(!exists(p));   /* the shorter copy went */
     snprintf(p, sizeof p, "%s/taxi_1208_1550_prev1.log", where); CHECK(exists(p));    /* other logs stay */
