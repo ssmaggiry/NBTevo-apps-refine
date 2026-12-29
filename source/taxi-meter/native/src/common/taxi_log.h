@@ -1,15 +1,15 @@
 #ifndef TAXI_LOG_H
 #define TAXI_LOG_H
 
-#define TAXI_USB_LOG_DIR "Taxi Meter Log"   /* v1.6.2: logs go into this folder at the top of the stick */
+#define TAXI_USB_LOGS "logs"                          /* v1.8.5: every app's logs in one folder at the top of the stick */
+#define TAXI_USB_LOG_DIR TAXI_USB_LOGS "/Taxi Meter Log"
 /* TaxiMeter settings and error log. Plain C99 + POSIX, no head-unit dependency, host-tested.
  *
  * Files live outside the plugin folder (an update replaces Plugins/TaxiMeter), next to the other apps' prefs:
  *   <dir>/sport_link        present = "스포츠할증 실차연동" checked
  *   <dir>/ride              v1.8.0: the last ride (fare, distance, times), restored at start (taxi_ride_parse)
  *   <dir>/logs/taxi.log     this start's log; taxi.log.1 and .2 the two starts before (3 kept in all; v1.8.0: 5)
- *   <dir>/logs/probe.log    the worker's driving-mode probe (read-only DID reads, while 실차연동 is checked); copied too
- * "로그를 USB에 복사" copies them to the top folder of every writable stick as
+ * "로그를 USB에 복사" copies them to TAXI_USB_LOG_DIR of the first writable stick as
  *   taxi_<MMDD>_<HHMM>_now.log, taxi_<MMDD>_<HHMM>_prev1.log, prev2.log (<MMDD>_<HHMM>: the copy's time);
  *   a log the stick's folder already holds (the same bytes) is not copied again, and a shorter copy of the same log
  *   (copied while it was still being written) is replaced by the new one.
@@ -19,7 +19,9 @@
 extern "C" {
 #endif
 
+#ifndef TAXI_DATA_DIR                                 /* the host test of the plugin sets its own */
 #define TAXI_DATA_DIR "/var/opt/hmi/data/ID5/TaxiMeter"
+#endif
 enum { TAXI_LOG_KEEP = 3, TAXI_LOG_KEPT_BEFORE = 5, TAXI_LOG_MAX_BYTES = 65536, TAXI_LOG_SHORT_S = 120 };
 
 typedef struct {

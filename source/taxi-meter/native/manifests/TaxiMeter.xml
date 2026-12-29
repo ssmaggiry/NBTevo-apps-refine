@@ -72,6 +72,7 @@
       <imageIdModel id="66" imageId="60023" />
       <imageIdModel id="90" imageId="60900" />
       <imageIdModel id="111" imageId="60570" />
+      <imageIdModel id="112" imageId="60580" />
       <raBoolModel id="91" />
       <raBoolModel id="92" />
       <raBoolModel id="94" />
@@ -570,6 +571,16 @@
               <property id="21" value="388" />
               <property id="9" value="170" />
               <property id="10" value="60" />
+              <property id="2" value="false" />
+              <property id="3" value="true" />
+            </properties>
+          </image>
+          <image id="249" model="112">
+            <properties>
+              <property id="20" value="0" />
+              <property id="21" value="11" />
+              <property id="9" value="334" />
+              <property id="10" value="454" />
               <property id="2" value="false" />
               <property id="3" value="true" />
             </properties>

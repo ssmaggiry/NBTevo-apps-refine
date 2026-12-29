@@ -489,6 +489,18 @@ static void test_driving_modes(void) {
     CHECK(taxi_mode_from_cf0(0x00) == TAXI_MODE_OTHER && taxi_mode_from_cf0(0xFF) == TAXI_MODE_OTHER);
     CHECK(taxi_mode_sport(taxi_mode_from_cf0(0x06)) == 0 && taxi_mode_sport(taxi_mode_from_cf0(0x07)) == 0);
     CHECK(taxi_mode_from_cf0(-1) == TAXI_MODE_UNKNOWN);
+    {   /* v1.8.5: the same numbers from the HMI, as text */
+        static const struct { const char *text; int mode; } cds[] = {{"{\"mode\":4}", 4}, {"{\"mode\": 3 }", 3}, {"{\"mode\":10}", 10},
+            {"{\"mode\":0}", 0}, {"{\"error\":401}", -1}, {"{\"mode\":-1}", -1}, {"{\"mode\":4000000000}", -1}, {"{\"mode\":", -1}, {"", -1}};
+        unsigned n, k;
+        for (n = 0; n < sizeof cds / sizeof cds[0]; ++n) {
+            unsigned short w[40];
+            for (k = 0; cds[n].text[k]; ++k) w[k] = (unsigned char)cds[n].text[k];
+            w[k] = 0;
+            CHECK(taxi_cds_mode(w) == cds[n].mode);
+        }
+        CHECK(taxi_cds_mode(0) == -1);
+    }
     {
         int v;
         for (v = 1; v <= 3; ++v) CHECK(taxi_mode_sport(taxi_mode_from_cf0(v)) == 1);

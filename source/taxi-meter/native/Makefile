@@ -23,37 +23,26 @@ build/test-taxi-log: tests/test_taxi_log.c src/common/taxi_log.c src/common/taxi
 build/test-taxi-update: tests/test_taxi_update.c src/common/taxi_update.c src/common/taxi_log.c src/common/taxi_update.h | build
 	$(CC) $(CFLAGS) -DTAXI_UPDATE_TESTING -Isrc/common $(filter %.c,$^) -o $@
 
-build/test-most-watch: tests/test_most_watch.c src/common/most/most_watch.c src/common/most/most_watch.h | build
-	$(CC) $(CFLAGS) -Isrc/common -Isrc/common/most tests/test_most_watch.c src/common/most/most_watch.c src/common/most/dsi_client.c src/common/most/dsi_bind.c -ldl -lpthread -o $@
-
-build/test-taxi-child: tests/test_taxi_child.c src/common/taxi_child.h | build
-	$(CC) $(CFLAGS) -Isrc/common tests/test_taxi_child.c -o $@
-
-build/test-diag-link: tests/test_diag_link.c src/common/diag_link.c src/common/diag_link.h src/common/gauge_core.c | build
-	$(CC) -std=c99 -include stddef.h -O2 -Wall -Wextra -Werror -Isrc/common $(filter %.c,$^) -lm -o $@
+# the whole plugin with a stand-in framework; its data folder is a relative path, so it runs in a folder of its own
+build/test-taxi-cds: tests/test_taxi_cds.cpp src/plugins/taxi_deck.cpp src/common/taxi_meter.h src/common/taxi_time.h | build
+	for f in taxi_meter taxi_ride taxi_log taxi_update; do \
+	  $(CC) -std=c99 -include stddef.h -O1 '-DTAXI_DATA_DIR="data"' -Isrc/common -c src/common/$$f.c -o build/cds-$$f.o || exit 1; done
+	$(CXX) -std=gnu++98 -O1 -fno-exceptions '-DTAXI_DATA_DIR="data"' -Isdk -Isrc/common $< build/cds-*.o -rdynamic -ldl -lpthread -lm -o $@
 
 # Plugin with the target's language flags (C++98, no exceptions).
 check-plugin: src/plugins/taxi_deck.cpp
-	$(CXX) -std=gnu++98 -Wall -Wextra -Werror -fno-exceptions -fsyntax-only -Isdk -Isrc/common -Isrc/ipc $<
+	$(CXX) -std=gnu++98 -Wall -Wextra -Werror -fno-exceptions -fsyntax-only -Isdk -Isrc/common $<
 
 check-worker:
-	for f in src/workers/taxi_worker.c src/common/gauge_core.c src/common/taxi_log.c src/common/taxi_update.c src/common/diag_link.c src/common/most/*.c; do \
-	  $(CC) -std=c99 -include stddef.h -Wall -Wextra -Werror -fsyntax-only -Isrc/common -Isrc/ipc -Isrc/workers $$f || exit 1; done
+	for f in src/workers/retired_worker.c src/common/taxi_*.c; do \
+	  $(CC) -std=c99 -include stddef.h -Wall -Wextra -Werror -fsyntax-only -Isrc/common $$f || exit 1; done
 
-test: build/taxi-worker-host build/test-diag-link build/test-most-watch build/test-taxi-child build/test-taxi-meter build/test-taxi-log build/test-taxi-update build/taxi_sim check-plugin check-worker
+test: build/test-taxi-cds build/test-taxi-meter build/test-taxi-log build/test-taxi-update build/taxi_sim check-plugin check-worker
 	./build/test-taxi-meter
 	./build/test-taxi-log
 	./build/test-taxi-update
-	./build/test-taxi-child
-	./build/test-most-watch
-	./build/test-diag-link
+	rm -rf build/cds-run && mkdir build/cds-run && cd build/cds-run && ../test-taxi-cds
 	$(PYTHON) -B tests/test_taxi_resources.py
-	$(PYTHON) -B tests/test_taxi_worker.py build/taxi-worker-host
-
-build/taxi-worker-host: src/workers/taxi_worker.c src/common/diag_link.c src/common/gauge_core.c src/common/diag_link.h src/ipc/taxi_frame.h
-	@mkdir -p build
-	$(CC) -std=c99 -include stddef.h -O2 -Wall -Wextra -Werror -Isrc/common -Isrc/ipc -Isrc/workers src/workers/taxi_worker.c \
-	  src/common/gauge_core.c src/common/diag_link.c src/common/most/*.c -lm -ldl -lpthread -o $@
 
 layout: build/taxi_sim
 	$(PYTHON) ../tools/build_taxi_layout.py --art ../art/TaxiMeter_ALL_Images.orig.zip --sim build/taxi_sim \

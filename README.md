@@ -5,7 +5,7 @@ BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
 
 | 앱 | 폴더 | 최신 버전 |
 |---|---|---|
-| 택시 미터기 (TaxiMeter) | [`source/taxi-meter/`](source/taxi-meter/) | [v1.8.4](../../releases/tag/taxi-meter-v1.8.4) |
+| 택시 미터기 (TaxiMeter) | [`source/taxi-meter/`](source/taxi-meter/) | [v1.8.7](../../releases/tag/taxi-meter-v1.8.7) |
 | MHD+ Suite Refine (MhdMaps) | [`source/mhd-suite-refine/`](source/mhd-suite-refine/) | [v1.6.3](../../releases/tag/mhd-suite-refine-v1.6.3) · 테스트 중: [v1.7.0_Test](../../releases/tag/mhd-suite-refine-v1.7.0_Test) |
 | CPA Refine (CarPlay 길 안내 → HUD, **G30 전용**) | [`source/cpa-refine/`](source/cpa-refine/) | [v1.4.8](../../releases/tag/cpa-refine-v1.4.8) |
 | DDU (Driver Display Unit, 레이싱 대시 화면) | 배포본만 ([`releases/ddu/`](releases/ddu/)) | [v1.0.4](../../releases/tag/ddu-v1.0.4) · 테스트 중: [v1.1.0_Test](../../releases/tag/ddu-v1.1.0_Test) |
@@ -45,16 +45,21 @@ ENET 케이블을 연결하고 Bavarian SSH로 SSH를 연 뒤 실행하세요. �
 | | 택시 미터기 | MHD+ Suite Refine | CPA Refine | DDU |
 |---|---|---|---|---|
 | 앱 폴더 | `TaxiMeter` | `MhdMaps` | `plugin` (설치 스크립트가 넣음) | `DDU` |
-| 실행 파일 (chmod 755) | `shift-deck-qnx` | `mhd-maps-qnx`, `exhaust-flap-worker-qnx` | 설치 스크립트가 처리 | `ddu-worker-qnx`, `ddu-screen-qnx` |
+| 실행 파일 (chmod 755) | 필요 없음 (v1.8.4까지는 `shift-deck-qnx`) | `mhd-maps-qnx`, `exhaust-flap-worker-qnx` | 설치 스크립트가 처리 | `ddu-worker-qnx`, `ddu-screen-qnx` |
 | USB 업데이트 메뉴 | OPTIONS > 설정 | OPTIONS > MHD+ SUITE SETTING | CarPlay 연결 상태에서 Media/Radio > CarPlay Advanced > Update & Logs | DDU Setting > Update & Logs |
 | 옛 버전에서 처음 올릴 때만 | v1.7.1 이하: 폴더 이름을 `TaxiMeter_update`로 | v1.5.2 이하: 폴더 이름을 `MhdMaps_update`로 | CPA_own v1.7: 폴더 이름을 `CPA_own_v1.8`로 | 없음 |
 
 옛 버전용으로 이름을 바꾼 폴더는 USB 맨 위에 넣습니다.
 
 ## 택시 미터기
-한국 택시 미터기처럼 요금·거리·시간을 보여 주는 장난용 앱입니다. 차속은 진단 통로로 1초에 한 번 읽고, 드라이브 모드(SPORT 계열)에 따라 할증을 자동으로 켤 수 있습니다.
+한국 택시 미터기처럼 요금·거리·시간을 보여 주는 장난용 앱입니다. 차속은 헤드유닛의 순정 화면 프로그램이 알려 주는 값을 받고(v1.8.7부터), 드라이브 모드(SPORT 계열)에 따라 할증을 자동으로 켤 수 있습니다.
 
 v1.8.0부터 헤드유닛을 꺼도 마지막 요금·거리·시간을 기억하고, 다시 켜서 **운행 시작**을 누르면 그 요금에서 이어 갑니다. 처음부터 다시 세려면 **운행 중지**를 누른 뒤 운행 버튼 오른쪽의 **요금 리셋**을 누릅니다(운행 중에는 흐리게 보이고 동작하지 않음).
+
+v1.8.7에서 바뀐 점(1.8.5, 1.8.6의 변경 포함):
+- 차속과 RPM, 드라이브 모드를 차에 묻지 않고 헤드유닛의 순정 화면 프로그램에서 받습니다. 진단 통로를 쓰지 않아 다른 앱과 겹치지 않습니다.
+- 메뉴에서 이 앱을 고르면 유니콘과 로고 그림이 미리보기로 나옵니다.
+- 로그가 USB의 `logs/Taxi Meter Log/` 폴더로 복사됩니다.
 
 v1.8.4에서 바뀐 점: 운행 버튼의 글자를 **운행 시작**, **운행 중지**로 맞췄습니다. 드라이브 모드 연동이 켜져 있으면, 스포츠로 달린 다음 컴포트로 시동을 걸 때 유니콘이 먼저 나왔다가 말로 바뀌던 것을 고쳤습니다.
 
@@ -137,13 +142,10 @@ v1.4.8에서 바뀐 점:
 ## 아직 테스트하지 못한 것과 알려진 문제
 2026-12-27까지의 실차(BMW G30 540i) 테스트 기준입니다.
 
-### 택시 미터기 1.8.4
-**아직 테스트하지 못한 것**
-- 드라이브 모드 연동을 켜고 스포츠로 달린 뒤 컴포트로 시동을 걸었을 때, 유니콘 없이 바로 말이 나오는지
-- 차속이 끊긴 동안 말이 천천히 움직이는지
+### 택시 미터기 1.8.7
+실차(BMW G30 540i, 펌웨어 Y24073J) 테스트를 마쳤습니다. 지금 알려진 문제는 없습니다.
 
-**알려진 문제 (아직 고치지 않음)**
-- 주행 중에 차속이 몇 초 끊겼다가 스스로 돌아온 적이 있습니다. 끊긴 동안 요금은 멈춥니다. 원인은 아직 모릅니다.
+- 차속을 헤드유닛의 순정 화면 프로그램에서 받습니다. 이 기능이 없는 다른 펌웨어에서는 요금이 오르지 않을 수 있습니다(다른 차에서는 확인하지 못함).
 
 ### MHD+ Suite Refine 1.7.0_Test (테스트 중)
 PC 시험만 했고 실제 차에서는 아직 확인하지 못했습니다. 안정판은 1.6.3입니다. 바뀐 것과 설치 방법은 [릴리즈 안내](../../releases/tag/mhd-suite-refine-v1.7.0_Test)에 있습니다. 인스톨러 목록에는 나오지 않습니다. `source/`의 소스는 1.6.3 것입니다.

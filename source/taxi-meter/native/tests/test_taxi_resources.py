@@ -51,6 +51,19 @@ class TaxiResourcesTest(unittest.TestCase):
         self.assertTrue(slots <= set(models), "the core updates a model the XML does not define")
         self.assertTrue(shown <= set(models))
 
+    def test_the_preview_picture_is_the_last_one_and_in_the_middle_of_the_preview(self):
+        h = header_values()
+        page = next(s for s in self.xml.iter("hmiState") if s.get("id") == "100").find("components")
+        pictures = [c for c in page if c.tag == "image"]
+        self.assertEqual(int(pictures[-1].get("model")), h["TAXI_MODEL_COVER"])
+        size = {q.get("id"): q.get("value") for q in pictures[-1].iter("property")}
+        x, y, w, high = (int(size[k]) for k in ("20", "21", "9", "10"))
+        png = self.archive.read("%d.png" % 60580)                # what is in it: see the checks in tools/make_cover.py
+        self.assertEqual((int.from_bytes(png[16:20], "big"), int.from_bytes(png[20:24], "big")), (w, high))
+        self.assertEqual((x + w // 2, y + high // 2), (167, 238))    # the middle of the car's preview, measured on a photo
+        self.assertLessEqual(len(page), 60)
+        self.assertLessEqual(os.path.getsize(self.archive.filename), 1024000)
+
     def screen_buttons(self):
         """The six hit areas on the meter picture (the OPTIONS button has no picture)."""
         return [b for b in self.xml.iter("button") if b.get("imageModel")]
@@ -178,20 +191,13 @@ class TaxiResourcesTest(unittest.TestCase):
         size = os.path.getsize(os.path.join(NATIVE, "manifests", "TaxiMeter_ALL_Images.zip"))
         self.assertLessEqual(size, 1000000)
 
-    def test_ports_are_private_and_outside_idrivedeck_ipc_block(self):
-        frame = read("src", "ipc", "taxi_frame.h")
-        ports = {n: int(v) for n, v in re.findall(r"\b(TAXI_(?:DRIVE|ACTIVE)_PORT)\s*=\s*(\d+)", frame)}
-        self.assertEqual(set(ports), {"TAXI_DRIVE_PORT", "TAXI_ACTIVE_PORT"})
-        used = []
-        for path in glob.glob(os.path.join(NATIVE, "src", "ipc", "*.h")) + glob.glob(os.path.join(NATIVE, "src", "common", "*.h")):
-            used += [int(v) for v in re.findall(r"\b[A-Z_]*PORT\s*=\s*(\d+)", slurp(path))]
-        for name, port in ports.items():
-            self.assertFalse(42860 <= port <= 42879, name)   # iDriveDeck's IPC block (its own fixed ports go there)
-            self.assertTrue(1024 < port < 49152, name)        # below the ephemeral range
-            self.assertEqual(used.count(port), 1, name)
-        plugin = read("src", "plugins", "taxi_deck.cpp")
-        self.assertIn('#include "taxi_frame.h"', plugin)
-        self.assertIn("htons(TAXI_DRIVE_PORT)", plugin)
+    def test_nothing_is_asked_of_the_car_and_no_program_is_started(self):
+        plugin = re.sub(r"//[^\n]*", "", read("src", "plugins", "taxi_deck.cpp"))
+        for word in ("socket", "fork", "spawn", "exec(", "shift-deck-qnx", "kill("):
+            self.assertNotIn(word, plugin)
+        for script in ("build_taxi.sh", "build_taxi_docker.sh"):     # the updates up to 1.8.5 insist on the file
+            self.assertIn("src/workers/retired_worker.c -o out/shift-deck-qnx", read(script))
+
 
 if __name__ == "__main__":
     unittest.main()
