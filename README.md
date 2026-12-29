@@ -6,7 +6,7 @@ BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
 | 앱 | 폴더 | 최신 버전 |
 |---|---|---|
 | 택시 미터기 (TaxiMeter) | [`source/taxi-meter/`](source/taxi-meter/) | [v1.8.4](../../releases/tag/taxi-meter-v1.8.4) |
-| MHD+ Suite Refine (MhdMaps) | [`source/mhd-suite-refine/`](source/mhd-suite-refine/) | [v1.6.3](../../releases/tag/mhd-suite-refine-v1.6.3) |
+| MHD+ Suite Refine (MhdMaps) | [`source/mhd-suite-refine/`](source/mhd-suite-refine/) | [v1.6.3](../../releases/tag/mhd-suite-refine-v1.6.3) · 테스트 중: [v1.7.0_Test](../../releases/tag/mhd-suite-refine-v1.7.0_Test) |
 | CPA Refine (CarPlay 길 안내 → HUD, **G30 전용**) | [`source/cpa-refine/`](source/cpa-refine/) | [v1.4.8](../../releases/tag/cpa-refine-v1.4.8) |
 | DDU (Driver Display Unit, 레이싱 대시 화면) | 배포본만 ([`releases/ddu/`](releases/ddu/)) | [v1.0.4](../../releases/tag/ddu-v1.0.4) · 테스트 중: [v1.1.0_Test](../../releases/tag/ddu-v1.1.0_Test) |
 
@@ -144,6 +144,12 @@ v1.4.8에서 바뀐 점:
 
 **알려진 문제 (아직 고치지 않음)**
 - 주행 중에 차속이 몇 초 끊겼다가 스스로 돌아온 적이 있습니다. 끊긴 동안 요금은 멈춥니다. 원인은 아직 모릅니다.
+
+### MHD+ Suite Refine 1.7.0_Test (테스트 중)
+PC 시험만 했고 실제 차에서는 아직 확인하지 못했습니다. 안정판은 1.6.3입니다. 바뀐 것과 설치 방법은 [릴리즈 안내](../../releases/tag/mhd-suite-refine-v1.7.0_Test)에 있습니다. 인스톨러 목록에는 나오지 않습니다. `source/`의 소스는 1.6.3 것입니다.
+
+**아직 테스트하지 못한 것**
+- MHD Map Logging Mode(켜고 끄기, 재시동 뒤 유지, MHD 어댑터 연결), 새로 배치한 설정 화면, 다른 앱으로 넘어갈 때 메뉴 로고가 비치지 않는지
 
 ### MHD+ Suite Refine 1.6.3
 **아직 테스트하지 못한 것**
