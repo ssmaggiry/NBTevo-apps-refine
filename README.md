@@ -8,7 +8,7 @@ BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
 | 택시 미터기 (TaxiMeter) | [`source/taxi-meter/`](source/taxi-meter/) | [v1.8.4](../../releases/tag/taxi-meter-v1.8.4) |
 | MHD+ Suite Refine (MhdMaps) | [`source/mhd-suite-refine/`](source/mhd-suite-refine/) | [v1.6.3](../../releases/tag/mhd-suite-refine-v1.6.3) |
 | CPA Refine (CarPlay 길 안내 → HUD, **G30 전용**) | [`source/cpa-refine/`](source/cpa-refine/) | [v1.4.8](../../releases/tag/cpa-refine-v1.4.8) |
-| DDU (Driver Display Unit, 레이싱 대시 화면) | 배포본만 ([`releases/ddu/`](releases/ddu/)) | [v1.0.4](../../releases/tag/ddu-v1.0.4) |
+| DDU (Driver Display Unit, 레이싱 대시 화면) | 배포본만 ([`releases/ddu/`](releases/ddu/)) | [v1.0.4](../../releases/tag/ddu-v1.0.4) · 테스트 중: [v1.1.0_Test](../../releases/tag/ddu-v1.1.0_Test) |
 
 ## 설치는 Windows 인스톨러로
 [Releases](../../releases/tag/installer-v1.5.0)의 **`NBTevo-Installer-v1.5.0.zip`** 을 받아 압축을 풀고 `NBTevo-Installer.exe`를 실행하면, 이 파일 하나로 앱 설치·업데이트·제거·헤드유닛 재시작, 원하는 버전을 PC·USB에 저장(USB 업데이트용)까지 할 수 있습니다.
@@ -165,6 +165,12 @@ v1.4.8에서 바뀐 점:
 **알려진 문제 (아직 고치지 않음)**
 - 카카오내비로 안내받는 중에 시동을 껐다 켜면, CarPlay가 다시 연결된 뒤 HUD에 경로 대신 곡 정보가 나올 수 있습니다. iPhone이 "경로 없음"을 보내기 때문이며, 왜 보내는지는 아직 모릅니다. 이 버전은 경로를 다시 요청하지만 iPhone이 답하는지는 확인하지 못했습니다. 목적지를 다시 찍자 돌아온 적이 있습니다. 다른 내비 앱은 확인하지 못했습니다.
 - 카카오내비의 회전교차로는 그림만 나오고 나가는 방향은 표시되지 않습니다(카카오내비가 출구 각도를 보내지 않음).
+
+### DDU 1.1.0_Test (테스트 중)
+PC 시험만 했고 실제 차에서는 아직 확인하지 못했습니다. 안정판은 1.0.4입니다. 바뀐 것과 설치 방법은 [릴리즈 안내](../../releases/tag/ddu-v1.1.0_Test)에 있습니다. 인스톨러 목록에는 나오지 않습니다.
+
+**아직 테스트하지 못한 것**
+- 레버 S·M 직접 읽기, 타이어 온도와 압력 색, 기어 칸의 새 배치, 전체 화면 전의 그림, HUD Advanced에 값 나눠 주기, MHD Map Logging Mode
 
 ### DDU 1.0.4
 1.0.2를 주차 상태와 주행 중에 확인했습니다: 비정상 종료 없음, 화면을 열고 약 2초 안에 모든 값 표시.
