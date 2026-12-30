@@ -6,10 +6,9 @@ BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
 | 앱 | 폴더 | 최신 버전 |
 |---|---|---|
 | 택시 미터기 (TaxiMeter) | [`source/taxi-meter/`](source/taxi-meter/) | [v1.8.7](../../releases/tag/taxi-meter-v1.8.7) |
-| MHD+ Suite Refine (MhdMaps) | [`source/mhd-suite-refine/`](source/mhd-suite-refine/) | [v1.6.3](../../releases/tag/mhd-suite-refine-v1.6.3) · 테스트 중: [v1.7.0_Test](../../releases/tag/mhd-suite-refine-v1.7.0_Test) |
+| MHD+ Suite Refine (MhdMaps) | [`source/mhd-suite-refine/`](source/mhd-suite-refine/) | [v1.6.3](../../releases/tag/mhd-suite-refine-v1.6.3) |
 | CPA Refine (CarPlay 길 안내 → HUD, **G30 전용**) | [`source/cpa-refine/`](source/cpa-refine/) | [v1.4.8](../../releases/tag/cpa-refine-v1.4.8) |
-| HUD Advanced (CPA Refine의 다음 버전, **G30 전용**) | 배포본만 ([`releases/hud-advanced/`](releases/hud-advanced/)) | 테스트 중: [v1.2.5_Test](../../releases/tag/hud-advanced-v1.2.5_Test) |
-| DDU (Driver Display Unit, 레이싱 대시 화면) | 배포본만 ([`releases/ddu/`](releases/ddu/)) | [v1.0.4](../../releases/tag/ddu-v1.0.4) · 테스트 중: [v1.1.0_Test](../../releases/tag/ddu-v1.1.0_Test) |
+| DDU (Driver Display Unit, 레이싱 대시 화면) | 배포본만 ([`releases/ddu/`](releases/ddu/)) | [v1.0.4](../../releases/tag/ddu-v1.0.4) |
 
 ## 설치는 Windows 인스톨러로
 [Releases](../../releases/tag/installer-v1.5.0)의 **`NBTevo-Installer-v1.5.0.zip`** 을 받아 압축을 풀고 `NBTevo-Installer.exe`를 실행하면, 이 파일 하나로 앱 설치·업데이트·제거·헤드유닛 재시작, 원하는 버전을 PC·USB에 저장(USB 업데이트용)까지 할 수 있습니다.
@@ -148,12 +147,6 @@ v1.4.8에서 바뀐 점:
 
 - 차속을 헤드유닛의 순정 화면 프로그램에서 받습니다. 이 기능이 없는 다른 펌웨어에서는 요금이 오르지 않을 수 있습니다(다른 차에서는 확인하지 못함).
 
-### MHD+ Suite Refine 1.7.0_Test (테스트 중)
-PC 시험만 했고 실제 차에서는 아직 확인하지 못했습니다. 안정판은 1.6.3입니다. 바뀐 것과 설치 방법은 [릴리즈 안내](../../releases/tag/mhd-suite-refine-v1.7.0_Test)에 있습니다. 인스톨러 목록에는 나오지 않습니다. `source/`의 소스는 1.6.3 것입니다.
-
-**아직 테스트하지 못한 것**
-- MHD Map Logging Mode(켜고 끄기, 재시동 뒤 유지, MHD 어댑터 연결), 새로 배치한 설정 화면, 다른 앱으로 넘어갈 때 메뉴 로고가 비치지 않는지
-
 ### MHD+ Suite Refine 1.6.3
 **아직 테스트하지 못한 것**
 - 1.6.3에서 바뀐 것 모두 (PC 시험만 했습니다): 메뉴 미리보기 그림의 고친 위치, 앱을 열 때 타일이 바로 나오는지, 코드 지우기 두 번 누르기, 새 로그 위치
@@ -174,21 +167,6 @@ PC 시험만 했고 실제 차에서는 아직 확인하지 못했습니다. 안
 **알려진 문제 (아직 고치지 않음)**
 - 카카오내비로 안내받는 중에 시동을 껐다 켜면, CarPlay가 다시 연결된 뒤 HUD에 경로 대신 곡 정보가 나올 수 있습니다. iPhone이 "경로 없음"을 보내기 때문이며, 왜 보내는지는 아직 모릅니다. 이 버전은 경로를 다시 요청하지만 iPhone이 답하는지는 확인하지 못했습니다. 목적지를 다시 찍자 돌아온 적이 있습니다. 다른 내비 앱은 확인하지 못했습니다.
 - 카카오내비의 회전교차로는 그림만 나오고 나가는 방향은 표시되지 않습니다(카카오내비가 출구 각도를 보내지 않음).
-
-### HUD Advanced 1.2.5_Test (테스트 중)
-CPA Refine의 다음 버전이고, 설치하면 CPA Refine 자리에 들어갑니다. PC 시험만 했고 이 버전은 실제 차에서 아직 확인하지 못했습니다. 안정판은 CPA Refine 1.4.8입니다. 바뀐 것과 설치 방법은 [릴리즈 안내](../../releases/tag/hud-advanced-v1.2.5_Test)에 있습니다. 인스톨러 목록에는 나오지 않습니다.
-
-**아직 테스트하지 못한 것**
-- 부스트·흡기온·레일압·유압·미션 온도 읽기, P·R·N·D에서도 나오는 RPM 게이지, 커진 정보 글자, MHD Map Logging Mode
-- 7차선 이상인 길, 구간단속
-
-단속카메라, 구간단속, 동 이름 자료는 들어 있지 않습니다. 따로 넣지 않으면 그 경고와 동 이름은 나오지 않습니다.
-
-### DDU 1.1.0_Test (테스트 중)
-PC 시험만 했고 실제 차에서는 아직 확인하지 못했습니다. 안정판은 1.0.4입니다. 바뀐 것과 설치 방법은 [릴리즈 안내](../../releases/tag/ddu-v1.1.0_Test)에 있습니다. 인스톨러 목록에는 나오지 않습니다.
-
-**아직 테스트하지 못한 것**
-- 레버 S·M 직접 읽기, 타이어 온도와 압력 색, 기어 칸의 새 배치, 전체 화면 전의 그림, HUD Advanced에 값 나눠 주기, MHD Map Logging Mode
 
 ### DDU 1.0.4
 1.0.2를 주차 상태와 주행 중에 확인했습니다: 비정상 종료 없음, 화면을 열고 약 2초 안에 모든 값 표시.
