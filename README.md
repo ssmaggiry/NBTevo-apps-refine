@@ -7,7 +7,7 @@ BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
 |---|---|---|
 | 택시 미터기 (TaxiMeter) | [`source/taxi-meter/`](source/taxi-meter/) | [v1.8.7](../../releases/tag/taxi-meter-v1.8.7) |
 | MHD+ Suite Refine (MhdMaps) | [`source/mhd-suite-refine/`](source/mhd-suite-refine/) | [v1.7.0](../../releases/tag/mhd-suite-refine-v1.7.0) |
-| HUD Advanced (CarPlay 길 안내·단속카메라·RPM 게이지 → HUD, **G30 전용**) | 배포본만 ([`releases/hud-advanced/`](releases/hud-advanced/)) | [v1.2.8](../../releases/tag/hud-advanced-v1.2.8) · [지도정보 2026-12-28](../../releases/tag/hud-map-v2026.12.28) |
+| HUD Advanced (CarPlay 길 안내·단속카메라·RPM 게이지 → HUD, **G30 전용**) | 배포본만 ([`releases/hud-advanced/`](releases/hud-advanced/)) | [v1.2.8](../../releases/tag/hud-advanced-v1.2.8) · 테스트 중: [v1.2.10_Test](../../releases/tag/hud-advanced-v1.2.10_Test) · [지도정보 2026-12-28](../../releases/tag/hud-map-v2026.12.28) |
 | CPA Refine (HUD Advanced의 이전 버전, 되돌리기용) | [`source/cpa-refine/`](source/cpa-refine/) | [v1.4.8](../../releases/tag/cpa-refine-v1.4.8) |
 | DDU (Driver Display Unit, 레이싱 대시 화면) | 배포본만 ([`releases/ddu/`](releases/ddu/)) | [v1.1.2](../../releases/tag/ddu-v1.1.2) |
 
@@ -195,6 +195,12 @@ v1.1.2에서 바뀐 점(1.0.5~1.1.1 시험판의 변경 포함):
 **알려진 문제 (아직 고치지 않음)**
 - **폴트코드 지우기가 되지 않습니다.** 실차(G30 540i)에서 [코드 지우기]를 누르면 DME가 지우기 명령을 모두 거부합니다(NRC 22). 엔진을 켰을 때도 껐을 때도 같았고, 원인은 확인 중입니다. 코드 읽기는 됩니다. **코드를 지울 때는 전용 진단기를 이용하세요.**
 - 폴트코드 설명은 340i에서 모은 영어 표라, 표에 없는 코드는 `Description unavailable`로 나옵니다.
+
+### HUD Advanced 1.2.10_Test (테스트 중)
+PC 시험만 했고 실제 차에서는 아직 확인하지 못했습니다. 안정판은 1.2.8입니다. 바뀐 것과 설치 방법은 [릴리즈 안내](../../releases/tag/hud-advanced-v1.2.10_Test)에 있습니다. 인스톨러 목록에는 나오지 않습니다.
+
+**아직 테스트하지 못한 것**
+- 길 안내 시와 평시로 나눈 정보 표시, 새로 배치한 곡 화면, 아래 1.2.8의 "다음 버전에서 고칠 예정" 세 가지를 고친 것
 
 ### HUD Advanced 1.2.8
 시험판 1.2.8_Test로 실차에서 주행했고 큰 문제는 없었습니다. 정식판은 버전 표시와 안내문만 다릅니다.
