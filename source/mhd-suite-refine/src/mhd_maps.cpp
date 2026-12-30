@@ -4,6 +4,9 @@
 // v1.6.0: OPTIONS > DME Fault Code (state 102): iDriveDeck's Engine Fault Codes app inside this one. Reads the
 // DME's codes only when asked, four a page, and clears them on a second press within 5 s (v1.6.3). The worker is mhd-maps-qnx
 // itself (src/workers/dme_worker.c).
+// v1.7.0: OPTIONS > MHD+ SUITE SETTING > "MHD Map Logging Mode" (mhd_logging.h): while it is on, this app, HUD Advanced and DDU ask the
+// car nothing. The settings rows are pictures under blank buttons (tools/make_setting.py).
+// v1.6.4: the menu's preview picture comes back 0.7 s after the app is out of sight (mhd_preview.h).
 // v1.5.4: the screen uses the whole area the car shows (x 16..1243, y 11..465, as the taxi meter); the workers come
 // with the package (built from the iDriveDeck sources in src/workers), so iDriveDeck is no longer needed; a good
 // USB update keeps only the newest MhdMaps backup.
@@ -22,6 +25,8 @@
 #include "diagnostic_gateway.h"
 #include "mhd_codes.h"
 #include "mhd_log.h"
+#include "mhd_logging.h"
+#include "mhd_preview.h"
 #include "mhd_update.h"
 #include <pthread.h>
 #include <stdio.h>
@@ -45,8 +50,11 @@ const char kBackupsDir[] = "/var/opt/hmi/data/ID5/PluginBackups";
 #endif
 static const char kReleaseLabel[] = "_build by burrow";   // after the version on the settings page
 // OPTIONS > MHD+ SUITE SETTING (see MhdMaps.xml)
-const unsigned kActCopyLogs = 48u, kActUpdate = 49u;
-const unsigned kBoolCopyLogs = 92u, kBoolUpdate = 94u, kTextStatus = 93u, kTextHint = 98u, kTextVersion = 99u;   // v1.5.2: hint line between status and version
+const unsigned kActCopyLogs = 48u, kActUpdate = 49u, kActLogging = 55u;
+// each row's picture is followed by the same row with its tick
+const unsigned kRowLogging = 84u, kRowCopyLogs = 85u, kRowUpdate = 86u, kGuideModel = 87u;
+const unsigned kRowImage = 56431u, kGuideImage = 56437u, kLoggingImage = 56438u;
+const unsigned kTextStatus = 93u, kTextHint = 98u, kTextVersion = 99u;   // v1.5.2: hint line between status and version
 const unsigned kTickClear = 0x4d484254u;   // the copy checkbox shows its tick 5 s
 const unsigned kUpdateWatch = 0x4d484255u; // polls the update thread
 const unsigned kTickMs = 5000u;
@@ -90,7 +98,7 @@ const unsigned kActReadCodes = 50u, kActNextCodes = 51u, kActClearCodes = 52u, k
 const unsigned kTextCodesHead = 100u;                       // 101..104 codes, 105..108 descriptions
 const unsigned kTextCodeRow = 101u, kTextCodeWhat = 105u;
 const unsigned kClearAsk = 0x4d484256u;   // takes "Press again" away
-const unsigned kTextBlank = 112u;   // v1.6.1: the empty line that puts the version on the sixth = bottom row (as on CPA Refine)
+const unsigned kPreviewBack = 0x4d484257u;   // the menu's preview picture may return
 
 // Image models (see MhdMaps.xml) and their images.
 const unsigned kMapModel = 70u;      // 70..73 for maps 1..4
@@ -104,7 +112,7 @@ const unsigned kCoolingOff = 56311u, kCoolingOn = 56312u;
 // (tools/make_preview.py), then the logo goes and the tiles come.
 const unsigned kLogoModel = 60u, kLogoImage = 56000u;
 const unsigned kPreviewModel = 83u, kPreviewImage = 56420u;
-const unsigned kPage = 100u, kEventFocus = 1u, kEventVisible = 11u;
+const unsigned kPage = 100u, kPageSetting = 101u, kPageCodes = 102u, kEventFocus = 1u, kEventVisible = 11u;
 }
 
 class MhdMaps : public bmw::PluginApp {
@@ -125,12 +133,15 @@ class MhdMaps : public bmw::PluginApp {
     bool visible_;
     bool opened_;        // the tiles are shown, not the menu's preview picture
     bool updating_;
+    bool logging_;       // MHD Map Logging Mode: nothing is sent to the car
+    bool bootQueued_;    // a base-map retry is on its way
     mhd_log log_;
     char version_[32];
     mhd_codes codes_;
     unsigned codesPage_;
     time_t codesAt_;   // when the shown list was read
     mhd_confirm clearAsk_;
+    mhd_preview preview_;
 
     void note(const char* level, const char* text) { mhd_log_line(&log_, level, text); }
     // English ASCII only: anything else is replaced by '?' as a last guard (see v1.5.1 above)
@@ -147,7 +158,19 @@ class MhdMaps : public bmw::PluginApp {
     void status(const char* text, const char* hint = "") {
         setText(kTextStatus, text);
         setText(kTextHint, hint);
+        updateModel(kGuideModel, bmw::ImageID(kBlankImage));   // it lies on the same two rows
     }
+    void tick(unsigned model, bool on) {
+        updateModel(model, bmw::ImageID(kRowImage + (model - kRowLogging) * 2u + (on ? 1u : 0u)));
+    }
+    // The two rows under the settings: the logging mode's guide, unless an update still has something to say there.
+    void showGuide() {
+        if (updating_) return;
+        status("");
+        if (logging_) updateModel(kGuideModel, bmw::ImageID(kGuideImage));
+    }
+    // The line at the bottom of the main screen. The menu's preview keeps it blank.
+    void showLine() { updateModel(kNoticeModel, bmw::ImageID(logging_ && opened_ ? kLoggingImage : kBlankImage)); }
     void postKey(unsigned key, unsigned delay) {
         bmw::Parcel data;
         data.writeUInt32(key);
@@ -180,6 +203,7 @@ class MhdMaps : public bmw::PluginApp {
     void showTiles() {
         updateModel(kLogoModel, bmw::ImageID(opened_ ? kLogoImage : kBlankImage));
         updateModel(kPreviewModel, bmw::ImageID(opened_ ? kBlankImage : kPreviewImage));
+        if (logging_) showLine();
         if (!opened_) {
             for (unsigned i = kMapModel; i <= kCoolingModel; ++i) updateModel(i, bmw::ImageID(kBlankImage));
             return;
@@ -231,6 +255,7 @@ class MhdMaps : public bmw::PluginApp {
     }
     void startCodes(unsigned kind) {
         if (pendingKind_ == kind) return;                    // pressed twice
+        if (logging_) { codesHead("MHD Map Logging Mode is on"); return; }
         reap();
         if (updating_ || pipe_ >= 0 || child_ > 0) { codesHead("Diagnostics busy. Try again in a moment."); return; }
         request(kind, 0u);
@@ -243,6 +268,7 @@ class MhdMaps : public bmw::PluginApp {
     // Two presses instead of a confirmation page: the HMI showed that page as a preview when the cursor only passed by.
     bool onClearCodes(const bmw::Parcel&) {
         if (pendingKind_ == kCodes || pendingKind_ == kClear) return true;
+        if (logging_) { startCodes(kClear); return true; }   // only says why not
         if (mhd_confirm_press(&clearAsk_, nowMs())) { startCodes(kClear); return true; }
         codesHead("Press again to clear codes");
         postKey(kClearAsk, MHD_CONFIRM_MS);
@@ -316,6 +342,7 @@ class MhdMaps : public bmw::PluginApp {
     }
     void postPoll() { postEvent(kMapPoll, 100u); }
     void openPage(bool open) {
+        if (open) mhd_preview_open(&preview_);
         if (open == opened_) return;
         opened_ = open;
         showTiles();
@@ -327,13 +354,25 @@ class MhdMaps : public bmw::PluginApp {
         if (event.readBool(in) && in) openPage(true);
         return true;
     }
+    // The logo returns only when no page of the app has been in sight for 0.7 s: until then the page may still be sliding out.
+    void sight(unsigned page, bool show) {
+        if (mhd_preview_sight(&preview_, page, show, nowMs())) postKey(kPreviewBack, MHD_PREVIEW_MS);
+    }
+    template <unsigned Page> bool subVisibility(const bmw::Parcel& event) {
+        bool show;
+        if (!event.readBool(show)) return true;
+        sight(Page - kPage, show);
+        if (Page == kPageSetting && show && logging_) showGuide();   // after a copy's result
+        return true;
+    }
     bool visibility(const bmw::Parcel& event) {
         bool show;
         if (!event.readBool(show)) return true;
-        if (!show) openPage(false);
+        if (show != visible_) note("INFO", show ? "page in sight" : "page out of sight");
+        sight(0u, show);
         if (show == visible_) return true;
         visible_ = show;
-        if (show && noticePending_) {
+        if (show && noticePending_ && !logging_) {
             noticePending_ = false;
             updateModel(kNoticeModel, bmw::ImageID(kNoticeImage));
             postKey(kNoticeHide, kNoticeMs);
@@ -342,7 +381,7 @@ class MhdMaps : public bmw::PluginApp {
         return true;
     }
     void bootRequest() {
-        if (bootDone_ || bootTries_ >= kBootTries) return;
+        if (bootQueued_ || bootDone_ || logging_ || bootTries_ >= kBootTries) return;
         reap();
         if (pipe_ < 0 && child_ <= 0) { // never interrupt a request the driver made
             ++bootTries_;
@@ -352,6 +391,7 @@ class MhdMaps : public bmw::PluginApp {
         data.writeUInt32(kBootMap);
         data.writeUInt32(0u);
         post(bmw::Message(0x40000003u, data), kBootRetryMs);
+        bootQueued_ = true;
     }
     bool press(unsigned kind, unsigned value) {
         openPage(true);   // a pressed tile is on an open page, also if no focus event came
@@ -359,6 +399,7 @@ class MhdMaps : public bmw::PluginApp {
     }
     bool request(unsigned kind, unsigned value) {
         reap();
+        if (logging_) return true;                 // every way to the car goes through here
         if (updating_) return true;                // the workers are being replaced
         if (pipe_ >= 0 || child_ > 0) return true; // one request at a time
         ++generation_;
@@ -388,6 +429,7 @@ class MhdMaps : public bmw::PluginApp {
         return true;
     }
     template <unsigned Map> bool selectMap(const bmw::Parcel&) {
+        if (logging_) return press(kMap, Map);     // refused: the boot request may still be needed later
         bootDone_ = true; // the driver's choice wins over the boot base-map request
         return press(kMap, Map);
     }
@@ -395,8 +437,25 @@ class MhdMaps : public bmw::PluginApp {
     bool toggleValve(const bmw::Parcel&) { return press(kFlap, valve_ == 0u ? 1u : valve_ == 1u ? 2u : 0u); }
     bool toggleCooling(const bmw::Parcel&) { return press(kCooling, coolingOn_ ? 0u : 1u); }
 
+    // A request already running is left to finish (a map change or a clear is never cut off); no new one starts.
+    bool onLogging(const bmw::Parcel&) {
+        const bool on = !logging_;
+        if (mhd_logging_set(MHD_LOGGING_FILE, on)) {
+            note("ERROR", on ? "logging mode could not be turned on" : "logging mode could not be turned off");
+            if (!updating_) status("Could not change the logging mode");
+            return true;
+        }
+        logging_ = on;
+        note("INFO", on ? "MHD Map Logging Mode on: nothing is sent to the car" : "MHD Map Logging Mode off");
+        tick(kRowLogging, on);
+        showGuide();
+        showLine();
+        if (!on) bootRequest();                    // does nothing unless no saved map was found at the start
+        return true;
+    }
+
     bool onCopyLogs(const bmw::Parcel&) {
-        updateModel(kBoolCopyLogs, false);
+        tick(kRowCopyLogs, false);
         note("INFO", "copy logs to USB");
         int count = 0, same = 0;
         char where[128], text[160], hint[64] = "";
@@ -407,7 +466,7 @@ class MhdMaps : public bmw::PluginApp {
             else if (same > 0) snprintf(text, sizeof text, "Logs copied: %d new, %d on USB", count, same);
             else snprintf(text, sizeof text, "Logs copied: %d files", count);
             snprintf(hint, sizeof hint, "USB: %s", folder ? folder + 1 : where);
-            updateModel(kBoolCopyLogs, true);
+            tick(kRowCopyLogs, true);
             postKey(kTickClear, kTickMs);
         } else if (r == MHD_USB_NO_STICK) {
             snprintf(text, sizeof text, "USB not found");
@@ -424,7 +483,7 @@ class MhdMaps : public bmw::PluginApp {
     }
 
     bool onUpdate(const bmw::Parcel&) {
-        updateModel(kBoolUpdate, false);
+        tick(kRowUpdate, false);
         if (g_update.state != 0) { status("Update in progress, please wait"); return true; }
         if (pendingKind_ == kClear) { status("Clearing codes, please wait"); return true; }   // never cut it off
         updating_ = true;
@@ -469,7 +528,7 @@ class MhdMaps : public bmw::PluginApp {
         default: snprintf(text, sizeof text, "Update check failed (no change)"); break;
         }
         status(text, hint);
-        if (r == MHD_UPD_OK) updateModel(kBoolUpdate, true);   // stays ticked until the restart
+        if (r == MHD_UPD_OK) tick(kRowUpdate, true);   // stays ticked until the restart
         char line[320];
         snprintf(line, sizeof line, "update: %s", g_update.detail);
         note(r == MHD_UPD_OK ? "INFO" : "ERROR", line);
@@ -484,10 +543,14 @@ public:
         : PluginApp(d, name, maj, min, version, cfg, res), child_(-1), pipe_(-1), generation_(0),
           used_(0), pendingKind_(0u), pendingValue_(0u), map_(1u), valve_(0u), coolingOn_(false),
           bootTries_(0u), bootDone_(true), noticePending_(false), visible_(false), opened_(false), updating_(false),
+          logging_(mhd_logging_on(MHD_LOGGING_FILE) != 0), bootQueued_(false),
           codesPage_(0u), codesAt_(0) {
         version_[0] = 0;
         clearAsk_.armed = 0;
         clearAsk_.at = 0u;
+        preview_.seen = 0u;
+        preview_.waiting = 0;
+        preview_.since = 0u;
         mhd_codes_parse("Select the button below to read codes", &codes_);
         mhd_log_open(&log_, MHD_DATA_DIR);   // this start's log; the two before are kept as .1 and .2
         mhd_read_version(kPluginDir, version_, sizeof version_);
@@ -500,6 +563,7 @@ public:
         if (saved) snprintf(line, sizeof line, "MHD+ Suite Refine v%s started: saved map %u", version_, saved);
         else snprintf(line, sizeof line, "MHD+ Suite Refine v%s started: no saved map, switching to Map 1", version_);
         note("INFO", line);
+        if (logging_) note("INFO", "MHD Map Logging Mode is on: nothing is sent to the car");
     }
     virtual ~MhdMaps() { stopWorker(); }
     virtual bool onFinalize() { stopWorker(); return true; }
@@ -522,12 +586,18 @@ public:
         addHandler(31u, action);
         action.m_exec = &Action::execImpl<MhdMaps, &MhdMaps::visibility>;
         addHandler(kPage, kEventVisible, action);
+        action.m_exec = &Action::execImpl<MhdMaps, &MhdMaps::subVisibility<kPageSetting> >;
+        addHandler(kPageSetting, kEventVisible, action);
+        action.m_exec = &Action::execImpl<MhdMaps, &MhdMaps::subVisibility<kPageCodes> >;
+        addHandler(kPageCodes, kEventVisible, action);
         action.m_exec = &Action::execImpl<MhdMaps, &MhdMaps::focus>;
         addHandler(kPage, kEventFocus, action);
         action.m_exec = &Action::execImpl<MhdMaps, &MhdMaps::onCopyLogs>;
         addHandler(kActCopyLogs, action);
         action.m_exec = &Action::execImpl<MhdMaps, &MhdMaps::onUpdate>;
         addHandler(kActUpdate, action);
+        action.m_exec = &Action::execImpl<MhdMaps, &MhdMaps::onLogging>;
+        addHandler(kActLogging, action);
         action.m_exec = &Action::execImpl<MhdMaps, &MhdMaps::onReadCodes>;
         addHandler(kActReadCodes, action);
         action.m_exec = &Action::execImpl<MhdMaps, &MhdMaps::onNextCodes>;
@@ -537,9 +607,8 @@ public:
         action.m_exec = &Action::execImpl<MhdMaps, &MhdMaps::onSaveCodes>;
         addHandler(kActSaveCodes, action);
         showCodes();
-        updateModel(kBoolCopyLogs, false);
-        updateModel(kBoolUpdate, false);
-        setText(kTextBlank, " ");
+        tick(kRowCopyLogs, false);
+        tick(kRowUpdate, false);
         {
             char text[64];
             // Shown only: VERSION, tags and the update check keep the plain number. A test build shows "_Test" alone.
@@ -548,15 +617,20 @@ public:
             updateModel(kTextVersion, bmw::BasicString<char>(text));
         }
         showTiles(); // state lives in the constructor, so reopening the menu keeps it
-        updateModel(kNoticeModel, bmw::ImageID(kBlankImage));
+        showLine();
+        tick(kRowLogging, logging_);
+        if (logging_) showGuide();
+        else updateModel(kGuideModel, bmw::ImageID(kBlankImage));
+        bootQueued_ = false;
         if (!bootDone_) bootRequest();
         return true;
     }
     virtual bool invokeDataUpdate(unsigned key, const bmw::Parcel& data) {
-        if (key == kBootMap) { bootRequest(); return true; }
-        if (key == kNoticeHide) { updateModel(kNoticeModel, bmw::ImageID(kBlankImage)); return true; }
+        if (key == kBootMap) { bootQueued_ = false; bootRequest(); return true; }
+        if (key == kNoticeHide) { showLine(); return true; }
         if (key == kClearAsk) { if (mhd_confirm_expired(&clearAsk_, nowMs())) showCodes(); return true; }
-        if (key == kTickClear) { updateModel(kBoolCopyLogs, false); return true; }
+        if (key == kPreviewBack) { if (mhd_preview_due(&preview_, nowMs())) openPage(false); return true; }
+        if (key == kTickClear) { tick(kRowCopyLogs, false); return true; }
         if (key == kUpdateWatch) {
             __sync_synchronize();
             if (g_update.state == 2) updateFinished();

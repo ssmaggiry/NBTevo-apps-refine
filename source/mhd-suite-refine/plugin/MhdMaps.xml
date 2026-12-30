@@ -17,6 +17,7 @@
       <raAction id="31" />
       <hmiAction id="46" target="101" />
       <raAction id="48" />
+      <raAction id="55" />
       <raAction id="49" />
       <hmiAction id="47" target="102" />
       <raAction id="50" />
@@ -37,8 +38,11 @@
       <imageIdModel id="81" imageId="56002" />
       <imageIdModel id="82" imageId="56411" />
       <imageIdModel id="83" imageId="56420" />
-      <raBoolModel id="92" />
-      <raBoolModel id="94" />
+      <!-- the settings page's rows: pictures under blank buttons (tools/make_setting.py) -->
+      <imageIdModel id="84" imageId="56431" />
+      <imageIdModel id="85" imageId="56433" />
+      <imageIdModel id="86" imageId="56435" />
+      <imageIdModel id="87" imageId="56002" />
       <raDataModel id="93" modelType="Richtext" />
       <raDataModel id="98" modelType="Richtext" />
       <raDataModel id="99" modelType="Richtext" />
@@ -51,7 +55,6 @@
       <raDataModel id="106" modelType="Richtext" />
       <raDataModel id="107" modelType="Richtext" />
       <raDataModel id="108" modelType="Richtext" />
-      <raDataModel id="112" modelType="Richtext" />
     </models>
     <hmiStates>
       <hmiState id="100" text="MHD+ Suite">
@@ -202,12 +205,94 @@
       </hmiState>
       <hmiState id="101" parentId="100" text="MHD+ SUITE SETTING">
         <components>
-          <checkbox id="311" action="48" model="92" text="로그를 USB에 복사" />
-          <checkbox id="313" action="49" model="94" text="USB에서 업데이트 설치" />
-          <label id="312" model="93" />
-          <label id="315" model="98" />
-          <label id="316" model="112" />
-          <label id="314" model="99" />
+          <image id="320" model="84">
+            <properties>
+              <property id="20" value="16" />
+              <property id="21" value="14" />
+              <property id="9" value="900" />
+              <property id="10" value="66" />
+              <property id="2" value="false" />
+              <property id="3" value="true" />
+            </properties>
+          </image>
+          <button id="317" action="55" imageModel="62">
+            <properties>
+              <property id="20" value="16" />
+              <property id="21" value="14" />
+              <property id="9" value="900" />
+              <property id="10" value="66" />
+            </properties>
+          </button>
+          <image id="321" model="85">
+            <properties>
+              <property id="20" value="16" />
+              <property id="21" value="89" />
+              <property id="9" value="900" />
+              <property id="10" value="66" />
+              <property id="2" value="false" />
+              <property id="3" value="true" />
+            </properties>
+          </image>
+          <button id="311" action="48" imageModel="62">
+            <properties>
+              <property id="20" value="16" />
+              <property id="21" value="89" />
+              <property id="9" value="900" />
+              <property id="10" value="66" />
+            </properties>
+          </button>
+          <image id="322" model="86">
+            <properties>
+              <property id="20" value="16" />
+              <property id="21" value="164" />
+              <property id="9" value="900" />
+              <property id="10" value="66" />
+              <property id="2" value="false" />
+              <property id="3" value="true" />
+            </properties>
+          </image>
+          <button id="313" action="49" imageModel="62">
+            <properties>
+              <property id="20" value="16" />
+              <property id="21" value="164" />
+              <property id="9" value="900" />
+              <property id="10" value="66" />
+            </properties>
+          </button>
+          <image id="323" model="87">
+            <properties>
+              <property id="20" value="16" />
+              <property id="21" value="239" />
+              <property id="9" value="900" />
+              <property id="10" value="141" />
+              <property id="2" value="false" />
+              <property id="3" value="true" />
+            </properties>
+          </image>
+          <label id="312" model="93">
+            <properties>
+              <property id="20" value="20" />
+              <property id="21" value="244" />
+              <property id="9" value="1180" />
+              <property id="10" value="55" />
+            </properties>
+          </label>
+          <label id="315" model="98">
+            <properties>
+              <property id="20" value="20" />
+              <property id="21" value="319" />
+              <property id="9" value="1180" />
+              <property id="10" value="55" />
+            </properties>
+          </label>
+          <label id="314" model="99">
+            <properties>
+              <property id="20" value="20" />
+              <property id="21" value="394" />
+              <property id="9" value="1180" />
+              <property id="10" value="55" />
+            </properties>
+          </label>
         </components>
       </hmiState>
       <hmiState id="102" parentId="100" text="DME Fault Code">
