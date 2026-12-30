@@ -19,7 +19,9 @@ extern "C" {
 /* Folder made at the top of the stick for the copied logs (v1.5.1). */
 #define MHD_USB_LOGS "logs"                          /* v1.6.3: the stick's folder for the logs of every app */
 #define MHD_USB_LOG_FOLDER "MHD Suite Refine Log"    /* and this app's folder in it */
+#ifndef MHD_DATA_DIR
 #define MHD_DATA_DIR "/var/opt/hmi/data/ID5/MhdMapsData"
+#endif
 enum { MHD_LOG_KEEP = 3, MHD_LOG_KEPT_BEFORE = 5, MHD_LOG_MAX_BYTES = 65536, MHD_LOG_SHORT_S = 120 };
 
 typedef struct {

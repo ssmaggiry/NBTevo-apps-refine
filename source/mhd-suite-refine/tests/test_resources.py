@@ -8,6 +8,7 @@ xml = ET.parse(os.path.join(ROOT, "plugin", "MhdMaps.xml")).getroot()
 src = open(os.path.join(ROOT, "src", "mhd_maps.cpp"), encoding="utf-8").read()
 zpath = os.path.join(ROOT, "plugin", "MhdMaps_ALL_Images.zip")
 z = zipfile.ZipFile(zpath)
+names_in_zip = set(z.namelist())
 fails = []
 
 
@@ -42,7 +43,17 @@ for s in states.values():
 check("103" not in states, "no confirmation page: the HMI would show it as a preview")
 check({b.get("id"): b.get("action") for b in xml.iter("button")}["412"] in {a.get("id") for a in xml.iter("raAction")}, "the clear button opens no page")
 rows = states["101"].findall("components/*")
-check(len(rows) == 6 and rows[5].get("model") == "99", "the version is on the sixth (bottom) row of the settings page")
+def top(c):
+    return int(next(p for p in c.iter("property") if p.get("id") == "21").get("value"))
+check([(c.get("action"), top(c)) for c in rows if c.tag == "button"] == [("55", 14), ("48", 89), ("49", 164)],
+      "the settings rows: logging mode, copy logs, update")
+check(rows[-1].get("model") == "99" and top(rows[-1]) == 394, "the version is on the sixth (bottom) row of the settings page")
+for c in rows:
+    if c.tag == "button":
+        i = rows.index(c)
+        check(rows[i - 1].tag == "image" and top(rows[i - 1]) == top(c), f"button {c.get('id')} lies on its picture")
+for number in range(56431, 56439):   # shown by number from the plugin
+    check(f"{number}.png" in names_in_zip, f"image {number} is in the zip")
 names = set(z.namelist())
 for m in xml.iter("imageIdModel"):
     check(m.get("imageId") + ".png" in names, f"image {m.get('imageId')} is in the zip")
