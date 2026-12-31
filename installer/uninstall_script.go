@@ -123,7 +123,7 @@ func (s *server) uninstallScript(a App, keepConfig bool) error {
 	out, rc, err := s.runCPAScript(cpaPath + `cd "` + dir + `" && sh carplay-advanced.sh uninstall --kind id6 --mode hud --yes` + opt +
 		` > ` + cpaRunLog + ` 2>&1; rc=$?; cat ` + cpaRunLog + `; echo __RC__$rc; rm -f ` + cpaRunLog)
 	if rc == "" {
-		return fmt.Errorf("제거 결과를 받지 못함 (%v) — 헤드유닛을 재시작하지 말고, 다시 [연결]해 CPA가 목록에 남아 있는지 확인하세요", err)
+		return fmt.Errorf("제거 결과를 받지 못함 (%v) — 헤드유닛을 재시작하지 말고, 다시 [연결]해 HUD Advanced가 목록에 남아 있는지 확인하세요", err)
 	}
 	h.ok(`rm -rf "` + cpaRemoveDir + `"`)
 	if rc != "0" || !strings.Contains(out, "SUCCESS") {

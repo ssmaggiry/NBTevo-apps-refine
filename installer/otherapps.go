@@ -32,7 +32,7 @@ var scanDirs = []string{otherPluginsDir, "/var/opt/hmi/data/rw/Plugins", "/opt/h
 // Packages that must not go into the car, by plugin folder.
 var blocked = map[string]string{
 	"DduDeck":     "설정 메뉴 버그가 있는 예전 DDU 파일입니다. 새 DDU zip을 받아서 고르세요",
-	"CarPlayMenu": "CPA는 전용 설치 스크립트가 필요합니다. CPA 배포 zip을 그대로 고르세요",
+	"CarPlayMenu": "HUD Advanced는 전용 설치 스크립트가 필요합니다. HUD Advanced 배포 zip을 그대로 고르세요",
 }
 
 var errNotListed = errors.New("목록에 있는 앱의 배포 zip이 아님")

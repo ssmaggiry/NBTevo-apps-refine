@@ -103,7 +103,7 @@ func (s *server) cpaFree() error {
 		`if [ -f `+cpaUsbLock+` ]; then p=$(cat `+cpaUsbLock+` 2>/dev/null); `+
 		`if [ -n "$p" ] && kill -0 "$p" 2>/dev/null; then echo __USB__ $p; fi; fi`, nil)
 	if strings.Contains(out, "__BUSY__") {
-		return fmt.Errorf("헤드유닛에서 다른 CPA 설치·제거가 진행 중 — 끝난 뒤 다시 하세요")
+		return fmt.Errorf("헤드유닛에서 다른 HUD Advanced 설치·제거가 진행 중 — 끝난 뒤 다시 하세요")
 	}
 	if strings.Contains(out, "__USB__") {
 		return fmt.Errorf("차의 메뉴에서 USB 작업(업데이트·로그 복사)이 진행 중 — 끝난 뒤 다시 하세요")

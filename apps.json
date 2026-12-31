@@ -137,6 +137,7 @@
   "usb_data": [
     {
       "id": "hud-map",
+      "app": "hud-advanced",
       "name": "HUD Advanced 지도정보",
       "tag_prefix": "hud-map-v",
       "about": [
