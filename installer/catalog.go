@@ -377,7 +377,7 @@ func openPackage(a App, zb []byte) (*Package, error) {
 	}
 	if a.scriptInstall() {
 		if _, ok := all["carplay-advanced.sh"]; !ok {
-			return nil, errors.New("zip 안에 carplay-advanced.sh가 없음 — CPA Refine 배포 파일이 맞는지 확인하세요")
+			return nil, errors.New("zip 안에 carplay-advanced.sh가 없음 — HUD Advanced 배포 파일이 맞는지 확인하세요")
 		}
 		for name, b := range all {
 			for _, part := range strings.Split(name, "/") {

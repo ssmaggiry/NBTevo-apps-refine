@@ -47,6 +47,8 @@
   .app .feat { margin:4px 0 2px; padding-left:18px; font-size:14px; color:#c9ced6; }
   .app .feat li { margin:1px 0; }
   .app .foot { color:var(--dim); font-size:12px; margin-bottom:2px; }
+  .app .data { border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-top:12px; }
+  .app .data select { flex:1; min-width:180px; max-width:340px; }
   .app .special { color:var(--warn); font-size:13px; margin-top:2px; }
   #viewer { position:fixed; inset:0; background:rgba(0,0,0,.85); display:none; align-items:center; justify-content:center; flex-direction:column; gap:10px; z-index:10; cursor:zoom-out; }
   #viewer img { max-width:94vw; max-height:84vh; border-radius:8px; }
@@ -138,7 +140,7 @@
     <div class="pane" id="pane-download">
       <div class="row" style="margin-bottom:10px">
         <span class="hint" style="margin:0">USB:</span>
-        <select id="usb"></select>
+        <select id="usb" class="usbsel"></select>
         <button class="sec" id="usbscan">USB 다시 찾기</button>
         <button class="sec" id="openfolder">PC 저장 폴더 열기</button>
       </div>
@@ -150,8 +152,8 @@
       <div id="apps-remove"></div>
       <dl class="hint notes">
         <dt>일반 앱</dt><dd>헤드유닛에 USB가 있으면 USB에 백업한 뒤 삭제합니다.<br>USB가 없으면 완전히 삭제합니다.</dd>
-        <dt>CPA Refine</dt><dd>앱의 제거 스크립트로 지웁니다.<br>사본은 헤드유닛의 carplay-advanced-backups에 둡니다. (위 목록에는 안 나옴)</dd>
-        <dt class="w">주의</dt><dd><b>헤드유닛 내부에 백업된 carplay-advanced-backups 폴더는 직접 지우지 마세요.</b><br>순정 시스템 파일(originals)이 있어 CPA Refine을 삭제하거나 다시 설치할 때 씁니다.</dd>
+        <dt>HUD Advanced</dt><dd>앱의 제거 스크립트로 지웁니다.<br>사본은 헤드유닛의 carplay-advanced-backups에 둡니다. (위 목록에는 안 나옴)</dd>
+        <dt class="w">주의</dt><dd><b>헤드유닛 내부에 백업된 carplay-advanced-backups 폴더는 직접 지우지 마세요.</b><br>순정 시스템 파일(originals)이 있어 HUD Advanced를 삭제하거나 다시 설치할 때 씁니다.</dd>
         <dt>끝나면</dt><dd>③ 헤드유닛 재시작</dd>
       </dl>
     </div>
@@ -253,12 +255,22 @@ function drawPic() {
 $('viewer').onclick = () => { if (++picN < pics.length) drawPic(); else $('viewer').style.display = 'none'; };
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $('viewer').style.display = 'none'; });
 
+const driveOpts = drv => drv.length ? drv.map(d => `<option value="${esc(d.root)}">${esc(d.label)}${d.ok ? '' : ' ⚠ 차가 못 읽는 형식'}</option>`).join('') : '<option value="">USB 없음</option>';
+// the USB stick chosen on one tab is the one chosen on the other
+const syncUsb = v => document.querySelectorAll('.usbsel').forEach(s => { if ([...s.options].some(o => o.value === v)) s.value = v; });
 function renderApps() {
   if (!st.apps || !st.apps.length) { ['install', 'download', 'remove'].forEach(t => $('apps-' + t).innerHTML = '<div class="hint">앱 목록이 없습니다.</div>'); return; }
   const busy = !!st.busy, conn = st.connected;
   const own = st.apps.filter(a => !a.external);
   const takenBy = {};
   st.apps.forEach(x => { if (x.installed && (x.allReplaces || []).length) x.allReplaces.forEach(r => takenBy[r] = x.name); });
+
+  // files an app reads from a USB stick (HUD Advanced's map data): in the app's card on the install tab (1.8.3), to the USB stick only
+  const noUsb = busy || !(st.drives || []).length;
+  const dataSize = d => `${esc(d.version)} · ${(d.size / 1048576).toFixed(1)} MB`;
+  const dataBox = a => (st.usbData || []).filter(d => d.app === a.id).map(d => `<div class="data"><div class="row"><b>${esc(d.name.replace(a.name.replace(/ \(.*/, '') + ' ', ''))}</b><span class="hint" style="margin:0">${dataSize(d)}</span></div>
+      <div class="row" style="margin-top:8px"><select class="usbsel" title="PC에 꽂은 USB">${driveOpts(st.drives || [])}</select><button class="sec sm" data-usbscan>USB 다시 찾기</button><button class="sec sm" data-usbdata="${esc(d.id)}" ${noUsb ? 'disabled' : ''}>USB에 저장</button></div>
+      <div class="hint">${(d.about || []).map(esc).join('<br>')}</div>${d.footnote ? '<div class="foot">' + esc(d.footnote) + '</div>' : ''}</div>`).join('');
 
   // install tab
   $('apps-install').innerHTML = own.map(a => {
@@ -267,7 +279,7 @@ function renderApps() {
     let label = '설치';
     if (a.installed && v.sel) label = v.sel === a.installed ? '다시 설치' : (cmp(v.sel, a.installed) < 0 ? '이 버전으로 롤백' : '업데이트');
     const repl = (a.replaces || []).length ? `<div class="hint">설치할 때 ${esc(a.replaces.join('·'))} 정리 여부를 묻습니다 (이 앱이 대신함)</div>` : '';
-    return card(a, v.tag, `${v.select}<button data-install="${esc(a.id)}" ${(!conn || busy || !v.vs.length) ? 'disabled' : ''}>${label}</button>`, repl, true);
+    return card(a, v.tag, `${v.select}<button data-install="${esc(a.id)}" ${(!conn || busy || !v.vs.length) ? 'disabled' : ''}>${label}</button>`, repl + dataBox(a), true);
   }).join('') + (conn ? '' : '<div class="hint">설치하려면 먼저 ① 헤드유닛에 연결하세요.</div>');
 
   // download tab
@@ -278,9 +290,9 @@ function renderApps() {
       <button class="sec" data-save="${esc(a.id)}" ${busy ? 'disabled' : ''}>PC에 저장</button>
       <button class="sec" data-usb="${esc(a.id)}" ${(busy || !(st.drives || []).length) ? 'disabled' : ''}>USB에 저장</button>`, '', true);
   }).join('') : '<div class="hint">내려받을 릴리즈가 없습니다.</div>';
-  // 1.7.0: files an app reads from the stick (HUD Advanced's map data), to the USB stick only
-  $('apps-download').innerHTML += (st.usbData || []).map(d => card({ ...d, installed: null }, '',
-    `<span class="hint" style="margin:0">${esc(d.version)} · ${(d.size / 1048576).toFixed(1)} MB</span>
+  // data that belongs to no app of the list
+  $('apps-download').innerHTML += (st.usbData || []).filter(d => !own.some(a => a.id === d.app)).map(d => card({ ...d, installed: null }, '',
+    `<span class="hint" style="margin:0">${dataSize(d)}</span>
       <button class="sec" data-usbdata="${esc(d.id)}" ${(busy || !(st.drives || []).length) ? 'disabled' : ''}>USB에 저장</button>`, '', true)).join('');
 
   // remove tab: everything on the head unit
@@ -326,7 +338,7 @@ function renderApps() {
   const warn = v => v.test ? '\n\n⚠ 테스트 중인 버전입니다. 문제가 있을 수 있습니다.' : '';
   root.querySelectorAll('[data-install]').forEach(b => b.onclick = async () => {
     const [a, v] = chosen(b.dataset.install, 'apps-install');
-    const usb = a.scriptInstall ? false : await huUsb(); // CPA Refine: its own script keeps its copies
+    const usb = a.scriptInstall ? false : await huUsb(); // HUD Advanced: its own script keeps its copies
     if (usb === null) return;
     if (!confirm(`${a.name} ${named(v, a.versions)} 을(를) 헤드유닛에 설치할까요?` + (a.installed && !a.scriptInstall ? '\n\n' + (usb ? '지금 설치된 앱은 헤드유닛에 꽂은 USB에 백업합니다.' : '헤드유닛에 USB가 없어 지금 설치된 앱은 백업하지 않고 삭제합니다.') : '') + warn(v))) return;
     let tidy = false;
@@ -342,6 +354,9 @@ function renderApps() {
     if (!d) { alert('USB를 꽂고 [USB 다시 찾기]를 누르세요'); return; }
     if (confirm(`${a.name} ${named(v, a.versions)} 을(를) USB ${d} 에 저장할까요?\n같은 이름 폴더가 있으면 바꿉니다.` + warn(v))) run('save', { App: a.id, Key: v.key, Target: 'usb', Drive: d });
   });
+  syncUsb($('usb').value);
+  root.querySelectorAll('.usbsel').forEach(s => s.onchange = () => syncUsb(s.value));
+  root.querySelectorAll('[data-usbscan]').forEach(b => b.onclick = () => run('drives', {}));
   root.querySelectorAll('[data-usbdata]').forEach(b => b.onclick = () => {
     const x = st.usbData.find(y => y.id === b.dataset.usbdata), d = $('usb').value;
     if (!d) { alert('USB를 꽂고 [USB 다시 찾기]를 누르세요'); return; }
@@ -432,7 +447,7 @@ async function poll() {
   const dk = JSON.stringify(drv);
   if (us.dataset.k !== dk) {
     const keep = us.value;
-    us.innerHTML = drv.length ? drv.map(d => `<option value="${esc(d.root)}">${esc(d.label)}${d.ok ? '' : ' ⚠ 차가 못 읽는 형식'}</option>`).join('') : '<option value="">USB 없음</option>';
+    us.innerHTML = driveOpts(drv);
     if (drv.some(d => d.root === keep)) us.value = keep;
     us.dataset.k = dk;
   }
@@ -441,7 +456,7 @@ async function poll() {
   else { dp.className = 'pill'; dp.textContent = '사용 안 함'; }
   $('devsave').disabled = !!st.busy;
   $('ziphint').textContent = dv.on ? '미리 받아 둔 zip을 골라 설치. 저장소 토큰이 있어 목록에 없는 새 앱의 zip도 됩니다.' : '인터넷이 안 될 때: 미리 받아 둔 릴리즈 zip을 골라 설치';
-  const key = JSON.stringify([st.apps, dv.on, st.appBackups, st.huUsb, st.busy, st.connected, st.online, drv.length]);
+  const key = JSON.stringify([st.apps, dv.on, st.appBackups, st.huUsb, st.busy, st.connected, st.online, dk, st.usbData]);
   if (key !== lastKey && document.activeElement.tagName !== 'SELECT') { lastKey = key; renderApps(); }
   const lg = $('log');
   const lk = st.log.length + (st.log.length ? st.log[st.log.length-1].t + st.log[st.log.length-1].msg : '');
@@ -471,7 +486,7 @@ $('zip').onchange = async e => {
   if (!f) return;
   let z;
   try { z = await api('check-zip?name=' + encodeURIComponent(f.name), await f.arrayBuffer(), true); } catch (err) { alert(err.message); poll(); return; }
-  const usb = z.scriptInstall ? false : await huUsb(); // CPA Refine: its own script keeps its copies
+  const usb = z.scriptInstall ? false : await huUsb(); // HUD Advanced: its own script keeps its copies
   if (usb === null) return;
   const now = z.installed ? `\n헤드유닛: ${z.installed === '?' ? '설치됨 (버전 모름)' : 'v' + z.installed + ' 설치됨'}` : '\n헤드유닛: 설치 안 됨';
   const old = z.installed && !z.scriptInstall ? '\n\n' + (usb ? '지금 설치된 앱은 헤드유닛에 꽂은 USB에 백업합니다.' : '헤드유닛에 USB가 없어 지금 설치된 앱은 백업하지 않고 삭제합니다.') : '';

@@ -16,6 +16,7 @@ import (
 
 type UsbData struct {
 	ID        string   `json:"id"`
+	App       string   `json:"app"` // 1.8.3: the app whose card on the install tab shows it (none: a card of its own on the download tab)
 	Name      string   `json:"name"`
 	TagPrefix string   `json:"tag_prefix"`
 	About     []string `json:"about"`
@@ -25,6 +26,7 @@ type UsbData struct {
 
 type usbDataView struct {
 	ID       string   `json:"id"`
+	App      string   `json:"app"`
 	Name     string   `json:"name"`
 	About    []string `json:"about"`
 	Footnote string   `json:"footnote"`
@@ -55,7 +57,7 @@ func (s *server) usbDataViews() []usbDataView {
 	out := []usbDataView{}
 	for _, d := range s.catalog.UsbData {
 		if v, a := d.newest(s.releases); v != "" {
-			out = append(out, usbDataView{d.ID, d.Name, d.About, d.Footnote, v, a.Size})
+			out = append(out, usbDataView{d.ID, d.App, d.Name, d.About, d.Footnote, v, a.Size})
 		}
 	}
 	return out
