@@ -8,7 +8,7 @@ BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
 | 택시 미터기 (TaxiMeter) | [`source/taxi-meter/`](source/taxi-meter/) | [v1.8.7](../../releases/tag/taxi-meter-v1.8.7) |
 | MHD+ Suite Refine (MhdMaps) | [`source/mhd-suite-refine/`](source/mhd-suite-refine/) | [v1.7.0](../../releases/tag/mhd-suite-refine-v1.7.0) |
 | HUD Advanced (CarPlay 길 안내·단속카메라·RPM 게이지 → HUD, **G30 전용**) | 배포본만 ([`releases/hud-advanced/`](releases/hud-advanced/)) | [v1.3.0](../../releases/tag/hud-advanced-v1.3.0) · 테스트 중: [v1.3.1](../../releases/tag/hud-advanced-v1.3.1) · [지도정보 2026-12-28](../../releases/tag/hud-map-v2026.12.28) |
-| CPA Refine (HUD Advanced의 이전 버전, 되돌리기용) | [`source/cpa-refine/`](source/cpa-refine/) | [v1.4.8](../../releases/tag/cpa-refine-v1.4.8) |
+| CPA Refine (HUD Advanced의 이전 버전, 배포 끝) | [`source/cpa-refine/`](source/cpa-refine/) | 소스만 (v1.4.8) |
 | DDU (Driver Display Unit, 레이싱 대시 화면) | 배포본만 ([`releases/ddu/`](releases/ddu/)) | [v1.1.2](../../releases/tag/ddu-v1.1.2) |
 
 ## 설치는 Windows 인스톨러로
@@ -133,7 +133,7 @@ sh build_refine_docker.sh     # ARM 빌드(플러그인 + 워커 2개) → deplo
 HUD 위젯은 처음에 모두 꺼져 있습니다. 메뉴의 "경로안내 HUD 설정"과 "일반주행 HUD 설정"에서 켜세요. 순정 내비의 경로 안내는 끄고 쓰세요(화면이 겹칩니다).
 
 
-**CPA Refine 1.4.8로 되돌리기**: [CPA Refine 1.4.8](../../releases/tag/cpa-refine-v1.4.8)의 zip을 받아 인스톨러의 [zip 파일로 설치…]로 넣거나, 그 폴더 하나만 USB에 두고 설치합니다.
+**이전 버전으로 되돌리기**: 인스톨러 목록에서 이전 버전을 골라 설치하거나, [Releases](../../releases)의 이전 버전 폴더 하나만 USB에 두고 설치합니다.
 
 ### 지도정보 (단속카메라·구간단속·동 이름)
 [지도정보 릴리즈](../../releases/tag/hud-map-v2026.12.28)에서 `HUD_Map_2026-12-28.zip`을 받아, 안의 `HUD_Map_2026-12-28` 폴더를 USB에 넣고 메뉴 Update & Logs > USB 업데이트 > **지도정보 업데이트**를 누릅니다. 앱을 먼저 설치하세요. 앱을 업데이트해도 지도정보는 남습니다. 자료의 출처와 조건(**비상업용**)은 그 릴리즈 안내에 있습니다.
@@ -141,14 +141,13 @@ HUD 위젯은 처음에 모두 꺼져 있습니다. 메뉴의 "경로안내 HUD 
 내려받기: [Releases](../../releases)의 `hud-advanced-v<버전>.zip`(같은 파일이 [`releases/hud-advanced/`](releases/hud-advanced/)에도 있음). 메뉴 설명은 zip 안의 `README_ko.txt`에 있습니다. 라이선스는 PolyForm Noncommercial 1.0.0이고(zip 안의 `LICENSE`, `NOTICE`) 판매할 수 없습니다.
 
 ## CPA Refine (HUD Advanced의 이전 버전)
-HUD Advanced에서 되돌릴 때 쓰도록 1.4.8을 남겨 두었습니다. 인스톨러 목록에는 나오지 않습니다.
+배포를 끝냈습니다. 새로 설치할 때는 [HUD Advanced](#hud-advanced)를 쓰세요. 소스는 남겨 둡니다.
 
 > **BMW G30 전용** (NBTEvo_ID5_2403, 이더넷 KOMBI, 순정 HUD). 다른 차·다른 펌웨어에는 설치하지 마세요.
 
 CarPlay 내비의 길 안내(회전 그림, 거리, 도로명)를 순정 HUD에 보여 주는 CarPlayMenu 플러그인입니다. 목적지 없이 달릴 때도 CarPlay 안내음(카메라·방지턱)이 나오고, 경로 안내가 없을 때는 HUD에 지금 듣는 곡(커버·곡목·아티스트·진행 바)을 보여 줍니다(HUD 위젯, 메뉴에서 끌 수 있음). v1.4.1부터는 스포츠 모드에서 RPM 게이지와 시프트 라이트로 바뀝니다(메뉴에서 끄거나 항상 켤 수 있음, 레드존 4500~7000 선택).
 기반은 CPA_own v2.0(PirouetteFlip, 원본 st1ng nbtevo-carplay-advanced)이며, 라이선스는 PolyForm Noncommercial 1.0.0입니다([`LICENSE`](source/cpa-refine/LICENSE), [`NOTICE`](source/cpa-refine/NOTICE)). 판매 금지.
 
-내려받기: [Releases](../../releases)의 `cpa-refine-v<버전>.zip`(같은 파일이 [`releases/cpa-refine/`](releases/cpa-refine/)에도 있음). 인스톨러의 [zip 파일로 설치…]나 USB로 설치합니다. 메뉴 설명과 되돌리기 방법은 zip 안의 `README_ko.txt`를 보세요.
 소스와 빌드 방법: [`source/cpa-refine/`](source/cpa-refine/) (v1.4.8)
 
 ## DDU (Driver Display Unit)
