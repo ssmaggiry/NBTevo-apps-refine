@@ -13,7 +13,8 @@ template <> BasicString<char>::~BasicString() { free(m_data); }
 
 namespace {
 int fails, registered;
-CdsDelegate cds, other[CDS_SIGNALS];
+CdsDelegate cds, position, other[CDS_SIGNALS];
+int positions;
 int compared;
 bool (*visibility_exec)(void*, const bmw::Parcel&);
 bool (*focus_exec)(void*, const bmw::Parcel&);
@@ -92,6 +93,7 @@ __attribute__((visibility("default"))) void cds_add(bmw::PluginApp*, bmw::BasicS
     const char* n = *reinterpret_cast<char* const*>(&name);
     for (int i = 0; i < CDS_SIGNALS; ++i)
         if (!strcmp(n, g_signal[i].name)) { other[i] = d; ++compared; return; }
+    if (!strcmp(n, "navigation.GPSPosition")) { position = d; ++positions; return; }
     CHECK(!strcmp(n, "driving.mode35up"));
     cds = d;
     ++registered;
@@ -103,7 +105,7 @@ static void poll(bmw::PluginApp* a) {      // one tick of the plugin's own timer
     a->invokeDataUpdate(kTaxiPoll, p);
 }
 static void value(const char* s, const CdsDelegate& cds = ::cds) {
-    unsigned short w[40], *text = w;
+    unsigned short w[120], *text = w;
     unsigned i = 0;
     for (; s[i]; ++i) w[i] = static_cast<unsigned char>(s[i]);
     w[i] = 0;
@@ -218,9 +220,9 @@ int main() {
     CHECK(cover_image == TAXI_IMG_COVER);
     reading = 1;
     visibility_exec(plugin, p);
-    action_exec[TAXI_ACT_NIGHT](plugin, p);                       // a button does it too
+    action_exec[TAXI_ACT_DISCOUNT](plugin, p);                       // a button does it too
     CHECK(cover_image == TAXI_IMG_HIT && meter_pictures(false));
-    action_exec[TAXI_ACT_NIGHT](plugin, p);
+    action_exec[TAXI_ACT_DISCOUNT](plugin, p);
     usleep(1600000);
     poll(a);
     CHECK(compared == CDS_SIGNALS && logged("speed: registered"));
@@ -285,6 +287,30 @@ int main() {
     CHECK(sport(a));
     action_exec[TAXI_ACT_SPORT_LINK](plugin, p);                  // on again: the mode of now, no second registration
     CHECK(!sport(a) && registered == 1);
+    // v1.9.0: 할증 자동 (on from the start); the time of day is whatever it is here, so only 시외 is looked at
+    CHECK(positions == 1 && logged("position: registered"));
+    poll(a);
+    value("{\"GPSPosition\":{\"latitude\":37.5663,\"longitude\":126.9779}}", position);
+    action_exec[TAXI_ACT_RESET](plugin, p);                       // the ride was ended: 4,800 won and off it goes
+    poll(a);
+    CHECK(logged("reset, ride on") && logged("position: there, on the map") && logged("auto: the ride's city is set"));
+    CHECK(image_of[TAXI_MODEL_BTN_RIDE] == TAXI_IMG_BTN_RIDE_STOP && image_of[TAXI_MODEL_BTN_OUT] == TAXI_IMG_BTN_OUT_OFF);
+    value("{\"GPSPosition\":{\"latitude\":37.2636,\"longitude\":127.0286}}", position);
+    drive(a, 9000);
+    CHECK(image_of[TAXI_MODEL_BTN_OUT] == TAXI_IMG_BTN_OUT_OFF);
+    drive(a, 1500);
+    CHECK(image_of[TAXI_MODEL_BTN_OUT] == TAXI_IMG_BTN_OUT_ON && logged("auto: out of the city the ride began in: on"));
+    CHECK(!strstr(all, "37.2") && !strstr(all, "37.5") && !strstr(all, "127.0"));   // never a position in the log
+    action_exec[TAXI_ACT_DISCOUNT](plugin, p);
+    CHECK(image_of[TAXI_MODEL_BTN_DISCOUNT] == TAXI_IMG_BTN_DISCOUNT_ON && image_of[TAXI_MODEL_FARE0 + 1] == TAXI_IMG_FARE_NORMAL + 2);
+    action_exec[TAXI_ACT_AUTO](plugin, p);                        // off, kept in the settings folder
+    CHECK(!access(TAXI_DATA_DIR "/surcharge_auto_off", F_OK) && logged("automatic surcharges off"));
+    value("{\"GPSPosition\":{\"latitude\":37.5663,\"longitude\":126.9779}}", position);
+    drive(a, 200);
+    CHECK(image_of[TAXI_MODEL_BTN_OUT] == TAXI_IMG_BTN_OUT_ON);
+    action_exec[TAXI_ACT_AUTO](plugin, p);                        // on again: decided anew at once
+    drive(a, 200);
+    CHECK(image_of[TAXI_MODEL_BTN_OUT] == TAXI_IMG_BTN_OUT_OFF && positions == 1 && access(TAXI_DATA_DIR "/surcharge_auto_off", F_OK));
     destroy_app(a);
     value("{\"mode\":4}");                                        // the HMI may still call after the plugin's end
     if (fails) return 1;

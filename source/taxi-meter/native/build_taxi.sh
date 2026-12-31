@@ -31,12 +31,13 @@ c -Isrc/common -O2 -fPIC -c src/common/taxi_meter.c -o out/taxi_meter.o
 c -Isrc/common -O2 -fPIC -c src/common/taxi_ride.c -o out/taxi_ride.o
 c -Isrc/common -O2 -fPIC -c src/common/taxi_log.c -o out/taxi_log.o
 c -Isrc/common -O2 -fPIC -c src/common/taxi_update.c -o out/taxi_update.o
+c -Isrc/common -O2 -fPIC -c src/common/taxi_city.c -o out/taxi_city.o
 
 # No speed worker since v1.8.6: a program that does nothing keeps its name, see retired_worker.c.
 c -O2 src/workers/retired_worker.c -o out/shift-deck-qnx
 
 # Plugin
-cxx "-DTAXI_VERSION=\"$(head -n 1 VERSION | tr -d '\r ')\"" -Isrc/common -Isdk -O2 -fno-exceptions -fPIC -shared src/plugins/taxi_deck.cpp out/taxi_meter.o out/taxi_ride.o out/taxi_log.o out/taxi_update.o \
+cxx "-DTAXI_VERSION=\"$(head -n 1 VERSION | tr -d '\r ')\"" -Isrc/common -Isdk -O2 -fno-exceptions -fPIC -shared src/plugins/taxi_deck.cpp out/taxi_meter.o out/taxi_ride.o out/taxi_log.o out/taxi_update.o out/taxi_city.o \
     "$frameworks/libAppFramework.A.so" "$frameworks/libCoreFramework.A.so" -Lout -lm -lsocket \
     -Wl,--allow-shlib-undefined -Wl,-soname,libTaxiMeter.so -o out/libTaxiMeter.so
 

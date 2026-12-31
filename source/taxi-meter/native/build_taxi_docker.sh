@@ -31,6 +31,7 @@ $GCC -std=c99 -include stddef.h $CF -fPIC -Isrc/common -c src/common/taxi_meter.
 $GCC -std=c99 -include stddef.h $CF -fPIC -Isrc/common -c src/common/taxi_ride.c -o out/taxi_ride.o
 $GCC -std=c99 -include stddef.h $CF -fPIC -Isrc/common -c src/common/taxi_log.c -o out/taxi_log.o
 $GCC -std=c99 -include stddef.h $CF -fPIC -Isrc/common -c src/common/taxi_update.c -o out/taxi_update.o
+$GCC -std=c99 -include stddef.h $CF -fPIC -Isrc/common -c src/common/taxi_city.c -o out/taxi_city.o
 
 # No speed worker since v1.8.6: a program that does nothing keeps its name, see retired_worker.c.
 $GCC -std=c99 $CF src/workers/retired_worker.c -o out/shift-deck-qnx
@@ -47,7 +48,7 @@ done
 # Plugin: bmw::* framework symbols stay undefined (resolved inside HmiMain3D).
 VER=$(head -n 1 VERSION | tr -d "\r ")
 $GXX -std=gnu++98 -D_QNX_SOURCE "-DTAXI_VERSION=\"$VER\"" $CF -fno-exceptions -fPIC -shared -Isrc/common -Isdk \
-    src/plugins/taxi_deck.cpp out/taxi_meter.o out/taxi_ride.o out/taxi_log.o out/taxi_update.o -Wl,--no-as-needed \
+    src/plugins/taxi_deck.cpp out/taxi_meter.o out/taxi_ride.o out/taxi_log.o out/taxi_update.o out/taxi_city.o -Wl,--no-as-needed \
     out/stubs/libAppFramework.A.so out/stubs/libCoreFramework.A.so -lm -lsocket -lstdc++ -lc \
     -Wl,-soname,libTaxiMeter.so -o out/libTaxiMeter.so
 need=$($T-readelf -d out/libTaxiMeter.so | sed -n "s/.*Shared library: \[\(.*\)\]/\1/p" | sort | tr "\n" " ")

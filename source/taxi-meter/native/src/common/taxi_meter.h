@@ -7,22 +7,23 @@
 extern "C" {
 #endif
 
-/* raAction ids sent by the on-screen buttons (see TaxiMeter.xml). v1.8.0: 요금 리셋 (67) next to the ride button. */
-enum { TAXI_ACT_NIGHT = 41, TAXI_ACT_LATE = 42, TAXI_ACT_OUT = 43, TAXI_ACT_SPORT = 44, TAXI_ACT_RIDE = 45,
+/* raAction ids sent by the on-screen buttons (see TaxiMeter.xml). v1.8.0: the reset button (67) next to the ride
+ * button; v1.9.0: 특별할인 (41) where 야간 was, 리셋 후 시작. */
+enum { TAXI_ACT_DISCOUNT = 41, TAXI_ACT_LATE = 42, TAXI_ACT_OUT = 43, TAXI_ACT_SPORT = 44, TAXI_ACT_RIDE = 45,
        TAXI_ACT_RESET = 67 };
 
 /* Settings page (OPTIONS > 설정): hmiAction 46 opens state 101; its checkboxes raise 47, 48 and 49.
  * Checkboxes follow CarPlay Advanced's menu (raAction + raBoolModel, the plugin sets the tick itself). */
-enum { TAXI_ACT_SETTINGS = 46, TAXI_ACT_SPORT_LINK = 47, TAXI_ACT_COPY_LOGS = 48, TAXI_ACT_UPDATE = 49,
+enum { TAXI_ACT_SETTINGS = 46, TAXI_ACT_SPORT_LINK = 47, TAXI_ACT_COPY_LOGS = 48, TAXI_ACT_UPDATE = 49, TAXI_ACT_AUTO = 69,   /* 69: v1.9.0 할증 자동 */
        TAXI_STATE_SETTINGS = 101,
        TAXI_ACT_NOTICE = 68, TAXI_STATE_NOTICE = 111 };   /* v1.8.1: 유상 운송 금지 안내, a page with one picture */
-enum { TAXI_BOOL_SPORT_LINK = 91, TAXI_BOOL_COPY_LOGS = 92, TAXI_TEXT_STATUS = 93, TAXI_BOOL_UPDATE = 94,
+enum { TAXI_BOOL_SPORT_LINK = 91, TAXI_BOOL_COPY_LOGS = 92, TAXI_TEXT_STATUS = 93, TAXI_BOOL_UPDATE = 94, TAXI_BOOL_AUTO = 113,
        TAXI_TEXT_VERSION = 99,     /* the last line of the settings page */
        TAXI_MODEL_NOTICE = 111 };  /* the picture of the notice page (v1.8.1; 110 was the hint line, gone) */
 
 /* imageIdModel ids used by TaxiMeter.xml. */
 enum {
-    TAXI_MODEL_BG = 50, TAXI_MODEL_BTN_NIGHT = 51, TAXI_MODEL_BTN_LATE = 52, TAXI_MODEL_BTN_OUT = 53,
+    TAXI_MODEL_BG = 50, TAXI_MODEL_BTN_DISCOUNT = 51, TAXI_MODEL_BTN_LATE = 52, TAXI_MODEL_BTN_OUT = 53,
     TAXI_MODEL_BTN_SPORT = 54, TAXI_MODEL_BTN_RIDE = 55, TAXI_MODEL_LBL_WON = 56,
     TAXI_MODEL_LBL_DIST = 57, TAXI_MODEL_LBL_DRIVE = 58, TAXI_MODEL_LBL_LOW = 59,
     TAXI_MODEL_FOOTER = 60, TAXI_MODEL_GAUGE = 61, TAXI_MODEL_SPRITE = 62,
@@ -41,7 +42,7 @@ enum {
 enum { TAXI_IMG_BASE = 60000 };
 enum {
     TAXI_IMG_BG_NORMAL = TAXI_IMG_BASE + 0, TAXI_IMG_BG_SPORT = TAXI_IMG_BASE + 1,
-    TAXI_IMG_BTN_NIGHT_OFF = TAXI_IMG_BASE + 10, TAXI_IMG_BTN_NIGHT_ON = TAXI_IMG_BASE + 11,
+    TAXI_IMG_BTN_DISCOUNT_OFF = TAXI_IMG_BASE + 10, TAXI_IMG_BTN_DISCOUNT_ON = TAXI_IMG_BASE + 11,
     TAXI_IMG_BTN_LATE_OFF = TAXI_IMG_BASE + 12, TAXI_IMG_BTN_LATE_ON = TAXI_IMG_BASE + 13,
     TAXI_IMG_BTN_OUT_OFF = TAXI_IMG_BASE + 14, TAXI_IMG_BTN_OUT_ON = TAXI_IMG_BASE + 15,
     TAXI_IMG_BTN_SPORT_OFF = TAXI_IMG_BASE + 16, TAXI_IMG_BTN_SPORT_ON = TAXI_IMG_BASE + 17,
@@ -57,7 +58,8 @@ enum {
     TAXI_IMG_REST_NORMAL = TAXI_IMG_BASE + 408, TAXI_IMG_REST_SPORT = TAXI_IMG_BASE + 418,    /* resting horse while the ride is ended */
     TAXI_IMG_FX = TAXI_IMG_BASE + 420,                                                         /* +0..TAXI_FX_STAGES-1 */
     TAXI_IMG_FXREST = TAXI_IMG_BASE + 430,                                                     /* same transformation, lying down (ride ended) */
-    TAXI_IMG_SURCH_NORMAL = TAXI_IMG_BASE + 500, TAXI_IMG_SURCH_SPORT = TAXI_IMG_BASE + 510,   /* +0..5: tier*2 + out, tier 0 none / 1 night / 2 late */
+    TAXI_IMG_SURCH_NORMAL = TAXI_IMG_BASE + 500, TAXI_IMG_SURCH_SPORT = TAXI_IMG_BASE + 510,   /* +0..5: tier*2 + out, tier 0 none / 1 late 20 % / 2 late 40 % */
+    TAXI_IMG_SURCH_DISC_NORMAL = TAXI_IMG_BASE + 590, TAXI_IMG_SURCH_DISC_SPORT = TAXI_IMG_BASE + 600,   /* v1.9.0: the same with 특별할인 */
     TAXI_IMG_NEXTLBL_NORMAL = TAXI_IMG_BASE + 520, TAXI_IMG_NEXTLBL_SPORT = TAXI_IMG_BASE + 522, /* +0 base distance, +1 blank (the "next 100 won" readout was dropped) */
     TAXI_IMG_NEXTDIG_NORMAL = TAXI_IMG_BASE + 530, TAXI_IMG_NEXTDIG_SPORT = TAXI_IMG_BASE + 545, /* +0..9, +10 blank */
     TAXI_IMG_NEXTUNIT_NORMAL = TAXI_IMG_BASE + 560, TAXI_IMG_NEXTUNIT_SPORT = TAXI_IMG_BASE + 561,
@@ -81,8 +83,13 @@ enum {
 #define TAXI_READOUT_STEP_M 10      /* the "next ... m" readout counts in 10 m steps (rounded up) */
 #define TAXI_READOUT_PERIOD_S 0.25  /* and is redrawn at most 4 times a second */
 
+#define TAXI_DISCOUNT_STEP_WON 1000 /* 특별할인: half the fare, nothing under 1,000 won (the owner, 2027-01-01) */
+
 typedef struct {
-    int running, night, late, out, sport;
+    int running, late, out, sport;
+    int late_pct;           /* v1.9.0: 심야 is 20 or 40 %, by the clock (taxi_late_pct) */
+    int discount;           /* v1.9.0: 특별할인: only what is shown, fare_won stays the full fare */
+    int home;               /* v1.9.0: the city the ride began in (taxi_city_at), 0 not known */
     int fare_won;
     double dist_m, drive_s, low_s;
     double base_progress;   /* 0..1 through the 1.6 km base distance, for the gauge */
@@ -100,7 +107,7 @@ extern const unsigned taxi_slot_model[TAXI_SLOTS];
 
 typedef struct {
     unsigned image[TAXI_SLOTS];
-    int fare_won;
+    int fare_won;           /* as shown: with the discount */
     double multiplier;
     int remaining_m;
     int base_phase;
@@ -174,9 +181,27 @@ const char *taxi_mode_name(int mode);
 void taxi_init(taxi_meter *m);
 void taxi_reset_ride(taxi_meter *m);
 /* 1 if the id is one of the screen buttons (41..45, 67). v1.8.0: 운행 시작 continues the fare on screen (it no longer
- * starts from 4,800 won); 요금 리셋 sets the base fare again and works only while the ride is ended. */
+ * starts from 4,800 won). v1.9.0: 리셋 후 시작 sets the base fare again and starts; only while the ride is ended. */
 int taxi_action(taxi_meter *m, unsigned action_id);
 void taxi_set_sport(taxi_meter *m, int on);
+int taxi_shown_fare(const taxi_meter *m);
+
+/* v1.9.0 할증 자동. 심야 by Seoul's tariff: 22-23 and 02-04 h 20 %, 23-02 h 40 %, else 0. */
+int taxi_late_pct(int hour);
+#define TAXI_CITY_HOLD_S 10.0        /* over the border this long before 시외 changes: no flicker along it */
+typedef struct {
+    int pct;                /* the rate last applied, -1 none yet */
+    int city;               /* the city of now, once held (0: no position yet) */
+    int decided, home;      /* the city and the ride's own that 시외 was last decided from */
+    int next;               /* another city, not held long enough yet (0: none) */
+    double since_s;
+} taxi_auto;
+enum { TAXI_AUTO_LATE = 1, TAXI_AUTO_OUT = 2 };
+void taxi_auto_init(taxi_auto *a);   /* also when it is switched on: everything is decided anew */
+/* pct: taxi_late_pct of now, -1 while the clock is not set. city: 0 while there is no position (then 시외 stays). The
+ * buttons still work: what is pressed stays until the hours or the city change again. on == 0: only the rate follows the
+ * clock. Returns which of the two it switched. */
+int taxi_auto_step(taxi_auto *a, taxi_meter *m, double now_s, int on, int pct, int city);
 double taxi_multiplier(const taxi_meter *m);
 /* valid == 0: no usable speed this step (link lost). The meter pauses (no distance, time or fare) but the
  * transform animation still finishes. */

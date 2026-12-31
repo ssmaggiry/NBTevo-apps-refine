@@ -37,8 +37,8 @@ def components(h):
     """(name, model id, x, y, w, h) in the original 1024x460 design."""
     M = lambda n: h["TAXI_MODEL_" + n]
     out = [("BG", M("BG"), 0, 0, 1024, 460),
-           ("BTN_NIGHT", M("BTN_NIGHT"), 24, 16, 230, 38), ("BTN_LATE", M("BTN_LATE"), 272, 16, 230, 38),
-           ("BTN_OUT", M("BTN_OUT"), 520, 16, 230, 38), ("BTN_SPORT", M("BTN_SPORT"), 768, 16, 230, 38),
+           ("BTN_LATE", M("BTN_LATE"), 24, 16, 230, 38), ("BTN_OUT", M("BTN_OUT"), 272, 16, 230, 38),
+           ("BTN_SPORT", M("BTN_SPORT"), 520, 16, 230, 38), ("BTN_DISCOUNT", M("BTN_DISCOUNT"), 768, 16, 230, 38),   # v1.9.0: 야간 gone
            ("BTN_RIDE", M("BTN_RIDE"), 24, 382, 440, 62), ("FOOTER", M("FOOTER"), 480, 382, 520, 62),
            ("LBL_WON", M("LBL_WON"), 930, 148, 56, 40),
            ("LBL_DIST", M("LBL_DIST"), 92, 306, 140, 26), ("LBL_DRIVE", M("LBL_DRIVE"), 452, 306, 120, 26),
@@ -105,8 +105,9 @@ def main():
     have = {int(n[:-4]) for n in zin.namelist() if re.fullmatch(r"\d+\.png", n)}
     hit_id = h["TAXI_MODEL_HIT"] and next(i for m, i in pairs if m == h["TAXI_MODEL_HIT"])
     need = {i for _, i in pairs} - {hit_id}
-    drawn = {h["TAXI_IMG_BASE"] + 22, h["TAXI_IMG_BASE"] + 23}   # v1.8.0 요금 리셋 button: drawn here, not in the art
-    absent = sorted(i - shift for i in need - drawn if (i - shift) not in have)
+    drawn = {h["TAXI_IMG_BASE"] + 22, h["TAXI_IMG_BASE"] + 23}   # v1.8.0 the reset button: drawn here, not in the art
+    written = {h["TAXI_IMG_BASE"] + n + i for n in (590, 600) for i in range(6)}   # v1.9.0: the discount's text lines, too
+    absent = sorted(i - shift for i in need - drawn - written if (i - shift) not in have)
     if absent:
         sys.exit(f"art archive lacks: {absent}")
     unused = sorted(have - {i - shift for i in need})
@@ -187,6 +188,8 @@ def main():
             buf = io.BytesIO(); img.save(buf, "PNG", optimize=True)
             zi = zipfile.ZipInfo(f"{iid}.png", date_time=(1980, 1, 1, 0, 0, 0)); zi.compress_type = zipfile.ZIP_DEFLATED
             zo.writestr(zi, buf.getvalue())
+        # v1.9.0: the text lines have few colours: a palette holds them (nearly) as they are, at a third of the size.
+        lines = {h["TAXI_IMG_BASE"] + n + i for n in (500, 510, 590, 600) for i in range(6)}
         # The horse / unicorn / transformation frames as 256-colour PNGs (palette + per-entry alpha): 1.6 MB of RGBA
         # otherwise. The other pictures stay RGBA like every iDriveDeck app's.
         hdr = open(HEADER, encoding="utf-8").read()
@@ -194,7 +197,7 @@ def main():
         sprites = range(h["TAXI_IMG_BASE"] + off("TAXI_IMG_HORSE"), h["TAXI_IMG_BASE"] + off("TAXI_IMG_SURCH_NORMAL"))
         for iid in sorted(resized):
             img = resized[iid]
-            if iid in sprites:
+            if iid in sprites or iid in lines:
                 img = img.quantize(colors=256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
             put(iid, img)
         put(hit_id, Image.new("RGBA", (1, 1), (0, 0, 0, 0)))
@@ -212,8 +215,8 @@ def main():
     print(f"images zip {size} bytes (head unit limit 1024000)")
 
     # XML in the same shape as LaunchDeck.xml / MhdMaps.xml
-    acts = [("야간 +20%", h["TAXI_ACT_NIGHT"]), ("심야 +40%", h["TAXI_ACT_LATE"]), ("시외 +20%", h["TAXI_ACT_OUT"]),
-            ("sports+ +50%", h["TAXI_ACT_SPORT"]), ("운행 시작/중지", h["TAXI_ACT_RIDE"]), ("요금 리셋", h["TAXI_ACT_RESET"])]
+    acts = [("특별할인", h["TAXI_ACT_DISCOUNT"]), ("심야", h["TAXI_ACT_LATE"]), ("시외 +20%", h["TAXI_ACT_OUT"]),
+            ("sports+ +50%", h["TAXI_ACT_SPORT"]), ("운행 시작/중지", h["TAXI_ACT_RIDE"]), ("리셋 후 시작", h["TAXI_ACT_RESET"])]
     L = ["<?xml version='1.0' encoding='utf-8'?>", "<pluginApps>",
          f'  <pluginApp applicationType="VehicleInformation" applicationWeight="{a.weight}" text="Taxi Meter">',
          '    <entryButton id="1" action="10">', "      <properties>", '        <property id="23" value="2" />',
@@ -223,7 +226,7 @@ def main():
     # ShiftDeck's settings label (raDataModel Richtext, text set by the plugin)
     L += [f'      <hmiAction id="{h["TAXI_ACT_SETTINGS"]}" target="{h["TAXI_STATE_SETTINGS"]}" />',
           f'      <raAction id="{h["TAXI_ACT_SPORT_LINK"]}" />', f'      <raAction id="{h["TAXI_ACT_COPY_LOGS"]}" />',
-          f'      <raAction id="{h["TAXI_ACT_UPDATE"]}" />',
+          f'      <raAction id="{h["TAXI_ACT_UPDATE"]}" />', f'      <raAction id="{h["TAXI_ACT_AUTO"]}" />',
           f'      <hmiAction id="{h["TAXI_ACT_NOTICE"]}" target="{h["TAXI_STATE_NOTICE"]}" />']
     L += ["    </actions>", "    <models>"]
     for name, mid, *_ in placed:
@@ -231,7 +234,7 @@ def main():
     L.append(f'      <imageIdModel id="{h["TAXI_MODEL_HIT"]}" imageId="{init[h["TAXI_MODEL_HIT"]]}" />')
     L.append(f'      <imageIdModel id="{h["TAXI_MODEL_NOTICE"]}" imageId="{notice_id}" />')
     L += [f'      <raBoolModel id="{h["TAXI_BOOL_SPORT_LINK"]}" />', f'      <raBoolModel id="{h["TAXI_BOOL_COPY_LOGS"]}" />',
-          f'      <raBoolModel id="{h["TAXI_BOOL_UPDATE"]}" />',
+          f'      <raBoolModel id="{h["TAXI_BOOL_UPDATE"]}" />', f'      <raBoolModel id="{h["TAXI_BOOL_AUTO"]}" />',
           f'      <raDataModel id="{h["TAXI_TEXT_STATUS"]}" modelType="Richtext" />',
           f'      <raDataModel id="{h["TAXI_TEXT_VERSION"]}" modelType="Richtext" />']
     L += ["    </models>", "    <hmiStates>", '      <hmiState id="100" text="Taxi Meter">']
@@ -249,8 +252,8 @@ def main():
               '              <property id="2" value="false" />', '              <property id="3" value="true" />',
               "            </properties>", "          </image>"]
     by_name = {p[0]: p for p in placed}
-    hit = [("BTN_NIGHT", "TAXI_ACT_NIGHT"), ("BTN_LATE", "TAXI_ACT_LATE"), ("BTN_OUT", "TAXI_ACT_OUT"),
-           ("BTN_SPORT", "TAXI_ACT_SPORT"), ("BTN_RIDE", "TAXI_ACT_RIDE"), ("BTN_RESET", "TAXI_ACT_RESET")]   # focus order = declaration order
+    hit = [("BTN_LATE", "TAXI_ACT_LATE"), ("BTN_OUT", "TAXI_ACT_OUT"), ("BTN_SPORT", "TAXI_ACT_SPORT"),
+           ("BTN_DISCOUNT", "TAXI_ACT_DISCOUNT"), ("BTN_RIDE", "TAXI_ACT_RIDE"), ("BTN_RESET", "TAXI_ACT_RESET")]   # focus order = declaration order
     for i, (nm, act) in enumerate(hit):
         _, _, X, Y, W, H = by_name[nm]
         L += [f'          <button id="{300 + i}" action="{h[act]}" imageModel="{h["TAXI_MODEL_HIT"]}">', "            <properties>",
@@ -260,6 +263,7 @@ def main():
     L += ["        </components>", "      </hmiState>"]
     L += [f'      <hmiState id="{h["TAXI_STATE_SETTINGS"]}" parentId="100" text="TAXI METER SETTING">', "        <components>",
           f'          <checkbox id="310" action="{h["TAXI_ACT_SPORT_LINK"]}" model="{h["TAXI_BOOL_SPORT_LINK"]}" text="드라이브 모드 연동" />',
+          f'          <checkbox id="317" action="{h["TAXI_ACT_AUTO"]}" model="{h["TAXI_BOOL_AUTO"]}" text="할증 자동 (심야·시외)" />',
           f'          <checkbox id="311" action="{h["TAXI_ACT_COPY_LOGS"]}" model="{h["TAXI_BOOL_COPY_LOGS"]}" text="로그를 USB에 복사" />',
           f'          <checkbox id="313" action="{h["TAXI_ACT_UPDATE"]}" model="{h["TAXI_BOOL_UPDATE"]}" text="USB에서 업데이트 설치" />',
           f'          <label id="312" model="{h["TAXI_TEXT_STATUS"]}" />',
