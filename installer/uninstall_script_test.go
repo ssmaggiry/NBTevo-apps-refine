@@ -21,12 +21,12 @@ const (
 )
 
 func newestCPA(t *testing.T) string {
-	z, _ := filepath.Glob("../releases/cpa-refine/cpa-refine-v*.zip")
+	z, _ := filepath.Glob("../releases/hud-advanced/hud-advanced-v*.zip")
 	if len(z) == 0 {
-		t.Skip("no CPA Refine zip in releases/")
+		t.Skip("no HUD Advanced zip in releases/")
 	}
 	ver := func(p string) string {
-		return strings.TrimSuffix(strings.TrimPrefix(filepath.Base(p), "cpa-refine-v"), ".zip")
+		return strings.TrimSuffix(strings.TrimPrefix(filepath.Base(p), "hud-advanced-v"), ".zip")
 	}
 	sort.Slice(z, func(i, j int) bool { return verLess(ver(z[i]), ver(z[j])) })
 	return z[len(z)-1]
@@ -41,7 +41,7 @@ func installedCPA(t *testing.T, addr string) (*server, App, string, string) {
 	at := serveFakeHU(t, root, addr)
 	s := &server{}
 	s.catalog, _ = parseCatalog(embeddedCatalog)
-	a, _ := s.appByID("cpa-refine")
+	a, _ := s.appByID("hud-advanced")
 	if _, err := s.hu.Connect(at, []string{defaultPassword}, s.info); err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +99,7 @@ func checkGone(t *testing.T, s *server, root string) {
 	if b, _ := filepath.Glob(filepath.Join(root, tBackups, "*-uninstall/plugin/libCarPlayMenu.so")); len(b) != 1 {
 		t.Error("no copy of the removed app")
 	}
-	if s.installed["cpa-refine"] != "" {
+	if s.installed["hud-advanced"] != "" {
 		t.Error("still listed as installed")
 	}
 	if len(s.appBackups) != 0 {
@@ -139,7 +139,7 @@ func TestUninstallCPAKeepConfigThenReinstall(t *testing.T) {
 	if err := s.installScript(a, p); err != nil {
 		t.Fatalf("%v\n%s", err, logText(s))
 	}
-	if read(root, tSettings+"/hud_shift_rpm") != "6000\n" || s.installed["cpa-refine"] != ver {
+	if read(root, tSettings+"/hud_shift_rpm") != "6000\n" || s.installed["hud-advanced"] != ver {
 		t.Error("settings not taken over by the reinstall")
 	}
 }
@@ -153,7 +153,7 @@ func TestUninstallCPARollsBack(t *testing.T) {
 		t.Fatalf("%v\n%s", err, logText(s))
 	}
 	if read(root, "bin/start_screen.sh") != before || !exists(root, tPlugin+"/libCarPlayMenu.so") || read(root, tSettings+"/hud_shift_rpm") != "6000\n" ||
-		!isLink(root, "opt/conn/bin/carplay/mm-ipod") || !isLink(root, "opt/conn/bin/Connectivity") || s.installed["cpa-refine"] != ver {
+		!isLink(root, "opt/conn/bin/carplay/mm-ipod") || !isLink(root, "opt/conn/bin/Connectivity") || s.installed["hud-advanced"] != ver {
 		t.Errorf("not as before\n%s", logText(s))
 	}
 	os.Remove(filepath.Join(root, "fail_mv"))
@@ -172,7 +172,7 @@ func TestUninstallCPAScriptFromRelease(t *testing.T) {
 		t.Fatalf("no intact script and no release: %v", err)
 	}
 	zb, _ := os.ReadFile(newestCPA(t))
-	s.releases = []Release{{Tag: "cpa-refine-v" + ver, Assets: []Asset{{Name: "cpa-refine-v" + ver + ".zip", Size: int64(len(zb)), URL: "http://127.0.0.1:1/none"}}}}
+	s.releases = []Release{{Tag: "hud-advanced-v" + ver, Assets: []Asset{{Name: "hud-advanced-v" + ver + ".zip", Size: int64(len(zb)), URL: "http://127.0.0.1:1/none"}}}}
 	vs := versionsOf(a, s.releases, s.dev, nil)
 	if len(vs) != 1 {
 		t.Fatalf("%v", vs)
