@@ -132,5 +132,17 @@
       ],
       "note": "순정 읽기 전용 영역 · HUD Advanced가 사용"
     }
+  ],
+  "usb_data": [
+    {
+      "id": "hud-map",
+      "name": "HUD Advanced 지도정보",
+      "tag_prefix": "hud-map-v",
+      "about": [
+        "단속카메라, 구간단속, 동 이름 (HUD Advanced 1.2.1 이상)"
+      ],
+      "footnote": "* 비상업용 자료입니다. 출처와 조건은 USB에 함께 저장되는 지도정보_안내.txt에 있습니다.",
+      "usb_hint": "차에서 HUD Advanced 메뉴 Update & Logs > USB 업데이트 > 지도정보 업데이트를 누르세요. 재시작은 필요 없습니다"
+    }
   ]
 }

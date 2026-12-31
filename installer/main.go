@@ -20,7 +20,7 @@ import (
 	"time"
 )
 
-var Version = "1.6.0" // the installer's own version (release tag installer-v<version>)
+var Version = "1.7.0" // the installer's own version (release tag installer-v<version>)
 
 // Label follows the version on the screen only ("1.4.1_Test"); tags, file names and every version comparison use Version alone.
 // "sh build.sh release" sets the release label.
@@ -503,8 +503,8 @@ func (s *server) state() map[string]any {
 		"version": Version, "label": Label, "busy": s.busy, "log": s.log, "connected": connected, "node": node,
 		"via": strings.TrimSpace(s.hu.on), "host": s.host, "needPassword": s.needPw, "apps": apps, "appBackups": s.appBackups, "huUsb": s.huUSB != "",
 		"online": s.online, "releaseError": s.relErr, "update": s.newerInstaller(),
-		"dev":    map[string]any{"on": devOn, "repo": s.devRepo, "err": s.dev.Err, "files": len(s.dev.Files), "builds": len(s.dev.Artifacts)},
-		"drives": s.drives, "saveRoot": saveRoot(),
+		"dev":     map[string]any{"on": devOn, "repo": s.devRepo, "err": s.dev.Err, "files": len(s.dev.Files), "builds": len(s.dev.Artifacts)},
+		"usbData": s.usbDataViews(), "drives": s.drives, "saveRoot": saveRoot(),
 	}
 }
 
@@ -780,6 +780,16 @@ func (s *server) routes() http.Handler {
 			return nil
 		})
 		if err != nil {
+			httpErr(w, err)
+			return
+		}
+		writeJSON(w, map[string]bool{"ok": true})
+	})
+
+	mux.HandleFunc("/api/save-data", func(w http.ResponseWriter, r *http.Request) {
+		var req struct{ ID, Drive string }
+		json.NewDecoder(r.Body).Decode(&req)
+		if err := s.start("USB에 저장", func() error { return s.saveUsbData(req.ID, req.Drive) }); err != nil {
 			httpErr(w, err)
 			return
 		}
