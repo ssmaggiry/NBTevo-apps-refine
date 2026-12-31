@@ -102,6 +102,18 @@ def hslice(im, new_w, cap, col):
     return out
 
 
+DISCOUNT = (255, 150, 175, 255)          # v1.9.0: 특별할인, the button's word and its part of the text line
+
+
+def recolour(im, hue):
+    """the same picture in another hue: the discount button is the green one in rose"""
+    r, g, b, a = im.split()
+    h, s, v = Image.merge("RGB", (r, g, b)).convert("HSV").split()
+    out = Image.merge("HSV", (h.point(lambda _: round(hue * 255)), s, v.point(lambda x: min(255, round(x * 1.15))))).convert("RGB")
+    out.putalpha(a)
+    return out
+
+
 def ride_art(src, x0, x1, letters):
     """The original ride buttons say "운행 종료" (red) and "주행 시작" (green); the car shows "운행 중지" (the fare can go
     on from there) and "운행 시작". Only the changed letters, between x0 and x1 of the 440 x 62 original, are redrawn:
@@ -117,7 +129,7 @@ def ride_art(src, x0, x1, letters):
 
 
 def reset_button(size, enabled, px):
-    """v1.8.0 요금 리셋: a pill like the ride button, slate grey; dimmed while a ride runs (the button does nothing then)"""
+    """v1.8.0 요금 리셋, v1.9.0 리셋 후 시작: a pill like the ride button, slate grey; dimmed while a ride runs (the button does nothing then)"""
     w, hh = size
     W, H = w * SS, hh * SS
     top, bottom, edge, text = ((0x5b, 0x65, 0x76), (0x37, 0x41, 0x51), (0x9c, 0xa3, 0xaf), (255, 255, 255)) if enabled else \
@@ -135,7 +147,7 @@ def reset_button(size, enabled, px):
     ImageDraw.Draw(im).rounded_rectangle([inset, inset, W - 1 - inset, H - 1 - inset], radius=(H - 2 * inset) // 2,
                                          outline=edge + (255,), width=SS * 2)
     im = im.resize((w, hh), Image.LANCZOS)
-    im.alpha_composite(text_image(w, hh, [("요금 리셋", text + (255,), 1)], px, "center"))
+    im.alpha_composite(text_image(w, hh, [("리셋 후 시작", text + (255,), 1)], px, "center"))
     return im
 
 
@@ -221,14 +233,17 @@ def wide(h, comps, zin, shift, need):
     place("BG", PANEL[0], PANEL[1], pw, ph)
 
     # surcharge buttons: frame stretched to the new width, word redrawn
-    words = {"NIGHT": "야간", "LATE": "심야", "OUT": "시외", "SPORT": "sports"}
+    words = {"LATE": "심야", "OUT": "시외", "SPORT": "sports", "DISCOUNT": "특별할인"}
     for key, word in words.items():
         _, _, x, y, w, hh = by["BTN_" + key]
         bw, bh = round(w * KX), sz(hh)
         for state in ("OFF", "ON"):
-            src = art(ids[f"TAXI_IMG_BTN_{key}_{state}"])
+            src = art(ids[f"TAXI_IMG_BTN_{key}_{state}"]) if key != "DISCOUNT" else \
+                art(ids["TAXI_IMG_BTN_LATE_OFF"]) if state == "OFF" else recolour(art(ids["TAXI_IMG_BTN_OUT_ON"]), 0.95)
             frame = hslice(src, bw, 16, 12).resize((bw, bh), Image.LANCZOS)
             col = bright_color(src, (40, 6, src.width - 40, src.height - 6))
+            if key == "DISCOUNT" and state == "ON":
+                col = DISCOUNT
             if key == "SPORT":
                 plus = bright_color(src, (src.width // 2 + 20, 4, src.width // 2 + 45, 20), top=12)
                 parts = [("sports", col, 1), ("+", plus, 0.7)]
@@ -248,7 +263,7 @@ def wide(h, comps, zin, shift, need):
     _, _, rx, ry, rw, rh = placed["BTN_RIDE"]
     reset_w = 170
     for iid, enabled in ((ids["TAXI_IMG_BTN_RESET"], True), (ids["TAXI_IMG_BTN_RESET_DIM"], False)):
-        images[iid] = reset_button((reset_w, rh), enabled, round(TEXT_PX * 1.2))
+        images[iid] = reset_button((reset_w, rh), enabled, round(TEXT_PX * 1.1))
     place("BTN_RESET", rx + rw + 16, ry, reset_w, rh)
     _, _, x, y, w, hh = by["GAUGE"]
     for i in [i for i in need if base + 300 <= i < base + 400]: images[i] = scaled(i)
@@ -297,26 +312,28 @@ def wide(h, comps, zin, shift, need):
         images[ids[name]] = im
     place("FOOTER", R - fw, Y(413) + 4 - line, fw, 2 * line)
     if placed["BTN_RESET"][2] + placed["BTN_RESET"][4] + 12 > placed["FOOTER"][2]:
-        raise SystemExit("요금 리셋 button runs into the footer text")
+        raise SystemExit("the reset button runs into the footer text")
 
-    # surcharge line under the gauge (12 strings, as make_taxi_text_art.py writes them)
+    # surcharge line under the gauge: 12 strings, and the same with the discount (v1.9.0)
     hexc = lambda s: tuple(int(s[i:i + 2], 16) for i in (1, 3, 5)) + (255,)
     normal_none, normal_lit, sport_c = hexc("#9ba5b4"), hexc("#fbbf24"), hexc("#fdba74")
     texts = {}
     for sport in (0, 1):
         for tier in range(3):
             for o in range(2):
-                tags = (["야간 +20%"] if tier == 1 else []) + (["심야 +40%"] if tier == 2 else []) + \
+                tags = (["심야 +20%"] if tier == 1 else []) + (["심야 +40%"] if tier == 2 else []) + \
                        (["시외 +20%"] if o else []) + (["sports+ +50%"] if sport else [])
                 mult = 1.0 + (0.0, 0.2, 0.4)[tier] + (0.2 if o else 0.0) + (0.5 if sport else 0.0)
                 if tags:
                     t, c = " · ".join(tags) + f" (총 {mult:.2f}x)", (sport_c if sport else normal_lit)
                 else:
                     t, c = "할증 없음 (서울•경기 기본 요율 1.00x)", normal_none
-                texts[ids["TAXI_IMG_SURCH_SPORT" if sport else "TAXI_IMG_SURCH_NORMAL"] + tier * 2 + o] = (t, c)
-    sw = max(text_size([(t, c, 1)], TEXT_PX) for t, c in texts.values()) + 10
-    for i, (t, c) in texts.items():
-        images[i] = text_image(sw, 30, [(t, c, 1)], TEXT_PX, "right")
+                texts[ids["TAXI_IMG_SURCH_SPORT" if sport else "TAXI_IMG_SURCH_NORMAL"] + tier * 2 + o] = [(t, c, 1)]
+                texts[ids["TAXI_IMG_SURCH_DISC_SPORT" if sport else "TAXI_IMG_SURCH_DISC_NORMAL"] + tier * 2 + o] = \
+                    ([(" · ".join(tags) + " · ", c, 1)] if tags else []) + [("특별할인 -50%", DISCOUNT, 1)]
+    sw = max(text_size(parts, TEXT_PX) for parts in texts.values()) + 10
+    for i, parts in texts.items():
+        images[i] = text_image(sw, 30, parts, TEXT_PX, "right")
     place("SURCH", R - sw, Y(275) + 4 - 15, sw, 30)
 
     # base distance readout under the horse: label, four digits, unit

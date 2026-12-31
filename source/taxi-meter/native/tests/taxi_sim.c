@@ -41,11 +41,12 @@ static void pairs(void) {
     int sport, running, k, d, p;
     for (sport = 0; sport < 2; ++sport)
         for (running = 0; running < 2; ++running)
-            for (k = 0; k < 8; ++k) {          /* every night / late / out combination (night and late exclude each other) */
+            for (k = 0; k < 8; ++k) {          /* every late / out / discount combination, late at both rates */
                 taxi_meter m;
                 taxi_init(&m);
                 m.sport = sport; m.running = running;
-                m.night = k & 1; m.late = (k & 2) && !m.night; m.out = (k & 4) != 0;
+                m.discount = k & 1; m.late = (k & 2) != 0; m.out = (k & 4) != 0;
+                m.late_pct = 20; note_all(&m); m.late_pct = 40;
                 note_all(&m);
                 for (d = 0; d <= 9; ++d) {     /* every digit in every fare / distance / clock position */
                     int fares[6], p10 = 1;

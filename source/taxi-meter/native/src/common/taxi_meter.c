@@ -4,7 +4,7 @@
 #include <string.h>
 
 const unsigned taxi_slot_model[TAXI_SLOTS] = {
-    TAXI_MODEL_BG, TAXI_MODEL_BTN_NIGHT, TAXI_MODEL_BTN_LATE, TAXI_MODEL_BTN_OUT, TAXI_MODEL_BTN_SPORT,
+    TAXI_MODEL_BG, TAXI_MODEL_BTN_DISCOUNT, TAXI_MODEL_BTN_LATE, TAXI_MODEL_BTN_OUT, TAXI_MODEL_BTN_SPORT,
     TAXI_MODEL_BTN_RIDE, TAXI_MODEL_LBL_WON, TAXI_MODEL_FOOTER, TAXI_MODEL_GAUGE, TAXI_MODEL_SPRITE,
     TAXI_MODEL_FARE0, TAXI_MODEL_FARE0 + 1, TAXI_MODEL_FARE0 + 2, TAXI_MODEL_FARE0 + 3, TAXI_MODEL_FARE0 + 4,
     TAXI_MODEL_DIST0, TAXI_MODEL_DIST0 + 1, TAXI_MODEL_DIST0 + 2, TAXI_MODEL_DIST0 + 3, TAXI_MODEL_DIST0 + 4,
@@ -29,10 +29,12 @@ static int finite_number(double v) { return v == v && v - v == 0.0; }
  * floor(x + 0.5) would be wrong for x just below a half, where the sum rounds up. */
 static double round_nearest(double x) { double f = floor(x); return (x - f >= 0.5) ? f + 1.0 : f; }
 
-static int has_surcharge(const taxi_meter *m) { return m->night || m->late || m->out || m->sport; }
+static int has_surcharge(const taxi_meter *m) { return m->late || m->out || m->sport; }
 
 void taxi_reset_ride(taxi_meter *m) {
     m->fare_won = TAXI_BASE_FARE_WON;
+    m->discount = 0;
+    m->home = 0;
     m->dist_m = m->drive_s = m->low_s = 0.0;
     m->base_progress = m->unit_progress = 0.0;
     m->frame_index = 0;
@@ -42,6 +44,7 @@ void taxi_reset_ride(taxi_meter *m) {
 void taxi_init(taxi_meter *m) {
     memset(m, 0, sizeof *m);
     m->running = 1;
+    m->late_pct = 40;
     taxi_reset_ride(m);
 }
 
@@ -56,26 +59,61 @@ void taxi_set_sport(taxi_meter *m, int on) {
 
 int taxi_action(taxi_meter *m, unsigned id) {
     switch (id) {
-    case TAXI_ACT_NIGHT: m->night = !m->night; if (m->night) m->late = 0; return 1;
-    case TAXI_ACT_LATE:  m->late = !m->late;   if (m->late) m->night = 0; return 1;
+    case TAXI_ACT_DISCOUNT: m->discount = !m->discount; return 1;
+    case TAXI_ACT_LATE:  m->late = !m->late; return 1;
     case TAXI_ACT_OUT:   m->out = !m->out; return 1;
     case TAXI_ACT_SPORT: taxi_set_sport(m, !m->sport); return 1;
     case TAXI_ACT_RIDE:
         if (m->running) { m->running = 0; m->frame_index = 0; m->frame_accum_s = 0.0; }
-        else m->running = 1;             /* v1.8.0: continues the fare on screen; 요금 리셋 starts over */
+        else m->running = 1;             /* v1.8.0: continues the fare on screen; 리셋 후 시작 starts over */
         return 1;
     case TAXI_ACT_RESET:
-        if (!m->running) taxi_reset_ride(m);   /* ignored during a ride (the button is drawn dimmed then) */
+        if (!m->running) { taxi_reset_ride(m); m->running = 1; }   /* ignored during a ride (drawn dimmed then) */
         return 1;
     default: return 0;
     }
 }
 
 double taxi_multiplier(const taxi_meter *m) {
-    double night = m->late ? 0.40 : (m->night ? 0.20 : 0.0);
+    double night = m->late ? m->late_pct / 100.0 : 0.0;
     double out = m->out ? 0.20 : 0.0;
     double sport = m->sport ? 0.50 : 0.0;
     return round_nearest((1.0 + night + out + sport) * 100.0) / 100.0;
+}
+
+int taxi_shown_fare(const taxi_meter *m) {
+    int fare = clampi(m->fare_won, 0, TAXI_FARE_MAX_WON);
+    return m->discount ? fare / 2 / TAXI_DISCOUNT_STEP_WON * TAXI_DISCOUNT_STEP_WON : fare;
+}
+
+int taxi_late_pct(int hour) {
+    if (hour == 23 || hour == 0 || hour == 1) return 40;
+    return hour == 22 || hour == 2 || hour == 3 ? 20 : 0;
+}
+
+void taxi_auto_init(taxi_auto *a) { memset(a, 0, sizeof *a); a->pct = -1; }
+
+int taxi_auto_step(taxi_auto *a, taxi_meter *m, double now_s, int on, int pct, int city) {
+    int changed = 0, want;
+    if (pct >= 0) m->late_pct = pct ? pct : 40;        /* pressed by day: the higher rate, as before */
+    if (!on) return 0;
+    if (pct >= 0 && pct != a->pct) {
+        a->pct = pct;
+        want = pct > 0;
+        if (m->late != want) { m->late = want; changed |= TAXI_AUTO_LATE; }
+    }
+    if (!city || city == a->city) a->next = 0;
+    else if (!a->city) a->city = city;                 /* the first position */
+    else if (city != a->next) { a->next = city; a->since_s = now_s; }
+    else if (now_s - a->since_s >= TAXI_CITY_HOLD_S) { a->city = city; a->next = 0; }
+    if (!a->city) return changed;
+    if (m->running && !m->home) m->home = a->city;
+    if (m->home == a->home && a->city == a->decided) return changed;
+    a->home = m->home;
+    a->decided = a->city;
+    want = m->home && m->home != a->city;
+    if (m->out != want) { m->out = want; changed |= TAXI_AUTO_OUT; }
+    return changed;
 }
 
 static void advance_fx(taxi_meter *m, double dt) {
@@ -187,7 +225,7 @@ void taxi_snapshot_build(const taxi_meter *m, taxi_snapshot *s) {
     unsigned *img = s->image;
 
     img[0] = sp ? TAXI_IMG_BG_SPORT : TAXI_IMG_BG_NORMAL;
-    img[1] = m->night ? TAXI_IMG_BTN_NIGHT_ON : TAXI_IMG_BTN_NIGHT_OFF;
+    img[1] = m->discount ? TAXI_IMG_BTN_DISCOUNT_ON : TAXI_IMG_BTN_DISCOUNT_OFF;
     img[2] = m->late ? TAXI_IMG_BTN_LATE_ON : TAXI_IMG_BTN_LATE_OFF;
     img[3] = m->out ? TAXI_IMG_BTN_OUT_ON : TAXI_IMG_BTN_OUT_OFF;
     img[4] = sp ? TAXI_IMG_BTN_SPORT_ON : TAXI_IMG_BTN_SPORT_OFF;
@@ -202,7 +240,7 @@ void taxi_snapshot_build(const taxi_meter *m, taxi_snapshot *s) {
                           : !m->running ? (unsigned)(sp ? TAXI_IMG_REST_SPORT : TAXI_IMG_REST_NORMAL)   /* ride ended: the horse rests */
                           : (unsigned)(sp ? TAXI_IMG_UNICORN : TAXI_IMG_HORSE) + (unsigned)(((m->frame_index % TAXI_SPRITE_FRAMES) + TAXI_SPRITE_FRAMES) % TAXI_SPRITE_FRAMES);
 
-    fare = clampi(m->fare_won, 0, TAXI_FARE_MAX_WON);
+    fare = taxi_shown_fare(m);
     digits = 0;
     for (i = fare; i > 0 || digits == 0; i /= 10) text[digits++] = (char)('0' + i % 10);   /* reversed */
     pad = 6 - digits;
@@ -219,7 +257,7 @@ void taxi_snapshot_build(const taxi_meter *m, taxi_snapshot *s) {
     clock_digits(img + 20, img + 39, m->drive_s, sp);
     clock_digits(img + 25, img + 42, m->low_s, sp);
 
-    s->fare_won = m->fare_won;
+    s->fare_won = fare;
     s->multiplier = mult;
     s->base_phase = base_phase;
     s->remaining_m = base_phase ? (int)ceil(TAXI_BASE_DIST_M - m->dist_m)
@@ -229,9 +267,10 @@ void taxi_snapshot_build(const taxi_meter *m, taxi_snapshot *s) {
     /* Text lines of the original design, assembled from pre-drawn pieces:
      * surcharge summary under the gauge, "base distance" readout under the horse (only while the base distance runs). */
     {
-        int tier = m->late ? 2 : (m->night ? 1 : 0);
+        int tier = !m->late ? 0 : m->late_pct == 20 ? 1 : 2;
         int rem = clampi(((s->remaining_m + TAXI_READOUT_STEP_M - 1) / TAXI_READOUT_STEP_M) * TAXI_READOUT_STEP_M, 0, 9999);
-        img[30] = (sp ? TAXI_IMG_SURCH_SPORT : TAXI_IMG_SURCH_NORMAL) + (unsigned)(tier * 2 + (m->out ? 1 : 0));
+        img[30] = (m->discount ? (sp ? TAXI_IMG_SURCH_DISC_SPORT : TAXI_IMG_SURCH_DISC_NORMAL)
+                               : (sp ? TAXI_IMG_SURCH_SPORT : TAXI_IMG_SURCH_NORMAL)) + (unsigned)(tier * 2 + (m->out ? 1 : 0));
         img[31] = (sp ? TAXI_IMG_NEXTLBL_SPORT : TAXI_IMG_NEXTLBL_NORMAL) + (base_phase ? 0u : 1u);
         int n = rem >= 1000 ? 4 : rem >= 100 ? 3 : rem >= 10 ? 2 : 1;      /* digits, left-aligned right behind the label */
         for (i = 0; i < 4; ++i) {

@@ -1,4 +1,5 @@
 #include "taxi_meter.h"
+#include "taxi_city.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -32,13 +33,12 @@ static void test_surcharge_skips_base_distance(void) {
 
 static void test_multiplier_combinations(void) {
     taxi_meter m; taxi_init(&m);
-    taxi_action(&m, TAXI_ACT_NIGHT); taxi_action(&m, TAXI_ACT_OUT); taxi_action(&m, TAXI_ACT_SPORT);
-    CHECK(fabs(taxi_multiplier(&m) - 1.9) < 1e-9);
-    taxi_action(&m, TAXI_ACT_LATE);   /* late-night replaces night */
-    CHECK(!m.night && m.late);
+    taxi_action(&m, TAXI_ACT_LATE); taxi_action(&m, TAXI_ACT_OUT); taxi_action(&m, TAXI_ACT_SPORT);
     CHECK(fabs(taxi_multiplier(&m) - 2.1) < 1e-9);
-    taxi_action(&m, TAXI_ACT_NIGHT);
-    CHECK(m.night && !m.late);
+    m.late_pct = 20;
+    CHECK(fabs(taxi_multiplier(&m) - 1.9) < 1e-9);
+    taxi_action(&m, TAXI_ACT_DISCOUNT);                /* what the ride costs is not touched */
+    CHECK(m.discount && fabs(taxi_multiplier(&m) - 1.9) < 1e-9);
     CHECK(!taxi_action(&m, 46) && !taxi_action(&m, 0));
 }
 
@@ -80,10 +80,9 @@ static void test_reset_button(void) {
     snap(&m, &s);
     CHECK(s.image[45] == TAXI_IMG_BTN_RESET);
     taxi_action(&m, TAXI_ACT_RESET);
-    CHECK(!m.running && m.fare_won == 4800 && m.dist_m == 0.0 && m.drive_s == 0.0 && m.low_s == 0.0 &&
+    CHECK(m.running && m.fare_won == 4800 && m.dist_m == 0.0 && m.drive_s == 0.0 && m.low_s == 0.0 &&
           m.unit_progress == 0.0 && m.base_progress == 0.0);
     CHECK(m.out);                                    /* the surcharge buttons stay as they are */
-    taxi_action(&m, TAXI_ACT_RIDE);
     run(&m, 60, 20);
     CHECK(m.running && m.fare_won == 5100 && m.dist_m > 330.0 && m.dist_m < 340.0);   /* 1.2x, no base distance */
 }
@@ -101,7 +100,7 @@ static void test_ride_save_and_restore(void) {
     taxi_ride_format(&m, text, sizeof text);
     taxi_init(&r);
     CHECK(taxi_ride_parse(&r, text));
-    CHECK(!r.running && r.fare_won == m.fare_won && r.late && !r.night && !r.out && r.sport && !r.fx_active);
+    CHECK(!r.running && r.fare_won == m.fare_won && r.late && !r.out && !r.discount && r.home == 0 && r.sport && !r.fx_active);
     CHECK(fabs(r.dist_m - m.dist_m) < 0.001 && fabs(r.drive_s - m.drive_s) < 0.001 && fabs(r.low_s - m.low_s) < 0.001);
     CHECK(fabs(r.unit_progress - m.unit_progress) < 1e-6 && fabs(r.base_progress - m.base_progress) < 1e-6);
     {   /* v1.8.3: drive mode linked: starts as the horse, and Comfort coming in then changes nothing */
@@ -142,6 +141,16 @@ static void test_ride_save_and_restore(void) {
                                   "night 0\nlate 0\nout 1\nsport 0");
         taxi_init(&r);
         CHECK(taxi_ride_parse(&r, bad) && r.fare_won == 123400 && r.out && r.unit_progress == 0.5 && !r.running);
+        /* v1.8.7's 야간 is 심야 now; the discount and the ride's city come back, odd ones do not */
+        snprintf(bad, sizeof bad, "taxi-ride 1\nfare 5000\ndist_m 1\ndrive_s 2\nlow_s 3\nbase 1\nunit 0\nnight 1\nlate 0\nout 0\nsport 0\n");
+        taxi_init(&r);
+        CHECK(taxi_ride_parse(&r, bad) && r.late && !r.discount && r.home == 0);
+        r.discount = 1; r.home = 41110;
+        CHECK(taxi_ride_format(&r, bad, sizeof bad) > 0);
+        taxi_init(&r);
+        CHECK(taxi_ride_parse(&r, bad) && r.late && r.discount && r.home == 41110);
+        strcat(bad, "home 1.5\n");
+        CHECK(!taxi_ride_parse(&r, bad));
     }
 }
 
@@ -398,11 +407,12 @@ static void test_session_steps_and_changes(void) {
     CHECK(taxi_session_changes(&s, 0, models, images) == TAXI_SLOTS);   /* nothing shown yet */
     CHECK(taxi_session_changes(&s, 0, models, images) == 0);
     CHECK(taxi_session_changes(&s, 1, models, images) == TAXI_SLOTS);   /* forced redraw */
-    taxi_action(&s.meter, TAXI_ACT_NIGHT);
-    {   /* the night button, the surcharge summary and the "next 100 won" label change; nothing else */
+    s.meter.late_pct = 20;
+    taxi_action(&s.meter, TAXI_ACT_LATE);
+    {   /* the late-night button, the surcharge summary and the "next 100 won" label change; nothing else */
         int n = taxi_session_changes(&s, 0, models, images), seen_btn = 0, seen_sur = 0, seen_lbl = 0;
         for (i = 0; i < n; ++i) {
-            if (models[i] == TAXI_MODEL_BTN_NIGHT) seen_btn = (images[i] == TAXI_IMG_BTN_NIGHT_ON);
+            if (models[i] == TAXI_MODEL_BTN_LATE) seen_btn = (images[i] == TAXI_IMG_BTN_LATE_ON);
             else if (models[i] == TAXI_MODEL_SURCH) seen_sur = (images[i] == TAXI_IMG_SURCH_NORMAL + 2);
             else if (models[i] == TAXI_MODEL_NEXT_LBL) seen_lbl = (images[i] == TAXI_IMG_NEXTLBL_NORMAL + 1);
             else if (models[i] == TAXI_MODEL_NEXT_UNIT) CHECK(images[i] == TAXI_IMG_NEXTUNIT_BLANK);
@@ -509,7 +519,93 @@ static void test_driving_modes(void) {
     CHECK(!strcmp(taxi_mode_name(TAXI_MODE_COMFORT_PLUS), "COMFORT PLUS") && !strcmp(taxi_mode_name(TAXI_MODE_ECO), "ECO"));
 }
 
+static void test_discount(void) {
+    taxi_meter m; taxi_snapshot s;
+    taxi_init(&m);
+    m.fare_won = 19600;
+    taxi_action(&m, TAXI_ACT_DISCOUNT);
+    snap(&m, &s);
+    CHECK(s.fare_won == 9000 && m.fare_won == 19600);
+    CHECK(s.image[10] == TAXI_IMG_FARE_NORMAL + 10 && s.image[11] == TAXI_IMG_FARE_NORMAL + 9 && s.image[12] == TAXI_IMG_FARE_NORMAL &&
+          s.image[14] == TAXI_IMG_FARE_NORMAL);                       /* "  9000" */
+    CHECK(s.image[1] == TAXI_IMG_BTN_DISCOUNT_ON && s.image[30] == TAXI_IMG_SURCH_DISC_NORMAL);
+    m.fare_won = 4800; CHECK(taxi_shown_fare(&m) == 2000);
+    m.fare_won = 20000; CHECK(taxi_shown_fare(&m) == 10000);
+    m.late = m.out = m.sport = 1; m.late_pct = 40; snap(&m, &s);
+    CHECK(s.image[30] == TAXI_IMG_SURCH_DISC_SPORT + 5);
+    taxi_action(&m, TAXI_ACT_DISCOUNT);
+    CHECK(taxi_shown_fare(&m) == 20000);
+    taxi_action(&m, TAXI_ACT_DISCOUNT); taxi_action(&m, TAXI_ACT_RIDE); taxi_action(&m, TAXI_ACT_RESET);
+    CHECK(!m.discount && m.running && taxi_shown_fare(&m) == 4800);
+}
+
+static void test_automatic_surcharges(void) {
+    static const int want[24] = {40, 40, 20, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 20, 40};
+    taxi_auto a; taxi_meter m; double t = 100.0; int i;
+    for (i = 0; i < 24; ++i) CHECK(taxi_late_pct(i) == want[i]);
+    taxi_init(&m); m.running = 0; taxi_auto_init(&a);
+    CHECK(taxi_auto_step(&a, &m, t, 1, -1, 0) == 0 && !m.late);                       /* no clock, no position: nothing */
+    CHECK(taxi_auto_step(&a, &m, t, 1, 0, 0) == 0);
+    CHECK(taxi_auto_step(&a, &m, t, 1, 20, 0) == TAXI_AUTO_LATE && m.late && m.late_pct == 20);
+    CHECK(taxi_auto_step(&a, &m, t, 1, 40, 0) == 0 && m.late && m.late_pct == 40);
+    taxi_action(&m, TAXI_ACT_LATE);                                                    /* the button, until the hours change */
+    CHECK(taxi_auto_step(&a, &m, t, 1, 40, 0) == 0 && !m.late);
+    CHECK(taxi_auto_step(&a, &m, t, 1, 20, 0) == TAXI_AUTO_LATE && m.late);
+    CHECK(taxi_auto_step(&a, &m, t, 1, 0, 0) == TAXI_AUTO_LATE && !m.late && m.late_pct == 40);
+    CHECK(taxi_auto_step(&a, &m, t, 1, 0, 11110) == 0 && m.home == 0);                /* not riding: no city of its own */
+    m.running = 1;
+    CHECK(taxi_auto_step(&a, &m, t, 1, 0, 11110) == 0 && m.home == 11110 && !m.out);
+    for (i = 0; i < 9; ++i) CHECK(taxi_auto_step(&a, &m, t += 1, 1, 0, 41130) == 0 && !m.out);
+    CHECK(taxi_auto_step(&a, &m, t += 1, 1, 0, 11110) == 0);                           /* back within 10 s: nothing */
+    for (i = 0; i <= 9; ++i) CHECK(taxi_auto_step(&a, &m, t += 1, 1, 0, 41130) == 0 && !m.out);
+    CHECK(taxi_auto_step(&a, &m, t += 1, 1, 0, 41130) == TAXI_AUTO_OUT && m.out);
+    CHECK(taxi_auto_step(&a, &m, t += 99, 1, 0, 0) == 0 && m.out);                    /* a tunnel: as it was */
+    taxi_action(&m, TAXI_ACT_OUT);
+    CHECK(taxi_auto_step(&a, &m, t += 99, 1, 0, 41130) == 0 && !m.out);               /* the button, until the city changes */
+    taxi_auto_step(&a, &m, t += 1, 1, 0, 41110);
+    CHECK(taxi_auto_step(&a, &m, t += 11, 1, 0, 41110) == TAXI_AUTO_OUT && m.out);
+    taxi_auto_step(&a, &m, t += 1, 1, 0, 11110);
+    CHECK(taxi_auto_step(&a, &m, t += 11, 1, 0, 11110) == TAXI_AUTO_OUT && !m.out);
+    taxi_auto_step(&a, &m, t += 1, 1, 0, 41110); taxi_auto_step(&a, &m, t += 11, 1, 0, 41110);
+    CHECK(m.out);
+    taxi_action(&m, TAXI_ACT_RIDE); taxi_action(&m, TAXI_ACT_RESET);                  /* a new ride: this city is its own */
+    CHECK(taxi_auto_step(&a, &m, t += 1, 1, 0, 41110) == TAXI_AUTO_OUT && m.home == 41110 && !m.out);
+    taxi_auto_init(&a);                                                                /* switched off: only the rate */
+    CHECK(taxi_auto_step(&a, &m, t += 1, 0, 20, 11110) == 0 && !m.late && m.late_pct == 20 && !m.out);
+    {   /* after a restart elsewhere the ride goes on: at once out of its city */
+        taxi_auto_init(&a);
+        CHECK(taxi_auto_step(&a, &m, t += 1, 1, 0, 11110) == TAXI_AUTO_OUT && m.out && m.home == 41110);
+    }
+}
+
+static int position(const char *text, int *lat, int *lon) {
+    unsigned short w[200]; int k;
+    for (k = 0; text[k]; ++k) w[k] = (unsigned char)text[k];
+    w[k] = 0;
+    return taxi_cds_position(w, lat, lon);
+}
+static void test_cities(void) {
+    int lat = 0, lon = 0, seoul = taxi_city_at(37566300, 126977900);     /* public places: 서울시청 */
+    CHECK(seoul == 11110 && taxi_city_at(37497900, 127027600) == seoul);  /* 강남역: another 구, the same city */
+    CHECK(taxi_city_at(37263600, 127028600) == 41111 && taxi_city_at(37290000, 127050000) == 41111);   /* 수원 */
+    CHECK(taxi_city_at(37420000, 127126700) == 41131 && taxi_city_at(37478600, 126864600) == 41210);   /* 성남, 광명 */
+    CHECK(taxi_city_at(37456300, 126705200) / 1000 == 28 && taxi_city_at(33499600, 126531200) == 50110);   /* 인천, 제주 */
+    CHECK(taxi_city_at(35160000, 126851600) != taxi_city_at(34811900, 126392300));                       /* 광주, 목포 */
+    CHECK(taxi_city_at(36000000, 125000000) == 0 && taxi_city_at(0, 0) == 0 && taxi_city_at(90000000, 180000000) == 0 &&
+          taxi_city_at(-90000000, -180000000) == 0);
+    CHECK(position("{\"GPSPosition\":{\"latitude\":37.123456789,\"longitude\":127.05,\"altitude\":12}}", &lat, &lon) &&
+          lat == 37123456 && lon == 127050000);
+    CHECK(position("{\"latitude\": -1.5, \"longitude\": -0.25}", &lat, &lon) && lat == -1500000 && lon == -250000);
+    CHECK(!position("{\"GPSPosition\":{\"latitude\":null,\"longitude\":127.05}}", &lat, &lon));
+    CHECK(!position("{\"error\":401}", &lat, &lon) && !position("", &lat, &lon) && !taxi_cds_position(0, &lat, &lon));
+    CHECK(!position("{\"latitude\":0,\"longitude\":0}", &lat, &lon) && !position("{\"latitude\":999,\"longitude\":1}", &lat, &lon));
+    CHECK(!position("{\"latitude\"", &lat, &lon) && !position("{\"latitude\":37.1,\"longitude", &lat, &lon));
+}
+
 int main(void) {
+    test_discount();
+    test_automatic_surcharges();
+    test_cities();
     test_driving_modes();
     test_base_fare_holds_for_1600_m();
     test_surcharge_skips_base_distance();

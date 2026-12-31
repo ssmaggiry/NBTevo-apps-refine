@@ -18,14 +18,15 @@
       <raAction id="47" />
       <raAction id="48" />
       <raAction id="49" />
+      <raAction id="69" />
       <hmiAction id="68" target="111" />
     </actions>
     <models>
       <imageIdModel id="50" imageId="60000" />
-      <imageIdModel id="51" imageId="60010" />
       <imageIdModel id="52" imageId="60012" />
       <imageIdModel id="53" imageId="60014" />
       <imageIdModel id="54" imageId="60016" />
+      <imageIdModel id="51" imageId="60010" />
       <imageIdModel id="55" imageId="60020" />
       <imageIdModel id="60" imageId="60040" />
       <imageIdModel id="56" imageId="60030" />
@@ -76,6 +77,7 @@
       <raBoolModel id="91" />
       <raBoolModel id="92" />
       <raBoolModel id="94" />
+      <raBoolModel id="113" />
       <raDataModel id="93" modelType="Richtext" />
       <raDataModel id="99" modelType="Richtext" />
     </models>
@@ -95,7 +97,7 @@
               <property id="3" value="true" />
             </properties>
           </image>
-          <image id="201" model="51">
+          <image id="201" model="52">
             <properties>
               <property id="20" value="45" />
               <property id="21" value="27" />
@@ -105,7 +107,7 @@
               <property id="3" value="true" />
             </properties>
           </image>
-          <image id="202" model="52">
+          <image id="202" model="53">
             <properties>
               <property id="20" value="342" />
               <property id="21" value="27" />
@@ -115,7 +117,7 @@
               <property id="3" value="true" />
             </properties>
           </image>
-          <image id="203" model="53">
+          <image id="203" model="54">
             <properties>
               <property id="20" value="639" />
               <property id="21" value="27" />
@@ -125,7 +127,7 @@
               <property id="3" value="true" />
             </properties>
           </image>
-          <image id="204" model="54">
+          <image id="204" model="51">
             <properties>
               <property id="20" value="936" />
               <property id="21" value="27" />
@@ -217,9 +219,9 @@
           </image>
           <image id="213" model="63">
             <properties>
-              <property id="20" value="701" />
+              <property id="20" value="644" />
               <property id="21" value="271" />
-              <property id="9" value="496" />
+              <property id="9" value="553" />
               <property id="10" value="30" />
               <property id="2" value="false" />
               <property id="3" value="true" />
@@ -585,7 +587,7 @@
               <property id="3" value="true" />
             </properties>
           </image>
-          <button id="300" action="41" imageModel="90">
+          <button id="300" action="42" imageModel="90">
             <properties>
               <property id="20" value="45" />
               <property id="21" value="27" />
@@ -593,7 +595,7 @@
               <property id="10" value="37" />
             </properties>
           </button>
-          <button id="301" action="42" imageModel="90">
+          <button id="301" action="43" imageModel="90">
             <properties>
               <property id="20" value="342" />
               <property id="21" value="27" />
@@ -601,7 +603,7 @@
               <property id="10" value="37" />
             </properties>
           </button>
-          <button id="302" action="43" imageModel="90">
+          <button id="302" action="44" imageModel="90">
             <properties>
               <property id="20" value="639" />
               <property id="21" value="27" />
@@ -609,7 +611,7 @@
               <property id="10" value="37" />
             </properties>
           </button>
-          <button id="303" action="44" imageModel="90">
+          <button id="303" action="41" imageModel="90">
             <properties>
               <property id="20" value="936" />
               <property id="21" value="27" />
@@ -638,6 +640,7 @@
       <hmiState id="101" parentId="100" text="TAXI METER SETTING">
         <components>
           <checkbox id="310" action="47" model="91" text="드라이브 모드 연동" />
+          <checkbox id="317" action="69" model="113" text="할증 자동 (심야·시외)" />
           <checkbox id="311" action="48" model="92" text="로그를 USB에 복사" />
           <checkbox id="313" action="49" model="94" text="USB에서 업데이트 설치" />
           <label id="312" model="93" />

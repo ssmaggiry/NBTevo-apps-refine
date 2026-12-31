@@ -1,8 +1,8 @@
 // TaxiMeter: a Korean-style taxi fare meter on the head unit (joke app, read-only).
 // v1.8.6: the speed and the engine speed come from the HMI itself (its Car Data Service, CDS: driving.speedActual and
 // engine.RPMSpeed), checked against the DME's on a drive in the car. The worker that asked the DME over the
-// diagnostic link until then is gone (git history, 1.8.5_Test), nothing is asked of the car any more. The six buttons (night /
-// late night / out of city / sports+ / ride / fare reset) are selectable screen buttons that raise raActions 41..45 and 67. All
+// diagnostic link until then is gone (git history, 1.8.5_Test), nothing is asked of the car any more. The six buttons (late
+// night / out of city / sports+ / discount / ride / reset and start) are selectable screen buttons that raise raActions 41..45 and 67. All
 // fare logic lives in taxi_meter.c, which has host tests.
 // OPTIONS > 설정 (state 101): "드라이브 모드 연동" (v1.8.5: the drive mode from the HMI itself, driving.mode35up of its
 // Car Data Service, see cdsSubscribe; v1.7.0 asked MOST for it; the SPORT family switches sports+ on, other modes off, see applySportLink; while linked the sports+ button
@@ -10,12 +10,15 @@
 // "USB에서 업데이트 설치" (taxi_update.c, on a thread of its own; the user restarts iDrive afterwards).
 // "유상 운송 금지 안내" (v1.8.1) opens state 111, one picture; the HMI does that by itself (hmiAction 68).
 // v1.8.0: the ride is kept in TAXI_DATA_DIR/ride (saveRide) and comes back, ended, at the next start; 운행 시작 goes on
-// from it and the 요금 리셋 button (raAction 67, only while the ride is ended) starts over at 4,800 won.
+// from it and the 리셋 후 시작 button (raAction 67, only while the ride is ended; v1.9.0: it starts, too) starts over at 4,800 won.
+// v1.9.0 "할증 자동" (on unless unticked): 심야 by the clock, 시외 by the city the car is in (navigation.GPSPosition of the
+// CDS and the map in taxi_city.c) against the one the ride began in. See taxi_auto_step. No position is ever logged.
 #include "plugin_factory.h"
 #include "taxi_meter.h"
 #include "taxi_log.h"
 #include "taxi_update.h"
 #include "taxi_time.h"
+#include "taxi_city.h"
 #include <dlfcn.h>
 #include <pthread.h>
 #include <stdint.h>
@@ -32,6 +35,8 @@ const char kPluginDirRo[] = "/opt/hmi/ID5/data/ro/Plugins/TaxiMeter";
 #endif
 static const char kReleaseLabel[] = "_build by burrow";   // after the version on the settings page
 const char kPrefSportLink[] = "sport_link";
+const char kPrefAutoOff[] = "surcharge_auto_off";           // v1.9.0: there only when 할증 자동 is unticked
+const time_t kClockSet = 1767225600;                         // 2026-01-01: an earlier clock has not been set yet
 const char kRideFile[] = "ride";                              // v1.8.0: the saved ride (taxi_ride_format)
 const uint64_t kStatusHoldMs = 10000;                        // a message on the settings page stays this long
 // CDS calls only when a value changes. A running engine's speed changes about ten times a second (the car's log), so with neither
@@ -104,6 +109,23 @@ bool cdsSignal(void* obj, const bmw::BasicString<unsigned short>& value) {     /
     c->count = c->count + 1;
     return true;
 }
+// v1.9.0: the position, the same way, while 할증 자동 is on.
+const char kCdsPosition[] = "navigation.GPSPosition";
+volatile int g_lat, g_lon, g_pos_ok;
+volatile unsigned g_pos_seq;              // odd while the call below writes
+const void* g_pos_owner;
+
+bool cdsPosition(void*, const bmw::BasicString<unsigned short>& value) {       // the HMI's shared thread, as cdsChanged
+    const unsigned short* text = *reinterpret_cast<const unsigned short* const*>(&value);
+    int lat = 0, lon = 0;
+    const int ok = taxi_cds_position(text, &lat, &lon);
+    g_pos_seq = g_pos_seq + 1;
+    __sync_synchronize();
+    g_lat = lat; g_lon = lon; g_pos_ok = ok;
+    __sync_synchronize();
+    g_pos_seq = g_pos_seq + 1;
+    return true;
+}
 // Looked up at run time: a firmware without it only leaves a log line, the plugin still loads.
 CdsAdd cdsAdd() {
     void* f = dlsym(RTLD_DEFAULT,
@@ -133,6 +155,11 @@ class TaxiDeck : public bmw::PluginApp {
     taxi_session session_;
     taxi_log log_;
     bool sport_link_;
+    bool auto_on_;                       // v1.9.0: 할증 자동
+    taxi_auto auto_;
+    unsigned pos_seen_;                  // the g_pos_seq that city_ is from
+    int city_;                           // 0: no position
+    bool city_said_;                     // the first position was logged (only that there is one)
     bool was_live_;
     bool link_logged_up_;                 // v1.7.1: last link line written was "up"
     bool wait_noted_;                     // v1.8.2: no speed since the screen was opened: noted once
@@ -197,6 +224,45 @@ class TaxiDeck : public bmw::PluginApp {
             add(this, name, 0u, call);
         }
         note("INFO", "speed: registered (CDS driving.speedActual, engine.RPMSpeed)");
+    }
+    void positionSubscribe(uint64_t now) {
+        if (!auto_on_ || g_pos_owner == this || now < cds_from_) return;
+        g_pos_owner = this;
+        const CdsAdd add = cdsAdd();
+        if (!add) { note("ERROR", "position: this HMI has no CDS subscription; the out-of-city button decides"); return; }
+        bmw::BasicString<char> name(kCdsPosition);
+        CdsDelegate call;
+        call.m_obj = 0;
+        call.m_exec = &cdsPosition;
+        add(this, name, 0u, call);
+        note("INFO", "position: registered (CDS navigation.GPSPosition)");
+    }
+    // v1.9.0: 심야 and 시외 by themselves. Every poll, but the map is asked only for a new position.
+    void autoSurcharge(uint64_t now) {
+        const unsigned seq = g_pos_seq;
+        __sync_synchronize();
+        if (seq != pos_seen_ && !(seq & 1u)) {
+            const int lat = g_lat, lon = g_lon, ok = g_pos_ok;
+            __sync_synchronize();
+            if (g_pos_seq == seq) {
+                pos_seen_ = seq;
+                city_ = ok ? taxi_city_at(lat, lon) : 0;
+                if (city_ && !city_said_) { city_said_ = true; note("INFO", "position: there, on the map"); }
+            }
+        }
+        const time_t clock = time(0);
+        struct tm kst;
+        const int pct = clock >= kClockSet && taxi_kst(clock, &kst) ? taxi_late_pct(kst.tm_hour) : -1;
+        const int home = session_.meter.home;
+        const int did = taxi_auto_step(&auto_, &session_.meter, static_cast<double>(now) / 1000.0, auto_on_ ? 1 : 0, pct, city_);
+        if (did & TAXI_AUTO_LATE) {
+            char text[64];
+            snprintf(text, sizeof text, "auto: late night %s (%d %%)", session_.meter.late ? "on" : "off", pct);
+            note("INFO", text);
+        }
+        if (did & TAXI_AUTO_OUT) note("INFO", session_.meter.out ? "auto: out of the city the ride began in: on" : "auto: out of city off");
+        if (home != session_.meter.home) note("INFO", "auto: the ride's city is set");
+        if (did && visible_) redraw(false);
     }
     void readSignals(uint64_t now) {
         const long speed = g_signal[CDS_SPEED].tenths, rpm = g_signal[CDS_RPM].tenths;
@@ -463,12 +529,13 @@ class TaxiDeck : public bmw::PluginApp {
         cover(false);
         if (Id == TAXI_ACT_SPORT && modeKnown()) { markTap(taxi_mono_ms()); return true; }
         if (Id == TAXI_ACT_RESET && session_.meter.running) {
-            note("INFO", "fare reset ignored: end the ride first");
+            note("INFO", "reset ignored: end the ride first");
             return true;
         }
         taxi_action(&session_.meter, Id);
+        if (Id == TAXI_ACT_RESET && auto_on_) session_.meter.out = 0;    // the new ride's city is this one
         redraw(false);
-        saveRide(Id == TAXI_ACT_RESET ? "fare reset" : Id == TAXI_ACT_RIDE ? (session_.meter.running ? "ride on" : "ride ended")
+        saveRide(Id == TAXI_ACT_RESET ? "reset, ride on" : Id == TAXI_ACT_RIDE ? (session_.meter.running ? "ride on" : "ride ended")
                                                                                : 0);   // surcharge buttons: saved, not logged
         return true;
     }
@@ -485,6 +552,21 @@ class TaxiDeck : public bmw::PluginApp {
         }
         updateModel(TAXI_BOOL_SPORT_LINK, sport_link_);
         applySportLink();
+        return true;
+    }
+
+    bool onAuto(const bmw::Parcel&) {
+        const bool want = !auto_on_;
+        if (!taxi_pref_set(&log_, kPrefAutoOff, want ? 0 : 1)) {
+            note("ERROR", "could not save the automatic surcharge setting");
+            status("Settings not saved");
+        } else {
+            auto_on_ = want;
+            taxi_auto_init(&auto_);
+            note("INFO", want ? "automatic surcharges on (late night, out of city)" : "automatic surcharges off");
+            status("");
+        }
+        updateModel(TAXI_BOOL_AUTO, auto_on_);
         return true;
     }
 
@@ -563,15 +645,17 @@ public:
     TaxiDeck(bmw::IDispatcher& d, bmw::BasicString<char> name, unsigned maj, unsigned min,
              bmw::RHMIInterfaceVersion version, const bmw::Bundle& cfg, const bmw::Bundle& res)
         : PluginApp(d, name, maj, min, version, cfg, res), generation_(0), visible_(false), opened_(0), kph_(-1), rpm_(-1),
-          heard_count_(0), heard_ms_(0), applied_mode_(TAXI_MODE_UNKNOWN), sport_link_(false), was_live_(false), link_logged_up_(false),
+          heard_count_(0), heard_ms_(0), applied_mode_(TAXI_MODE_UNKNOWN), sport_link_(false), auto_on_(true),
+          pos_seen_(0), city_(0), city_said_(false), was_live_(false), link_logged_up_(false),
           wait_noted_(false), tick_until_(0), hidden_since_(0), background_stopped_(false), status_until_(0), logged_kph_(-2),
           logged_rpm_state_(-2), logged_gate_(-2), mark_no_(0), mark_taps_(0), mark_last_(0), blink_until_(0), noted_mode_(-1),
           covered_(false), cover_at_(0), cds_first_(false), cds_from_(0), ride_ready_(false), ride_save_failed_(false) {
         version_[0] = 0;
         memset(&log_, 0, sizeof log_);
+        taxi_auto_init(&auto_);
         taxi_session_init(&session_);
     }
-    virtual ~TaxiDeck() { saveRide(0); shutdown(); if (g_cds_owner == this) g_cds_owner = 0; if (g_signal_owner == this) g_signal_owner = 0; }
+    virtual ~TaxiDeck() { saveRide(0); shutdown(); if (g_cds_owner == this) g_cds_owner = 0; if (g_signal_owner == this) g_signal_owner = 0; if (g_pos_owner == this) g_pos_owner = 0; }
     virtual bool onFinalize() { saveRide("plugin end"); shutdown(); return true; }
     virtual bool onInit() {
         saveRide(0);                           // a second start keeps the ride it had (no-op the first time)
@@ -588,6 +672,9 @@ public:
             note("INFO", text);
         }
         sport_link_ = taxi_pref_get(&log_, kPrefSportLink) != 0;
+        auto_on_ = !taxi_pref_get(&log_, kPrefAutoOff);
+        taxi_auto_init(&auto_);
+        city_said_ = false;
         restoreRide();
         typedef bmw::Delegate<bool, const bmw::Parcel&> Action;
         Action action;
@@ -599,8 +686,8 @@ public:
         action.m_exec = &Action::execImpl<TaxiDeck, &TaxiDeck::subpage>;
         addHandler(static_cast<unsigned>(TAXI_STATE_SETTINGS), 11u, action);
         addHandler(static_cast<unsigned>(TAXI_STATE_NOTICE), 11u, action);
-        action.m_exec = &Action::execImpl<TaxiDeck, &TaxiDeck::onButton<TAXI_ACT_NIGHT> >;
-        addHandler(static_cast<unsigned>(TAXI_ACT_NIGHT), action);
+        action.m_exec = &Action::execImpl<TaxiDeck, &TaxiDeck::onButton<TAXI_ACT_DISCOUNT> >;
+        addHandler(static_cast<unsigned>(TAXI_ACT_DISCOUNT), action);
         action.m_exec = &Action::execImpl<TaxiDeck, &TaxiDeck::onButton<TAXI_ACT_LATE> >;
         addHandler(static_cast<unsigned>(TAXI_ACT_LATE), action);
         action.m_exec = &Action::execImpl<TaxiDeck, &TaxiDeck::onButton<TAXI_ACT_OUT> >;
@@ -613,11 +700,14 @@ public:
         addHandler(static_cast<unsigned>(TAXI_ACT_RESET), action);
         action.m_exec = &Action::execImpl<TaxiDeck, &TaxiDeck::onSportLink>;
         addHandler(static_cast<unsigned>(TAXI_ACT_SPORT_LINK), action);
+        action.m_exec = &Action::execImpl<TaxiDeck, &TaxiDeck::onAuto>;
+        addHandler(static_cast<unsigned>(TAXI_ACT_AUTO), action);
         action.m_exec = &Action::execImpl<TaxiDeck, &TaxiDeck::onCopyLogs>;
         addHandler(static_cast<unsigned>(TAXI_ACT_COPY_LOGS), action);
         action.m_exec = &Action::execImpl<TaxiDeck, &TaxiDeck::onUpdate>;
         addHandler(static_cast<unsigned>(TAXI_ACT_UPDATE), action);
         updateModel(TAXI_BOOL_SPORT_LINK, sport_link_);
+        updateModel(TAXI_BOOL_AUTO, auto_on_);
         updateModel(TAXI_BOOL_COPY_LOGS, false);
         updateModel(TAXI_BOOL_UPDATE, false);
         {
@@ -644,6 +734,8 @@ public:
         cdsNote();
         signalSubscribe(now);
         readSignals(now);
+        positionSubscribe(now);
+        autoSurcharge(now);
         if (cover_at_ && now >= cover_at_) cover(true);
         if (g_update.state == 2) { __sync_synchronize(); updateFinished(); }
         if (tick_until_ && now >= tick_until_) {

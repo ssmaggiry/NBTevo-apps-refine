@@ -14,7 +14,7 @@ build:
 build/taxi_sim: tests/taxi_sim.c src/common/taxi_meter.c src/common/taxi_meter.h | build
 	$(CC) $(CFLAGS) -Isrc/common $(filter %.c,$^) -lm -o $@
 
-build/test-taxi-meter: tests/test_taxi_meter.c src/common/taxi_meter.c src/common/taxi_ride.c src/common/taxi_meter.h | build
+build/test-taxi-meter: tests/test_taxi_meter.c src/common/taxi_meter.c src/common/taxi_ride.c src/common/taxi_city.c src/common/taxi_meter.h src/common/taxi_city.bin | build
 	$(CC) $(CFLAGS) -Isrc/common $(filter %.c,$^) -lm -o $@
 
 build/test-taxi-log: tests/test_taxi_log.c src/common/taxi_log.c src/common/taxi_log.h | build
@@ -25,7 +25,7 @@ build/test-taxi-update: tests/test_taxi_update.c src/common/taxi_update.c src/co
 
 # the whole plugin with a stand-in framework; its data folder is a relative path, so it runs in a folder of its own
 build/test-taxi-cds: tests/test_taxi_cds.cpp src/plugins/taxi_deck.cpp src/common/taxi_meter.h src/common/taxi_time.h | build
-	for f in taxi_meter taxi_ride taxi_log taxi_update; do \
+	for f in taxi_meter taxi_ride taxi_log taxi_update taxi_city; do \
 	  $(CC) -std=c99 -include stddef.h -O1 '-DTAXI_DATA_DIR="data"' -Isrc/common -c src/common/$$f.c -o build/cds-$$f.o || exit 1; done
 	$(CXX) -std=gnu++98 -O1 -fno-exceptions '-DTAXI_DATA_DIR="data"' -Isdk -Isrc/common $< build/cds-*.o -rdynamic -ldl -lpthread -lm -o $@
 
