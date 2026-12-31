@@ -211,7 +211,7 @@ function versionInfo(a) {
   const all = a.versions || [];
   const vs = all.filter(v => showBuilds || !v.unverified); // GitHub Actions builds are hidden unless the box is ticked
   const verified = vs.filter(v => !v.unverified);
-  const final = verified.filter(v => !v.test); // a test version (_Test) is in the list, but never picked by itself while there is a finished one
+  const final = verified.filter(v => !v.test); // a test version (Pre-release on GitHub) is in the list, but never picked by itself while there is a finished one
   const def = (final[0] || verified[0] || vs[0] || {}).key || '';
   const selKey = picked[a.id] && vs.some(v => v.key === picked[a.id]) ? picked[a.id] : def;
   const selV = vs.find(v => v.key === selKey);
@@ -219,7 +219,8 @@ function versionInfo(a) {
   const opts = vs.map(v => `<option value="${esc(v.key)}" ${v.key === selKey ? 'selected' : ''}>v${esc(v.version)} · ${esc(v.label)}${v.key === def && !v.test ? ' (최신)' : ''}${v.version === inst ? ' · 설치됨' : ''}${v.cached ? ' · 받아 둠' : ''}</option>`).join('');
   const latest = final[0] ? final[0].version : '';
   let tag = '';
-  if (/_Test$/.test(inst || '') && (!latest || cmp(inst, latest) > 0)) tag = '<span class="tag cur">테스트판</span>';
+  const instTest = /_Test$/.test(inst || '') || all.some(v => v.test && v.version === inst); // installed, not (yet) a finished version
+  if (inst && inst !== '?' && (latest ? cmp(inst, latest) > 0 : instTest)) tag = '<span class="tag cur">테스트판</span>';
   else if (inst && latest && inst !== '?' && cmp(inst, latest) >= 0) tag = '<span class="tag cur">최신</span>';
   else if (inst && latest && inst !== '?') tag = '<span class="tag new">새 버전 v' + esc(latest) + '</span>';
   const select = vs.length ? `<select data-app="${esc(a.id)}">${opts}</select>` : '<span class="hint" style="margin:0">릴리즈 없음</span>';
