@@ -7,7 +7,7 @@ BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
 |---|---|---|
 | 택시 미터기 (TaxiMeter) | [`source/taxi-meter/`](source/taxi-meter/) | [v1.8.7](../../releases/tag/taxi-meter-v1.8.7) |
 | MHD+ Suite Refine (MhdMaps) | [`source/mhd-suite-refine/`](source/mhd-suite-refine/) | [v1.7.0](../../releases/tag/mhd-suite-refine-v1.7.0) |
-| HUD Advanced (CarPlay 길 안내·단속카메라·RPM 게이지 → HUD, **G30 전용**) | 배포본만 ([`releases/hud-advanced/`](releases/hud-advanced/)) | [v1.2.10](../../releases/tag/hud-advanced-v1.2.10) · [지도정보 2026-12-28](../../releases/tag/hud-map-v2026.12.28) |
+| HUD Advanced (CarPlay 길 안내·단속카메라·RPM 게이지 → HUD, **G30 전용**) | 배포본만 ([`releases/hud-advanced/`](releases/hud-advanced/)) | [v1.2.8](../../releases/tag/hud-advanced-v1.2.8) · [지도정보 2026-12-28](../../releases/tag/hud-map-v2026.12.28) |
 | CPA Refine (HUD Advanced의 이전 버전, 되돌리기용) | [`source/cpa-refine/`](source/cpa-refine/) | [v1.4.8](../../releases/tag/cpa-refine-v1.4.8) |
 | DDU (Driver Display Unit, 레이싱 대시 화면) | 배포본만 ([`releases/ddu/`](releases/ddu/)) | [v1.1.2](../../releases/tag/ddu-v1.1.2) |
 
@@ -135,12 +135,6 @@ HUD 위젯은 처음에 모두 꺼져 있습니다. 메뉴의 HUD 위젯에서 �
 
 **CPA Refine 1.4.8로 되돌리기**: [CPA Refine 1.4.8](../../releases/tag/cpa-refine-v1.4.8)의 zip을 받아 인스톨러의 [zip 파일로 설치…]로 넣거나, 그 폴더 하나만 USB에 두고 설치합니다.
 
-v1.2.10에서 바뀐 점:
-- 정보 표시를 "길 안내 시"와 "평시"로 나눠 각각 네 개까지 고릅니다. 엔진 값은 평시에만 나오고, 주행 가능 거리는 뺐습니다.
-- 정보 표시 줄에서 숫자의 자릿수가 바뀌어도 옆 값이 움직이지 않습니다.
-- 곡 화면의 제목과 아티스트 자리를 새로 잡았고, HUD 아래 구석에 가려지던 앨범 커버와 이름을 안쪽으로 옮겼습니다.
-- 회전까지 10 m 이내일 때 안내를 받으면 거리 막대가 바로 꽉 찹니다.
-
 ### 지도정보 (단속카메라·구간단속·동 이름)
 [지도정보 릴리즈](../../releases/tag/hud-map-v2026.12.28)에서 `HUD_Map_2026-12-28.zip`을 받아, 안의 `HUD_Map_2026-12-28` 폴더를 USB에 넣고 메뉴 Update & Logs > USB 업데이트 > **지도정보 업데이트**를 누릅니다. 앱을 먼저 설치하세요. 앱을 업데이트해도 지도정보는 남습니다. 자료의 출처와 조건(**비상업용**)은 그 릴리즈 안내에 있습니다.
 
@@ -195,14 +189,19 @@ v1.1.2에서 바뀐 점(1.0.5~1.1.1 시험판의 변경 포함):
 - **폴트코드 지우기가 되지 않습니다.** 실차(G30 540i)에서 [코드 지우기]를 누르면 DME가 지우기 명령을 모두 거부합니다(NRC 22). 엔진을 켰을 때도 껐을 때도 같았고, 원인은 확인 중입니다. 코드 읽기는 됩니다. **코드를 지울 때는 전용 진단기를 이용하세요.**
 - 폴트코드 설명은 340i에서 모은 영어 표라, 표에 없는 코드는 `Description unavailable`로 나옵니다.
 
-### HUD Advanced 1.2.10
-시험판 1.2.10_Test로 실차 테스트를 마쳤습니다. 정식판은 버전 표시와 안내문만 다릅니다.
+### HUD Advanced 1.2.8
+시험판 1.2.8_Test로 실차에서 주행했고 큰 문제는 없었습니다. 정식판은 버전 표시와 안내문만 다릅니다.
 
 **아직 확인 기록이 없는 것**
 - 구간단속 화면, 부스트(BST) 표시
 - 차선이 7개 이상인 길
 - MHD Map Logging Mode를 켠 동안의 HUD 화면, 메뉴의 "이전 버전으로 되돌리기"
 - G30 540i가 아닌 차
+
+**알려진 문제 (다음 버전에서 고칠 예정)**
+- 정보 표시 줄에서 Rail처럼 자릿수가 바뀌는 값이 있으면, 그때마다 줄의 다른 값도 조금씩 움직입니다.
+- 앨범 커버 옆 아티스트 이름의 끝 글자가 HUD 오른쪽 아래 구석에서 흐려져 안 보일 수 있습니다.
+- 회전 바로 앞에서 안내를 받으면 거리 막대가 꽉 차지 않고 빈 채로 시작합니다.
 
 **알려진 문제 (고칠 방법을 아직 모름)**
 - 카카오내비로 안내받는 중에 시동을 껐다 켜면, CarPlay가 다시 연결된 뒤 경로가 나오지 않을 수 있습니다. 목적지를 다시 설정하세요.
