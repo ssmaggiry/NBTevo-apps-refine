@@ -20,7 +20,7 @@ import (
 	"time"
 )
 
-var Version = "1.8.0" // the installer's own version (release tag installer-v<version>)
+var Version = "1.8.1" // the installer's own version (release tag installer-v<version>)
 
 // Label follows the version on the screen only ("1.4.1_Test"); tags, file names and every version comparison use Version alone.
 // "sh build.sh release" sets the release label.
@@ -503,7 +503,7 @@ func (s *server) state() map[string]any {
 		"version": Version, "label": Label, "busy": s.busy, "log": s.log, "connected": connected, "node": node,
 		"via": strings.TrimSpace(s.hu.on), "host": s.host, "needPassword": s.needPw, "apps": apps, "appBackups": s.appBackups, "huUsb": s.huUSB != "",
 		"online": s.online, "releaseError": s.relErr, "update": s.newerInstaller(),
-		"dev":     map[string]any{"on": devOn, "repo": s.devRepo, "err": s.dev.Err, "files": len(s.dev.Files), "builds": len(s.dev.Artifacts)},
+		"dev":     map[string]any{"on": devOn, "repo": s.devRepo, "err": s.dev.Err, "files": len(s.dev.Files)},
 		"usbData": s.usbDataViews(), "drives": s.drives, "saveRoot": saveRoot(),
 	}
 }
@@ -841,7 +841,7 @@ func (s *server) routes() http.Handler {
 			if d.Err != "" {
 				s.logf("err", "%s", d.Err)
 			}
-			s.logf("ok", "개발 저장소 %s 연결됨 — 확인된 zip %d개, 빌드 %d개", repoName, len(d.Files), len(d.Artifacts))
+			s.logf("ok", "개발 저장소 %s 연결됨 — 확인된 zip %d개", repoName, len(d.Files))
 			return nil
 		})
 		if err != nil {
