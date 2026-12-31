@@ -211,8 +211,12 @@ func loadReleases() ([]Release, bool, error) {
 }
 
 // version helpers
+// isTest: "1.2.10_Test", a version that is still being tried in a car.
+func isTest(v string) bool { return strings.HasSuffix(strings.TrimSpace(v), "_Test") }
+
+// verParts reads the numbers; a test version's are those of the version it becomes.
 func verParts(v string) []int {
-	v = strings.TrimPrefix(strings.TrimSpace(v), "v")
+	v = strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(v), "v"), "_Test")
 	var out []int
 	for _, p := range strings.Split(v, ".") {
 		n, err := strconv.Atoi(p)
@@ -238,7 +242,7 @@ func verLess(a, b string) bool {
 			return x < y
 		}
 	}
-	return false
+	return isTest(a) && !isTest(b) // 1.2.10_Test comes before 1.2.10
 }
 
 // Package = one app's files from a release zip, checked.
