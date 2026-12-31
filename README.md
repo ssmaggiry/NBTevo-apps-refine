@@ -260,7 +260,7 @@ HUD Advanced의 바탕이 된 이전 소스는 [`source/cpa-refine/`](source/cpa
 - [WaylandAce/mib2q-carplay-rgi](https://github.com/WaylandAce/mib2q-carplay-rgi), [luka-dev/mib2q-carplay-rgi](https://github.com/luka-dev/mib2q-carplay-rgi): iPhone 길 안내 데이터의 형식
 - [BMW-iDrive6-CarPlay-HUD](https://github.com/ftojke/BMW-iDrive6-CarPlay-HUD) (ftojke): G30 계기판 통신
 - [IDriveConnectKit](https://github.com/BimmerGestalt/IDriveConnectKit) (BimmerGestalt, [hzercher 사본](https://github.com/hzercher/IDriveConnectKit)): 차량 값(CDS)의 이름
-- 리페어맨 님: USB 업데이트와 로그 방식
+- 대전ll리페어맨 님 (네이버 카페): USB 업데이트와 로그 방식
 
 **MHD+ Suite Refine**
 - [bmw-unified-db](https://github.com/gediz/bmw-unified-db) (gediz): 폴트코드 설명
