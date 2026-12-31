@@ -44,7 +44,7 @@ func (s *server) newerInstaller() *installerUpdate {
 	best := Version
 	for _, r := range s.releases {
 		v := strings.TrimPrefix(r.Tag, p)
-		if !strings.HasPrefix(r.Tag, p) || r.Draft || r.Prerelease || verParts(v) == nil || !verLess(best, v) {
+		if !strings.HasPrefix(r.Tag, p) || r.Draft || r.Prerelease || isTest(v) || verParts(v) == nil || !verLess(best, v) {
 			continue
 		}
 		best = v

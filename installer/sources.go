@@ -26,6 +26,7 @@ type AppVersion struct {
 	Date       string `json:"date"`
 	Cached     bool   `json:"cached"`
 	Unverified bool   `json:"unverified"`
+	Test       bool   `json:"test"`     // "<number>_Test": listed, but never the one picked first
 	FileName   string `json:"fileName"` // folder name when saved: "taxi-meter-v1.7.2"
 	note       string // the "-<표시>" part of the file name ("공개용"), "" for a plain package
 	url        string
@@ -199,7 +200,7 @@ func noteLabel(note string) string {
 	return " · " + note
 }
 
-var leadVer = regexp.MustCompile(`^(\d+(?:\.\d+)*)(?:-(.+))?$`)
+var leadVer = regexp.MustCompile(`^(\d+(?:\.\d+)*(?:_Test)?)(?:-(.+))?$`)
 
 func cachePath(name string) string {
 	return filepath.Join(dataDir(), "cache", filepath.Base(name))
@@ -330,7 +331,7 @@ func versionsOf(a App, rels []Release, dev devListing, folder []devFile) []AppVe
 		}
 		kept = append(kept, v)
 	}
-	out = kept
+	out = onlyNewestTest(kept)
 	for i := range out {
 		if st, err := os.Stat(cachePath(out[i].cacheName)); err == nil && (out[i].size == 0 || st.Size() == out[i].size) {
 			out[i].Cached = true
@@ -346,6 +347,36 @@ func versionsOf(a App, rels []Release, dev devListing, folder []devFile) []AppVe
 		}
 		return rank[out[i].Source] < rank[out[j].Source]
 	})
+	return out
+}
+
+// onlyNewestTest marks the test versions and drops the old ones: of the releases and the zips only the newest test version
+// stays, and only while it is newer than the newest finished version. Builds are marked and left alone.
+func onlyNewestTest(vs []AppVersion) []AppVersion {
+	final, test := "", ""
+	for _, v := range vs {
+		if v.Source == "build" {
+			continue
+		}
+		best := &final
+		if isTest(v.Version) {
+			best = &test
+		}
+		if *best == "" || verLess(*best, v.Version) {
+			*best = v.Version
+		}
+	}
+	out := vs[:0]
+	for _, v := range vs {
+		if isTest(v.Version) {
+			if v.Source != "build" && (v.Version != test || (final != "" && !verLess(final, test))) {
+				continue
+			}
+			v.Test = true
+			v.Label = "테스트 중 · " + v.Label
+		}
+		out = append(out, v)
+	}
 	return out
 }
 
