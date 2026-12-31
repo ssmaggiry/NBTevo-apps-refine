@@ -86,6 +86,8 @@ type Catalog struct {
 	InstallerTagPrefix string `json:"installer_tag_prefix"`
 	Apps               []App  `json:"apps"`
 	MoreApps           []App  `json:"more_apps"` // need installer 1.1.0+ (1.0.0 ignores this key)
+
+	UsbData []UsbData `json:"usb_data"` // 1.7.0: not apps, files an app reads from a USB stick (usbdata.go)
 }
 
 func parseCatalog(b []byte) (Catalog, error) {
@@ -103,6 +105,13 @@ func parseCatalog(b []byte) (Catalog, error) {
 		ok = append(ok, a)
 	}
 	c.Apps = ok
+	var data []UsbData
+	for _, d := range c.UsbData {
+		if safeName.MatchString(d.ID) && d.TagPrefix != "" {
+			data = append(data, d)
+		}
+	}
+	c.UsbData = data
 	return c, nil
 }
 

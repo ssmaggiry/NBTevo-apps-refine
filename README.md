@@ -12,7 +12,7 @@ BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
 | DDU (Driver Display Unit, 레이싱 대시 화면) | 배포본만 ([`releases/ddu/`](releases/ddu/)) | [v1.1.2](../../releases/tag/ddu-v1.1.2) |
 
 ## 설치는 Windows 인스톨러로
-[Releases](../../releases/tag/installer-v1.6.0)의 **`NBTevo-Installer-v1.6.0.zip`** 을 받아 압축을 풀고 `NBTevo-Installer.exe`를 실행하면, 이 파일 하나로 앱 설치·업데이트·제거·헤드유닛 재시작, 원하는 버전을 PC·USB에 저장(USB 업데이트용)까지 할 수 있습니다.
+[Releases](../../releases/tag/installer-v1.7.0)의 **`NBTevo-Installer-v1.7.0.zip`** 을 받아 압축을 풀고 `NBTevo-Installer.exe`를 실행하면, 이 파일 하나로 앱 설치·업데이트·제거·헤드유닛 재시작, 원하는 버전을 PC·USB에 저장(USB 업데이트용)까지 할 수 있습니다.
 ENET 케이블을 연결하고 Bavarian SSH로 SSH를 연 뒤 실행하세요. 루트 비밀번호는 자동으로 입력하고, 새로 릴리즈된 버전은 자동으로 목록에 나옵니다.
 → 사용법: [`installer/README_ko.md`](installer/README_ko.md)
 
@@ -220,10 +220,11 @@ v1.1.2에서 바뀐 점(1.0.5~1.1.1 시험판의 변경 포함):
 **알려진 문제 (아직 고치지 않음)**
 - 헤드유닛 내부 통로가 바쁠 때 RPM을 뺀 값이 몇 초 끊겼다가 스스로 돌아옵니다(가장 길게 3.1초). 왜 바쁜지는 아직 모릅니다.
 
-### 인스톨러 1.6.0
+### 인스톨러 1.7.0
 1.4.2로 실차에서 앱 제거, 이전 앱 폴더의 USB 백업, [헤드유닛 재시작]을 확인했습니다.
 
 **아직 테스트하지 못한 것**
+- 1.7.0에서 바뀐 것 (PC 시험만 했습니다): HUD Advanced 지도정보를 [다운로드] 탭에서 USB로 저장
 - 1.6.0에서 바뀐 것 (PC 시험만 했습니다): 테스트 중인 버전(`_Test`)이 정식판보다 새것이면 목록에 `테스트 중`으로 나옴
 - 1.5.0에서 바뀐 것 (PC 시험만 했습니다): [zip 파일로 설치…]가 설치 전에 앱과 버전을 보여 줌, 저장소 토큰이 있는 PC에서 목록에 없는 앱 설치·제거
 - CPA Refine 제거

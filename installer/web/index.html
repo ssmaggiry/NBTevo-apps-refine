@@ -276,6 +276,10 @@ function renderApps() {
       <button class="sec" data-save="${esc(a.id)}" ${busy ? 'disabled' : ''}>PC에 저장</button>
       <button class="sec" data-usb="${esc(a.id)}" ${(busy || !(st.drives || []).length) ? 'disabled' : ''}>USB에 저장</button>`, '', true);
   }).join('') : '<div class="hint">내려받을 릴리즈가 없습니다.</div>';
+  // 1.7.0: files an app reads from the stick (HUD Advanced's map data), to the USB stick only
+  $('apps-download').innerHTML += (st.usbData || []).map(d => card({ ...d, installed: null }, '',
+    `<span class="hint" style="margin:0">${esc(d.version)} · ${(d.size / 1048576).toFixed(1)} MB</span>
+      <button class="sec" data-usbdata="${esc(d.id)}" ${(busy || !(st.drives || []).length) ? 'disabled' : ''}>USB에 저장</button>`, '', true)).join('');
 
   // remove tab: everything on the head unit
   let rm;
@@ -335,6 +339,11 @@ function renderApps() {
     const [a, v] = chosen(b.dataset.usb, 'apps-download'), d = $('usb').value;
     if (!d) { alert('USB를 꽂고 [USB 다시 찾기]를 누르세요'); return; }
     if (confirm(`${a.name} v${v.version} (${v.label}) 을(를) USB ${d} 에 저장할까요?\n같은 이름 폴더가 있으면 바꿉니다.` + warn(v))) run('save', { App: a.id, Key: v.key, Target: 'usb', Drive: d });
+  });
+  root.querySelectorAll('[data-usbdata]').forEach(b => b.onclick = () => {
+    const x = st.usbData.find(y => y.id === b.dataset.usbdata), d = $('usb').value;
+    if (!d) { alert('USB를 꽂고 [USB 다시 찾기]를 누르세요'); return; }
+    if (confirm(`${x.name} ${x.version} 을(를) USB ${d} 에 저장할까요?\n같은 이름 폴더가 있으면 바꿉니다.`)) run('save-data', { ID: x.id, Drive: d });
   });
   root.querySelectorAll('[data-keepcfg]').forEach(c => c.onchange = () => { keepCfg[c.dataset.keepcfg] = c.checked; });
   const bkOf = el => { const a = st.appBackups.find(x => x.id === (el.dataset.bkback || el.dataset.bkdel)); return [a, a.backups.find(x => x.id === el.dataset.id)]; };
