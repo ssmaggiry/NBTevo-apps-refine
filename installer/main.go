@@ -20,7 +20,7 @@ import (
 	"time"
 )
 
-var Version = "1.8.1" // the installer's own version (release tag installer-v<version>)
+var Version = "1.8.2" // the installer's own version (release tag installer-v<version>)
 
 // Label follows the version on the screen only ("1.4.1_Test"); tags, file names and every version comparison use Version alone.
 // "sh build.sh release" sets the release label.
