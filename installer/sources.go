@@ -3,8 +3,7 @@ package main
 // Where versions come from:
 //   release  public GitHub Releases (tag "<app>-v<version>")
 //   dev      the private development repository's releases/ folder ("<app>-v<version>.zip", checked builds)
-//   build    the private repository's GitHub Actions artifacts ("<app>-v<version>[-suffix]", not checked yet)
-// The private ones need a read-only token the user enters once.
+// The private one needs a read-only token the user enters once.
 
 import (
 	"encoding/json"
@@ -12,28 +11,26 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 	"time"
 )
 
 type AppVersion struct {
-	Key        string `json:"key"` // unique: "release:1.7.2", "dev:1.7.2", "build:<artifact id>"
-	Version    string `json:"version"`
-	Source     string `json:"source"` // release | dev | build
-	Label      string `json:"label"`  // shown next to the version
-	Date       string `json:"date"`
-	Cached     bool   `json:"cached"`
-	Unverified bool   `json:"unverified"`
-	Test       bool   `json:"test"`     // still being tried in a car (markStates): listed, but never the one picked first
-	FileName   string `json:"fileName"` // folder name when saved: "taxi-meter-v1.7.2"
-	note       string // the "-<표시>" part of the file name ("공개용"), "" for a plain package
-	url        string
-	accept     string
-	size       int64 // 0 = unknown
-	auth       bool
-	cacheName  string
+	Key       string `json:"key"` // unique: "release:1.7.2", "dev:1.7.2"
+	Version   string `json:"version"`
+	Source    string `json:"source"` // release | repo | dev
+	Label     string `json:"label"`  // shown next to the version
+	Date      string `json:"date"`
+	Cached    bool   `json:"cached"`
+	Test      bool   `json:"test"`     // still being tried in a car (markStates): listed, but never the one picked first
+	FileName  string `json:"fileName"` // folder name when saved: "taxi-meter-v1.7.2"
+	note      string // the "-<표시>" part of the file name ("공개용"), "" for a plain package
+	url       string
+	accept    string
+	size      int64 // 0 = unknown
+	auth      bool
+	cacheName string
 }
 
 // ---- private repository listing ----
@@ -47,24 +44,10 @@ type devFile struct {
 	Dir  string `json:"-"` // app folder under releases/ ("" = the releases/ folder itself)
 }
 
-type artifact struct {
-	ID      int64  `json:"id"`
-	Name    string `json:"name"`
-	Size    int64  `json:"size_in_bytes"`
-	Expired bool   `json:"expired"`
-	Created string `json:"created_at"`
-	URL     string `json:"archive_download_url"`
-	Run     struct {
-		ID      int64  `json:"id"`
-		HeadSHA string `json:"head_sha"`
-	} `json:"workflow_run"`
-}
-
 type devListing struct {
-	Repo      string
-	Files     []devFile
-	Artifacts []artifact
-	Err       string
+	Repo  string
+	Files []devFile
+	Err   string
 }
 
 func loadDev(repoName, token string) devListing {
@@ -95,14 +78,6 @@ func loadDev(repoName, token string) devListing {
 			sf.Dir = f.Name
 			d.Files = append(d.Files, sf)
 		}
-	}
-	b, err = getAuth("https://api.github.com/repos/"+repoName+"/actions/artifacts?per_page=100", token, "")
-	if err == nil {
-		var r struct{ Artifacts []artifact }
-		json.Unmarshal(b, &r)
-		d.Artifacts = r.Artifacts
-	} else {
-		d.Err = "빌드 목록(Actions)을 읽지 못함: " + err.Error() + " (토큰에 Actions 읽기 권한이 있는지 확인)"
 	}
 	return d
 }
@@ -200,8 +175,6 @@ func noteLabel(note string) string {
 	return " · " + note
 }
 
-var leadVer = regexp.MustCompile(`^(\d+(?:\.\d+)*(?:_Test)?)(?:-(.+))?$`)
-
 func cachePath(name string) string {
 	return filepath.Join(dataDir(), "cache", filepath.Base(name))
 }
@@ -264,37 +237,10 @@ func versionsOf(a App, rels []Release, dev devListing, folder []devFile) []AppVe
 			FileName: strings.TrimSuffix(f.Name, ".zip"), url: f.URL, accept: "application/vnd.github.raw", size: f.Size,
 			cacheName: "repo__" + f.SHA[:min(12, len(f.SHA))] + "__" + f.Name})
 	}
-	nb := 0
-	arts := append([]artifact(nil), dev.Artifacts...)
-	sort.Slice(arts, func(i, j int) bool { return arts[i].Created > arts[j].Created })
-	for _, ar := range arts {
-		if ar.Expired || !strings.HasPrefix(ar.Name, a.TagPrefix) || nb >= 1 { // only the newest build per app
-			continue
-		}
-		m := leadVer.FindStringSubmatch(strings.TrimPrefix(ar.Name, a.TagPrefix))
-		if m == nil {
-			continue
-		}
-		label := "빌드"
-		if sha := ar.Run.HeadSHA; len(sha) >= 7 {
-			label += " " + sha[:7]
-		}
-		if m[2] != "" && len(m[2]) < 20 { // "-SSH", "-USB"; a long suffix is the commit again
-			label += " " + m[2]
-		}
-		av := AppVersion{Key: fmt.Sprintf("build:%d", ar.ID), Version: m[1], Source: "build", Label: label + " · 미검증",
-			Unverified: true, FileName: ar.Name, url: ar.URL, size: ar.Size, auth: true,
-			cacheName: fmt.Sprintf("build%d__%s.zip", ar.ID, ar.Name)}
-		if len(ar.Created) >= 16 {
-			av.Date = strings.Replace(ar.Created[:16], "T", " ", 1) + " UTC"
-		}
-		out = append(out, av)
-		nb++
-	}
 	// The same package can sit in a public release, in the public repository's releases/<app>/ and in the development
 	// repository, under different file names: GitHub drops non-ASCII from a release asset's name, so the release copy
 	// of "...-공개용.zip" arrives as "....zip". Group by version and byte size instead of by name, keep the most public
-	// copy, and give it the "-<표시>" that only the other copies' names carried. Builds are left alone.
+	// copy, and give it the "-<표시>" that only the other copies' names carried.
 	srcRank := map[string]int{"release": 0, "repo": 1, "dev": 2}
 	key := func(v AppVersion) string {
 		if v.size > 0 {
@@ -338,7 +284,7 @@ func versionsOf(a App, rels []Release, dev devListing, folder []devFile) []AppVe
 			out[i].Cached = true
 		}
 	}
-	rank := map[string]int{"release": 0, "repo": 1, "dev": 2, "build": 3}
+	rank := map[string]int{"release": 0, "repo": 1, "dev": 2}
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].Version != out[j].Version {
 			return verLess(out[j].Version, out[i].Version)
@@ -354,7 +300,7 @@ func versionsOf(a App, rels []Release, dev devListing, folder []devFile) []AppVe
 // markStates tells test versions from finished ones. 1.8.0: a version is a test version while its public release carries
 // GitHub's Pre-release mark; the name no longer says so ("_Test" names of before still count). A zip in a repository folder
 // has no mark of its own: it follows the public release of its version, and without one it is a test version if it is newer
-// than every finished release (not released yet), else it is left unmarked. Builds only follow the name: they are "미검증".
+// than every finished release (not released yet), else it counts as finished.
 func markStates(a App, rels []Release, vs []AppVersion) {
 	pre, final := map[string]bool{}, ""
 	for _, r := range rels {
@@ -372,27 +318,18 @@ func markStates(a App, rels []Release, vs []AppVersion) {
 		p, released := pre[v.Version]
 		switch {
 		case isTest(v.Version) || p:
-			v.Test = v.Source != "build" || isTest(v.Version)
-		case v.Source == "build":
-		case released:
-			v.Label = "정식 · " + v.Label
-		case len(rels) > 0: // an empty list: GitHub was never reached, nothing is known
+			v.Test = true
+		case !released && len(rels) > 0: // an empty list: GitHub was never reached, nothing is known
 			v.Test = final == "" || verLess(final, v.Version)
-		}
-		if v.Test {
-			v.Label = "테스트 중 · " + v.Label
 		}
 	}
 }
 
 // onlyNewestTest drops the old test versions: of the releases and the zips only the newest test version stays, and only
-// while it is newer than the newest finished version. Builds are left alone.
+// while it is newer than the newest finished version.
 func onlyNewestTest(vs []AppVersion) []AppVersion {
 	final, test := "", ""
 	for _, v := range vs {
-		if v.Source == "build" {
-			continue
-		}
 		best := &final
 		if v.Test {
 			best = &test
@@ -403,7 +340,7 @@ func onlyNewestTest(vs []AppVersion) []AppVersion {
 	}
 	out := vs[:0]
 	for _, v := range vs {
-		if v.Test && v.Source != "build" && (v.Version != test || (final != "" && !verLess(final, test))) {
+		if v.Test && (v.Version != test || (final != "" && !verLess(final, test))) {
 			continue
 		}
 		out = append(out, v)
@@ -429,7 +366,7 @@ func download(av AppVersion, token string, logf func(string, ...any)) ([]byte, e
 	if err != nil {
 		return nil, fmt.Errorf("내려받기 실패: %v (인터넷 연결을 확인하거나 zip 파일을 직접 선택하세요)", err)
 	}
-	if av.Source != "build" && av.size > 0 && int64(len(b)) != av.size { // artifact size is the unzipped size
+	if av.size > 0 && int64(len(b)) != av.size {
 		return nil, errors.New("내려받은 파일 크기가 맞지 않음")
 	}
 	os.WriteFile(p, b, 0o644)

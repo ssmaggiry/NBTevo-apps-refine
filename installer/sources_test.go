@@ -12,12 +12,6 @@ func listed(a App, rels []Release, dev devListing, folder []devFile) string {
 		if v.Test {
 			s += "/test"
 		}
-		if v.Test != strings.HasPrefix(v.Label, "테스트 중 · ") {
-			s += "/label?"
-		}
-		if strings.HasPrefix(v.Label, "정식 · ") {
-			s += "/final"
-		}
 		o = append(o, s)
 	}
 	return strings.Join(o, " ")
@@ -43,23 +37,21 @@ func TestTestVersionsListed(t *testing.T) {
 		want string
 	}{
 		{"one test version over the finished ones", []Release{rel("1.2.10_Test", 3), rel("1.2.8", 1)}, dev, []devFile{zip("1.2.10_Test", 3), zip("1.2.8", 1)},
-			"1.2.10_Test/release/test 1.2.8/release/final"},
-		{"finished: its test version goes", []Release{rel("1.2.10", 4), rel("1.2.10_Test", 3), rel("1.2.8", 1)}, dev, nil, "1.2.10/release/final 1.2.8/release/final"},
+			"1.2.10_Test/release/test 1.2.8/release"},
+		{"finished: its test version goes", []Release{rel("1.2.10", 4), rel("1.2.10_Test", 3), rel("1.2.8", 1)}, dev, nil, "1.2.10/release 1.2.8/release"},
 		{"only a test version", []Release{rel("0.9_Test", 1)}, devListing{}, nil, "0.9_Test/release/test"},
-		{"a build of a test version", []Release{rel("1.2.8", 1)}, devListing{Artifacts: []artifact{{ID: 1, Name: "zz-app-v1.3.0_Test"}}}, nil, "1.3.0_Test/build/test 1.2.8/release/final"},
 		// 1.8.0: the Pre-release mark, not the name
 		{"pre-release without _Test", []Release{pre("1.3.1", 7), rel("1.3.0", 4)}, devListing{Files: []devFile{zip("1.3.1", 7)}}, []devFile{zip("1.3.1", 7), zip("1.3.0", 4)},
-			"1.3.1/release/test 1.3.0/release/final"},
-		{"the mark taken off", []Release{rel("1.3.1", 7), rel("1.3.0", 4)}, devListing{}, []devFile{zip("1.3.1", 7)}, "1.3.1/release/final 1.3.0/release/final"},
+			"1.3.1/release/test 1.3.0/release"},
+		{"the mark taken off", []Release{rel("1.3.1", 7), rel("1.3.0", 4)}, devListing{}, []devFile{zip("1.3.1", 7)}, "1.3.1/release 1.3.0/release"},
 		{"another zip of a pre-release", []Release{pre("1.3.1", 7), rel("1.3.0", 4)}, devListing{Files: []devFile{zip("1.3.1", 8)}}, nil,
-			"1.3.1/release/test 1.3.1/dev/test 1.3.0/release/final"},
-		{"a zip before its release", []Release{rel("1.3.0", 4)}, devListing{Files: []devFile{zip("1.3.1", 7)}}, []devFile{zip("1.3.1", 7)}, "1.3.1/repo/test 1.3.0/release/final"},
-		{"an old zip without a release", []Release{rel("1.3.0", 4)}, devListing{Files: []devFile{zip("1.2.8", 1)}}, nil, "1.3.0/release/final 1.2.8/dev"},
-		{"an older pre-release goes", []Release{rel("1.3.2", 9), pre("1.3.1", 7)}, devListing{}, []devFile{zip("1.3.1", 7)}, "1.3.2/release/final"},
-		{"two pre-releases", []Release{pre("1.3.2", 9), pre("1.3.1", 7), rel("1.3.0", 4)}, devListing{}, nil, "1.3.2/release/test 1.3.0/release/final"},
-		{"a build of a pre-release", []Release{pre("1.3.1", 7)}, devListing{Artifacts: []artifact{{ID: 1, Name: "zz-app-v1.3.1"}}}, nil, "1.3.1/release/test 1.3.1/build"},
+			"1.3.1/release/test 1.3.1/dev/test 1.3.0/release"},
+		{"a zip before its release", []Release{rel("1.3.0", 4)}, devListing{Files: []devFile{zip("1.3.1", 7)}}, []devFile{zip("1.3.1", 7)}, "1.3.1/repo/test 1.3.0/release"},
+		{"an old zip without a release", []Release{rel("1.3.0", 4)}, devListing{Files: []devFile{zip("1.2.8", 1)}}, nil, "1.3.0/release 1.2.8/dev"},
+		{"an older pre-release goes", []Release{rel("1.3.2", 9), pre("1.3.1", 7)}, devListing{}, []devFile{zip("1.3.1", 7)}, "1.3.2/release"},
+		{"two pre-releases", []Release{pre("1.3.2", 9), pre("1.3.1", 7), rel("1.3.0", 4)}, devListing{}, nil, "1.3.2/release/test 1.3.0/release"},
 		{"no release list", nil, devListing{}, []devFile{zip("1.3.0", 4)}, "1.3.0/repo"},
-		{"not a version", []Release{rel("1.2.x_Test", 1), rel("1.2.8", 1)}, devListing{}, nil, "1.2.8/release/final"},
+		{"not a version", []Release{rel("1.2.x_Test", 1), rel("1.2.8", 1)}, devListing{}, nil, "1.2.8/release"},
 	} {
 		if got := listed(a, c.rels, c.dev, c.dir); got != c.want {
 			t.Errorf("%s: %s, want %s", c.name, got, c.want)

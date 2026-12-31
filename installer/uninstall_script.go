@@ -57,9 +57,6 @@ func (s *server) cpaScriptFromRelease(a App, ver string) (string, error) {
 	s.mu.Unlock()
 	var pick *AppVersion
 	for i := range vs {
-		if vs[i].Unverified {
-			continue
-		}
 		if vs[i].Version == ver {
 			pick = &vs[i]
 			break
