@@ -1,0 +1,43 @@
+# Sets or clears the Pre-release mark of one published GitHub Release. Nothing else changes: same zip, tag and notes.
+# Installer 1.8.0 and later show a marked version as "테스트 중" and an unmarked one as "정식", for every app.
+# When the car test is done: Actions > Mark release > Run workflow, state = final.
+#   tag:   the release's exact tag, e.g. hud-advanced-v1.3.1
+#   state: final (정식) or test (테스트 중)
+name: Mark release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "tag of the release, <app>-v<version>"
+        required: true
+      state:
+        description: "final = 정식, test = 테스트 중 (Pre-release)"
+        type: choice
+        options: [final, test]
+        default: final
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-release
+  cancel-in-progress: false
+
+jobs:
+  mark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      TAG: ${{ inputs.tag }}
+      STATE: ${{ inputs.state }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Set the mark
+        run: |
+          echo "$TAG" | grep -Eq '^[a-z0-9-]+-v[0-9][0-9A-Za-z._-]*$' || { echo "tag must look like <app>-v<version>" >&2; exit 1; }
+          pre=false; [ "$STATE" = test ] && pre=true
+          gh release view "$TAG" --json tagName,isPrerelease,assets --jq '.tagName, .isPrerelease, (.assets[] | .name + " " + .digest)'
+          gh release edit "$TAG" --prerelease=$pre
+          [ "$(gh release view "$TAG" --json isPrerelease --jq .isPrerelease)" = "$pre" ]

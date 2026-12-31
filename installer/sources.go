@@ -26,7 +26,7 @@ type AppVersion struct {
 	Date       string `json:"date"`
 	Cached     bool   `json:"cached"`
 	Unverified bool   `json:"unverified"`
-	Test       bool   `json:"test"`     // "<number>_Test": listed, but never the one picked first
+	Test       bool   `json:"test"`     // still being tried in a car (markStates): listed, but never the one picked first
 	FileName   string `json:"fileName"` // folder name when saved: "taxi-meter-v1.7.2"
 	note       string // the "-<표시>" part of the file name ("공개용"), "" for a plain package
 	url        string
@@ -331,6 +331,7 @@ func versionsOf(a App, rels []Release, dev devListing, folder []devFile) []AppVe
 		}
 		kept = append(kept, v)
 	}
+	markStates(a, rels, kept)
 	out = onlyNewestTest(kept)
 	for i := range out {
 		if st, err := os.Stat(cachePath(out[i].cacheName)); err == nil && (out[i].size == 0 || st.Size() == out[i].size) {
@@ -350,8 +351,42 @@ func versionsOf(a App, rels []Release, dev devListing, folder []devFile) []AppVe
 	return out
 }
 
-// onlyNewestTest marks the test versions and drops the old ones: of the releases and the zips only the newest test version
-// stays, and only while it is newer than the newest finished version. Builds are marked and left alone.
+// markStates tells test versions from finished ones. 1.8.0: a version is a test version while its public release carries
+// GitHub's Pre-release mark; the name no longer says so ("_Test" names of before still count). A zip in a repository folder
+// has no mark of its own: it follows the public release of its version, and without one it is a test version if it is newer
+// than every finished release (not released yet), else it is left unmarked. Builds only follow the name: they are "미검증".
+func markStates(a App, rels []Release, vs []AppVersion) {
+	pre, final := map[string]bool{}, ""
+	for _, r := range rels {
+		v, ok := strings.CutPrefix(r.Tag, a.TagPrefix)
+		if !ok || r.Draft || verParts(v) == nil {
+			continue
+		}
+		pre[v] = r.Prerelease || isTest(v)
+		if !pre[v] && (final == "" || verLess(final, v)) {
+			final = v
+		}
+	}
+	for i := range vs {
+		v := &vs[i]
+		p, released := pre[v.Version]
+		switch {
+		case isTest(v.Version) || p:
+			v.Test = v.Source != "build" || isTest(v.Version)
+		case v.Source == "build":
+		case released:
+			v.Label = "정식 · " + v.Label
+		case len(rels) > 0: // an empty list: GitHub was never reached, nothing is known
+			v.Test = final == "" || verLess(final, v.Version)
+		}
+		if v.Test {
+			v.Label = "테스트 중 · " + v.Label
+		}
+	}
+}
+
+// onlyNewestTest drops the old test versions: of the releases and the zips only the newest test version stays, and only
+// while it is newer than the newest finished version. Builds are left alone.
 func onlyNewestTest(vs []AppVersion) []AppVersion {
 	final, test := "", ""
 	for _, v := range vs {
@@ -359,7 +394,7 @@ func onlyNewestTest(vs []AppVersion) []AppVersion {
 			continue
 		}
 		best := &final
-		if isTest(v.Version) {
+		if v.Test {
 			best = &test
 		}
 		if *best == "" || verLess(*best, v.Version) {
@@ -368,12 +403,8 @@ func onlyNewestTest(vs []AppVersion) []AppVersion {
 	}
 	out := vs[:0]
 	for _, v := range vs {
-		if isTest(v.Version) {
-			if v.Source != "build" && (v.Version != test || (final != "" && !verLess(final, test))) {
-				continue
-			}
-			v.Test = true
-			v.Label = "테스트 중 · " + v.Label
+		if v.Test && v.Source != "build" && (v.Version != test || (final != "" && !verLess(final, test))) {
+			continue
 		}
 		out = append(out, v)
 	}
