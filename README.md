@@ -8,7 +8,6 @@ BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
 | 택시 미터기 (TaxiMeter) | [`source/taxi-meter/`](source/taxi-meter/) | [v1.8.7](../../releases/tag/taxi-meter-v1.8.7) |
 | MHD+ Suite Refine (MhdMaps) | [`source/mhd-suite-refine/`](source/mhd-suite-refine/) | [v1.7.0](../../releases/tag/mhd-suite-refine-v1.7.0) |
 | HUD Advanced (CarPlay 길 안내·단속카메라·RPM 게이지 → HUD, **G30 전용**) | 배포본만 ([`releases/hud-advanced/`](releases/hud-advanced/)) | [v1.3.0](../../releases/tag/hud-advanced-v1.3.0) · 테스트 중: [v1.3.1](../../releases/tag/hud-advanced-v1.3.1) · [지도정보 2026-12-28](../../releases/tag/hud-map-v2026.12.28) |
-| CPA Refine (HUD Advanced의 이전 버전, 배포 끝) | [`source/cpa-refine/`](source/cpa-refine/) | 소스만 (v1.4.8) |
 | DDU (Driver Display Unit, 레이싱 대시 화면) | 배포본만 ([`releases/ddu/`](releases/ddu/)) | [v1.1.2](../../releases/tag/ddu-v1.1.2) |
 
 ## 설치는 Windows 인스톨러로
@@ -138,17 +137,7 @@ HUD 위젯은 처음에 모두 꺼져 있습니다. 메뉴의 "경로안내 HUD 
 ### 지도정보 (단속카메라·구간단속·동 이름)
 [지도정보 릴리즈](../../releases/tag/hud-map-v2026.12.28)에서 `HUD_Map_2026-12-28.zip`을 받아, 안의 `HUD_Map_2026-12-28` 폴더를 USB에 넣고 메뉴 Update & Logs > USB 업데이트 > **지도정보 업데이트**를 누릅니다. 앱을 먼저 설치하세요. 앱을 업데이트해도 지도정보는 남습니다. 자료의 출처와 조건(**비상업용**)은 그 릴리즈 안내에 있습니다.
 
-내려받기: [Releases](../../releases)의 `hud-advanced-v<버전>.zip`(같은 파일이 [`releases/hud-advanced/`](releases/hud-advanced/)에도 있음). 메뉴 설명은 zip 안의 `README_ko.txt`에 있습니다. 라이선스는 PolyForm Noncommercial 1.0.0이고(zip 안의 `LICENSE`, `NOTICE`) 판매할 수 없습니다.
-
-## CPA Refine (HUD Advanced의 이전 버전)
-배포를 끝냈습니다. 새로 설치할 때는 [HUD Advanced](#hud-advanced)를 쓰세요. 소스는 남겨 둡니다.
-
-> **BMW G30 전용** (NBTEvo_ID5_2403, 이더넷 KOMBI, 순정 HUD). 다른 차·다른 펌웨어에는 설치하지 마세요.
-
-CarPlay 내비의 길 안내(회전 그림, 거리, 도로명)를 순정 HUD에 보여 주는 CarPlayMenu 플러그인입니다. 목적지 없이 달릴 때도 CarPlay 안내음(카메라·방지턱)이 나오고, 경로 안내가 없을 때는 HUD에 지금 듣는 곡(커버·곡목·아티스트·진행 바)을 보여 줍니다(HUD 위젯, 메뉴에서 끌 수 있음). v1.4.1부터는 스포츠 모드에서 RPM 게이지와 시프트 라이트로 바뀝니다(메뉴에서 끄거나 항상 켤 수 있음, 레드존 4500~7000 선택).
-기반은 CPA_own v2.0(PirouetteFlip, 원본 st1ng nbtevo-carplay-advanced)이며, 라이선스는 PolyForm Noncommercial 1.0.0입니다([`LICENSE`](source/cpa-refine/LICENSE), [`NOTICE`](source/cpa-refine/NOTICE)). 판매 금지.
-
-소스와 빌드 방법: [`source/cpa-refine/`](source/cpa-refine/) (v1.4.8)
+내려받기: [Releases](../../releases)의 `hud-advanced-v<버전>.zip`(같은 파일이 [`releases/hud-advanced/`](releases/hud-advanced/)에도 있음). 메뉴 설명은 zip 안의 `README_ko.txt`에 있습니다. 라이선스는 PolyForm Noncommercial 1.0.0이고(zip 안의 `LICENSE`, `NOTICE`) 판매할 수 없습니다. 원작과 참고한 저장소는 [크레딧](#크레딧)에 있습니다.
 
 ## DDU (Driver Display Unit)
 ![DDU 화면](previews/ddu.png)
@@ -234,11 +223,66 @@ PC 시험만 했고 실제 차에서는 아직 확인하지 못했습니다. 정
 - 1.7.0에서 바뀐 것 (PC 시험만 했습니다): HUD Advanced 지도정보를 [다운로드] 탭에서 USB로 저장
 - 1.6.0에서 바뀐 것 (PC 시험만 했습니다): 테스트 중인 버전(`_Test`)이 정식판보다 새것이면 목록에 `테스트 중`으로 나옴
 - 1.5.0에서 바뀐 것 (PC 시험만 했습니다): [zip 파일로 설치…]가 설치 전에 앱과 버전을 보여 줌, 저장소 토큰이 있는 PC에서 목록에 없는 앱 설치·제거
-- CPA Refine 제거
+- HUD Advanced 제거
 - 백업된 앱 되살리기
 
 **알려진 문제 (아직 고치지 않음)**
 - USB에 백업할 때 파일 하나가 복사되지 않은 적이 있습니다(세 앱 가운데 하나, 원인은 아직 모름). 이때 이전 앱 폴더는 지워지지 않고 헤드유닛의 `PluginBackups`에 남습니다.
 
 ## 크레딧
-화면·통신 공통 코드 일부와 MHD+ Suite Refine은 [iDriveDeck](https://github.com/inotbarnacle/iDriveDeck)(MIT 라이선스)에서 가져왔습니다 → [`source/taxi-meter/LICENSE-iDriveDeck.txt`](source/taxi-meter/LICENSE-iDriveDeck.txt), [`source/mhd-suite-refine/LICENSE`](source/mhd-suite-refine/LICENSE)
+이 앱들은 아래 분들의 작업 위에서 만들었습니다. 감사합니다. 라이선스 전문과 파일별 출처는 각 zip과 소스 폴더의 `LICENSE`, `NOTICE`, `UPSTREAM.md`에 있습니다.
+
+### 원작 (코드를 가져와 고친 것)
+| 앱 | 원작 | 라이선스 |
+|---|---|---|
+| 택시 미터기 | [iDriveDeck](https://github.com/inotbarnacle/iDriveDeck) (ID6 Apps contributors): 화면·통신 공통 코드 일부 | MIT ([전문](source/taxi-meter/LICENSE-iDriveDeck.txt)) |
+| MHD+ Suite Refine | [iDriveDeck](https://github.com/inotbarnacle/iDriveDeck): MHD+ Suite(`MhdMaps`), Engine Fault Codes, 차에 명령을 보내는 프로그램 | MIT ([전문](source/mhd-suite-refine/LICENSE)) |
+| HUD Advanced | [nbtevo-carplay-advanced](https://github.com/st1ng/nbtevo-carplay-advanced) (st1ng) → [CPA_own v2.0](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb) (PirouetteFlip, G 시리즈 부분은 대구ll오사방) | PolyForm Noncommercial 1.0.0 ([전문](source/cpa-refine/LICENSE), [NOTICE](source/cpa-refine/NOTICE)) |
+| DDU | [iDriveDeck](https://github.com/inotbarnacle/iDriveDeck): 차와 통신하는 코드, 화면 표시 코드. 워커와 화면은 BoostDeck·ShiftDeck을 참고해 새로 작성 | MIT (zip 안의 `LICENSES/`) |
+
+HUD Advanced의 바탕이 된 이전 소스는 [`source/cpa-refine/`](source/cpa-refine/)에 있습니다. 인스톨러의 헤드유닛 재시작 파일(`libcpreboot.so`)도 이 소스에서 빌드한 것이고 같은 라이선스입니다.
+
+### 함께 쓴 코드와 자료
+| 저장소 | 쓴 곳 | 라이선스 |
+|---|---|---|
+| [NBT-AAD](https://github.com/Sq00ky/Supra-iDrive6-Android-Auto) (nanaisu) | HUD: 이더넷 계기판 통신, HUD 그림 전송. DDU: 화면 표시용 헤더 | PolyForm Noncommercial 1.0.0 |
+| [NEXTHUD](https://github.com/G30-ID6/NEXTHUD) (G30-ID6) | HUD: 그림 전송 코드, 위젯 동작 방식, RPM 막대 움직임. HUD·DDU: 헤드유닛에서 차량 값(CDS)을 받는 방법 | PolyForm Noncommercial 1.0.0 |
+| [NBT_NEXT_Custom](https://github.com/jisu6862-cyber/NBT_NEXT_Custom) (jisu6862-cyber) | HUD: 단속카메라·구간단속 자료와 그 형식, 도로에 맞는 카메라를 찾는 방법 | PolyForm Noncommercial 1.0.0 |
+| [stb](https://github.com/nothings/stb) (Sean Barrett) | HUD·DDU: 그림 파일 읽기(`stb_image.h`) | 퍼블릭 도메인 / MIT |
+| [Go crypto](https://github.com/golang/crypto), [Go sys](https://github.com/golang/sys) | 인스톨러: SSH 연결 | BSD 3-Clause |
+
+### 방법과 정보를 참고한 저장소
+코드를 그대로 넣지 않고 방법, 주소, 형식을 참고했습니다.
+
+**HUD Advanced**
+- [bmw-evo-id6-carplay-no-destination-voice](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-no-destination-voice) (PirouetteFlip, CC BY-NC-SA 4.0): 목적지 없이 달릴 때의 CarPlay 안내음(안심주행)
+- [NBT-AAD USB Tools](https://github.com/Yalozo/nbt-aad-usb-tools) (Yalozo, MIT): 설치 전 확인 항목
+- [WaylandAce/mib2q-carplay-rgi](https://github.com/WaylandAce/mib2q-carplay-rgi), [luka-dev/mib2q-carplay-rgi](https://github.com/luka-dev/mib2q-carplay-rgi): iPhone 길 안내 데이터의 형식
+- [BMW-iDrive6-CarPlay-HUD](https://github.com/ftojke/BMW-iDrive6-CarPlay-HUD) (ftojke): G30 계기판 통신
+- [IDriveConnectKit](https://github.com/BimmerGestalt/IDriveConnectKit) (BimmerGestalt, [hzercher 사본](https://github.com/hzercher/IDriveConnectKit)): 차량 값(CDS)의 이름
+
+**MHD+ Suite Refine**
+- [bmw-unified-db](https://github.com/gediz/bmw-unified-db) (gediz): 폴트코드 설명
+- [dds-owldrive-mg1](https://github.com/mygse/dds-owldrive-mg1) (DDS Performance, MIT): 헤드유닛이 요청을 거부했을 때의 처리
+
+**DDU**
+- [dds-owldrive-mg1](https://github.com/mygse/dds-owldrive-mg1) (DDS Performance, MIT): 엔진 값의 주소와 계산식
+- [m550-analyzer](https://github.com/strulock/m550-analyzer) (strulock, MIT): 엔진 토크, 타이어 값의 주소
+- [ediabasx-docs-sgbd](https://github.com/emdzej/ediabasx-docs-sgbd) (emdzej): 부스트 액추에이터 값의 주소
+- [B58 DME 주소 모음](https://thesecretingredient.neocities.org/bmw/dme/b58) (GitHub이 아닌 웹 페이지)
+
+**HUD Advanced의 원작이 밝힌 참고 저장소와 기여자**
+- [ghackt/Carplay-advanced-installer](https://github.com/ghackt/Carplay-advanced-installer), [bugfinderx/Carplay-advanced-installer](https://github.com/bugfinderx/Carplay-advanced-installer): 원작의 이후 버전과 수정
+- [MINI-Custom-App-Installer](https://github.com/shinjy0720/MINI-Custom-App-Installer) (shinjy0720, 서울ll뮈헴), [nbt-android-auto](https://github.com/JayJay3071/nbt-android-auto) (JayJay3071), [clusterhud-service](https://github.com/st1ng/clusterhud-service) (st1ng), [LIVI](https://github.com/f-io/LIVI) (f-io), [Mapbox Navigation SDK for iOS](https://github.com/mapbox/mapbox-navigation-ios) (Mapbox)
+- 네이버 카페 "BMW 코딩 배움터"의 대구ll오사방 님, 울산ll푸른산 님, 그리고 [FreZZZeR](https://github.com/FreZZZeR) 님
+
+### 개발 도구와 글꼴
+- [qnx65-armv7-toolchain](https://github.com/luka-dev/qnx65-armv7-toolchain) (luka-dev): QNX 6.5 빌드 환경
+- [IDEmu](https://github.com/herrbimmer/IDEmu) (herrbimmer): PC에서 화면 확인, MOST 신호 이름
+- [nbt-evo-toolkit](https://github.com/vandelayautollc/nbt-evo-toolkit) (vandelayautollc): 헤드유닛 오류 기록의 위치 등 문서
+- 글꼴(SIL Open Font License 1.1): [Barlow](https://github.com/jpt/barlow) (DDU), Noto Sans CJK KR (HUD·택시), Russo One (HUD)
+
+지도정보에 쓴 공공데이터의 출처는 [지도정보 릴리즈](../../releases/tag/hud-map-v2026.12.28) 안내에 있습니다.
+빠졌거나 틀린 출처가 있으면 [Issues](../../issues)로 알려 주세요.
+
+이 프로젝트는 BMW, Apple, MHD 및 위 저장소의 제작자와 제휴하거나 보증을 받은 것이 아닙니다. 상표는 각 소유자의 것입니다.
