@@ -7,7 +7,7 @@ BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
 |---|---|---|
 | 택시 미터기 (TaxiMeter) | [`source/taxi-meter/`](source/taxi-meter/) | [v1.8.7](../../releases/tag/taxi-meter-v1.8.7) |
 | MHD+ Suite Refine (MhdMaps) | [`source/mhd-suite-refine/`](source/mhd-suite-refine/) | [v1.7.0](../../releases/tag/mhd-suite-refine-v1.7.0) |
-| HUD Advanced (CarPlay 길 안내·단속카메라·RPM 게이지 → HUD, **G30 전용**) | 배포본만 ([`releases/hud-advanced/`](releases/hud-advanced/)) | [v1.2.8](../../releases/tag/hud-advanced-v1.2.8) · 테스트 중: [v1.3.0_Test](../../releases/tag/hud-advanced-v1.3.0_Test) · [지도정보 2026-12-28](../../releases/tag/hud-map-v2026.12.28) |
+| HUD Advanced (CarPlay 길 안내·단속카메라·RPM 게이지 → HUD, **G30 전용**) | 배포본만 ([`releases/hud-advanced/`](releases/hud-advanced/)) | [v1.3.0](../../releases/tag/hud-advanced-v1.3.0) · [지도정보 2026-12-28](../../releases/tag/hud-map-v2026.12.28) |
 | CPA Refine (HUD Advanced의 이전 버전, 되돌리기용) | [`source/cpa-refine/`](source/cpa-refine/) | [v1.4.8](../../releases/tag/cpa-refine-v1.4.8) |
 | DDU (Driver Display Unit, 레이싱 대시 화면) | 배포본만 ([`releases/ddu/`](releases/ddu/)) | [v1.1.2](../../releases/tag/ddu-v1.1.2) |
 
@@ -125,12 +125,12 @@ sh build_refine_docker.sh     # ARM 빌드(플러그인 + 워커 2개) → deplo
 
 - **길 안내**: CarPlay 내비의 안내를 순정 모양(OEM Style)이나 직접 그린 화면(Custom)으로 보여 줍니다.
 - **단속카메라, 구간단속**: 종류와 남은 거리, 구간 평균속도를 보여 줍니다. CarPlay 없이도 되고, 지도정보 파일을 따로 넣어야 합니다. 소리는 없습니다.
-- **RPM 게이지, 시프트 라이트**: 변속 레버가 S나 M일 때, 또는 항상.
+- **RPM 게이지, 시프트 라이트**: 변속 레버가 S나 M일 때, 스포츠 모드일 때, 또는 항상.
 - **정보 표시**: 날짜, 시각, 온도, 도착 시각, 부스트, 유온 등에서 네 개까지.
 - **곡 정보**: CarPlay 곡과 차의 라디오·USB·블루투스.
 - 목적지 없이 달릴 때의 CarPlay 안내음(안심주행)도 그대로 들어 있습니다.
 
-HUD 위젯은 처음에 모두 꺼져 있습니다. 메뉴의 HUD 위젯에서 켜세요. 순정 내비의 경로 안내는 끄고 쓰세요(화면이 겹칩니다).
+HUD 위젯은 처음에 모두 꺼져 있습니다. 메뉴의 "경로안내 HUD 설정"과 "일반주행 HUD 설정"에서 켜세요. 순정 내비의 경로 안내는 끄고 쓰세요(화면이 겹칩니다).
 
 
 **CPA Refine 1.4.8로 되돌리기**: [CPA Refine 1.4.8](../../releases/tag/cpa-refine-v1.4.8)의 zip을 받아 인스톨러의 [zip 파일로 설치…]로 넣거나, 그 폴더 하나만 USB에 두고 설치합니다.
@@ -189,14 +189,8 @@ v1.1.2에서 바뀐 점(1.0.5~1.1.1 시험판의 변경 포함):
 - **폴트코드 지우기가 되지 않습니다.** 실차(G30 540i)에서 [코드 지우기]를 누르면 DME가 지우기 명령을 모두 거부합니다(NRC 22). 엔진을 켰을 때도 껐을 때도 같았고, 원인은 확인 중입니다. 코드 읽기는 됩니다. **코드를 지울 때는 전용 진단기를 이용하세요.**
 - 폴트코드 설명은 340i에서 모은 영어 표라, 표에 없는 코드는 `Description unavailable`로 나옵니다.
 
-### HUD Advanced 1.3.0_Test (테스트 중)
-PC 시험만 했고 실제 차에서는 아직 확인하지 못했습니다. 안정판은 1.2.8입니다. 바뀐 것과 설치 방법은 [릴리즈 안내](../../releases/tag/hud-advanced-v1.3.0_Test)에 있습니다.
-
-**아직 테스트하지 못한 것**
-- 경로안내와 일반주행으로 나눈 메뉴와 설정 이어받기, Sports Drive Mode, 새 곡 화면과 게이지 위치, 아래 1.2.8의 "다음 버전에서 고칠 예정" 세 가지를 고친 것
-
-### HUD Advanced 1.2.8
-시험판 1.2.8_Test로 실차에서 주행했고 큰 문제는 없었습니다. 정식판은 버전 표시와 안내문만 다릅니다.
+### HUD Advanced 1.3.0
+시험판 1.3.0_Test를 실차에서 짧게 시험했고 이상이 없었습니다. 오래 주행한 기록은 아직 없습니다. 정식판은 버전 표시와 안내문만 다릅니다. 1.2.8에서 바뀐 것은 [릴리즈 안내](../../releases/tag/hud-advanced-v1.3.0)에 있습니다. 되돌리기는 [1.2.8](../../releases/tag/hud-advanced-v1.2.8)입니다.
 
 **아직 확인 기록이 없는 것**
 - 구간단속 화면, 부스트(BST) 표시
@@ -205,9 +199,8 @@ PC 시험만 했고 실제 차에서는 아직 확인하지 못했습니다. 안
 - G30 540i가 아닌 차
 
 **알려진 문제 (다음 버전에서 고칠 예정)**
-- 정보 표시 줄에서 Rail처럼 자릿수가 바뀌는 값이 있으면, 그때마다 줄의 다른 값도 조금씩 움직입니다.
-- 앨범 커버 옆 아티스트 이름의 끝 글자가 HUD 오른쪽 아래 구석에서 흐려져 안 보일 수 있습니다.
-- 회전 바로 앞에서 안내를 받으면 거리 막대가 꽉 차지 않고 빈 채로 시작합니다.
+- Custom 길 안내의 회전 거리가 10 m 단위로 반올림되어, 회전 바로 앞에서는 실제와 몇 m 다를 수 있습니다.
+- Custom 길 안내 중 레버가 M이면 주행 모드와 상관없이 큰 RPM 게이지가 길 안내를 덮습니다. 싫으면 경로안내 쪽 Gear M/S Mode를 끄세요.
 
 **알려진 문제 (고칠 방법을 아직 모름)**
 - 카카오내비로 안내받는 중에 시동을 껐다 켜면, CarPlay가 다시 연결된 뒤 경로가 나오지 않을 수 있습니다. 목적지를 다시 설정하세요.
