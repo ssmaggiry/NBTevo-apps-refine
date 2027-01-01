@@ -7,7 +7,7 @@ BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
 |---|---|---|
 | 택시 미터기 (TaxiMeter) | [`source/taxi-meter/`](source/taxi-meter/) | [v1.8.7](../../releases/tag/taxi-meter-v1.8.7) · 테스트 중: [v1.9.0](../../releases/tag/taxi-meter-v1.9.0) |
 | MHD+ Suite Refine (MhdMaps) | [`source/mhd-suite-refine/`](source/mhd-suite-refine/) | [v1.7.0](../../releases/tag/mhd-suite-refine-v1.7.0) |
-| HUD Advanced (CarPlay 길 안내·단속카메라·RPM 게이지 → HUD, **G30 전용**) | 배포본만 ([`releases/hud-advanced/`](releases/hud-advanced/)) | [v1.3.0](../../releases/tag/hud-advanced-v1.3.0) · 테스트 중: [v1.3.2](../../releases/tag/hud-advanced-v1.3.2) · [지도정보 2026-12-28](../../releases/tag/hud-map-v2026.12.28) |
+| HUD Advanced (CarPlay 길 안내·단속카메라·RPM 게이지 → HUD, **G30 전용**) | 배포본만 ([`releases/hud-advanced/`](releases/hud-advanced/)) | [v1.3.3](../../releases/tag/hud-advanced-v1.3.3) · [지도정보 2026-12-28](../../releases/tag/hud-map-v2026.12.28) |
 | DDU (Driver Display Unit, 레이싱 대시 화면) | 배포본만 ([`releases/ddu/`](releases/ddu/)) | [v1.1.2](../../releases/tag/ddu-v1.1.2) |
 
 ## 설치는 Windows 인스톨러로
@@ -189,25 +189,22 @@ PC 시험만 했고 실제 차에서는 아직 확인하지 못했습니다. 정
 - **폴트코드 지우기가 되지 않습니다.** 실차(G30 540i)에서 [코드 지우기]를 누르면 DME가 지우기 명령을 모두 거부합니다(NRC 22). 엔진을 켰을 때도 껐을 때도 같았고, 원인은 확인 중입니다. 코드 읽기는 됩니다. **코드를 지울 때는 전용 진단기를 이용하세요.**
 - 폴트코드 설명은 340i에서 모은 영어 표라, 표에 없는 코드는 `Description unavailable`로 나옵니다.
 
-### HUD Advanced 1.3.2 (테스트 중)
-PC 시험만 했고 실제 차에서는 아직 확인하지 못했습니다. 정식판은 1.3.0입니다. 바뀐 것과 설치 방법은 [릴리즈 안내](../../releases/tag/hud-advanced-v1.3.2)에 있습니다.
-
-**아직 테스트하지 못한 것**
-- 회전 거리를 iPhone 숫자 그대로 보여 주는 것, 길 안내 중 RPM 게이지의 새 규칙, 이동식 단속카메라, Live Data 켜고 끄기
-- "경로안내" 켜고 끄기, 항상 켜지는 단속카메라, 고를 수 없는 메뉴 줄이 회색으로 보이는 것
-
-### HUD Advanced 1.3.0
-시험판 1.3.0_Test를 실차에서 짧게 시험했고 이상이 없었습니다. 오래 주행한 기록은 아직 없습니다. 정식판은 버전 표시와 안내문만 다릅니다. 1.2.8에서 바뀐 것은 [릴리즈 안내](../../releases/tag/hud-advanced-v1.3.0)에 있습니다. 되돌리기는 [1.2.8](../../releases/tag/hud-advanced-v1.2.8)입니다.
+### HUD Advanced 1.3.3
+시험판 1.3.2를 차에 설치해 썼고, 거기서 나온 문제 하나를 고친 판입니다. 오래 주행한 기록은 아직 없습니다. 바뀐 것과 설치 방법은 [릴리즈 안내](../../releases/tag/hud-advanced-v1.3.3)에 있습니다. 되돌리기는 [1.3.0](../../releases/tag/hud-advanced-v1.3.0)입니다.
 
 **아직 확인 기록이 없는 것**
+- 1.3.3에서 고친 것 (PC 시험만 했습니다): 지금 고를 수 없는 메뉴 줄(경로안내를 껐을 때의 OEM Style과 Custom, Live Data를 네 개 골랐을 때의 나머지)이 비활성화되어 보이는지
+- 이동식 단속카메라, 회전 거리를 iPhone 숫자 그대로 보여 주는 것, 길 안내 중 RPM 게이지의 새 규칙
 - 구간단속 화면, 부스트(BST) 표시
 - 차선이 7개 이상인 길
 - MHD Map Logging Mode를 켠 동안의 HUD 화면, 메뉴의 "이전 버전으로 되돌리기"
 - G30 540i가 아닌 차
 
 **알려진 문제 (다음 버전에서 고칠 예정)**
-- Custom 길 안내의 회전 거리가 10 m 단위로 반올림되어, 회전 바로 앞에서는 실제와 몇 m 다를 수 있습니다.
-- Custom 길 안내 중 레버가 M이면 주행 모드와 상관없이 큰 RPM 게이지가 길 안내를 덮습니다. 싫으면 경로안내 쪽 Gear M/S Mode를 끄세요.
+- 메뉴 맨 아래 버전 줄의 끝 글자가 잘립니다.
+
+**알려진 문제 (원인을 아직 모름)**
+- 경로안내를 하는데 HUD에 곡 정보만 나온 적이 있습니다(1.3.1).
 
 **알려진 문제 (고칠 방법을 아직 모름)**
 - 카카오내비로 안내받는 중에 시동을 껐다 켜면, CarPlay가 다시 연결된 뒤 경로가 나오지 않을 수 있습니다. 목적지를 다시 설정하세요.
