@@ -102,7 +102,7 @@ def hslice(im, new_w, cap, col):
     return out
 
 
-DISCOUNT = (255, 150, 175, 255)          # v1.9.0: 특별할인, the button's word and its part of the text line
+DISCOUNT = (255, 150, 175, 255)          # v1.9.0: 할인, the button's word and its part of the text line
 
 
 def recolour(im, hue):
@@ -233,7 +233,7 @@ def wide(h, comps, zin, shift, need):
     place("BG", PANEL[0], PANEL[1], pw, ph)
 
     # surcharge buttons: frame stretched to the new width, word redrawn
-    words = {"LATE": "심야", "OUT": "시외", "SPORT": "sports", "DISCOUNT": "특별할인"}
+    words = {"LATE": "심야", "OUT": "시외", "SPORT": "sports", "DISCOUNT": "할인"}
     for key, word in words.items():
         _, _, x, y, w, hh = by["BTN_" + key]
         bw, bh = round(w * KX), sz(hh)
@@ -251,6 +251,10 @@ def wide(h, comps, zin, shift, need):
                 parts = [(word, col, 1)]
             frame.alpha_composite(text_image(bw, bh, parts, TEXT_PX, "center", italic=(key == "SPORT")))
             images[ids[f"TAXI_IMG_BTN_{key}_{state}"]] = frame
+            if key == "DISCOUNT" and state == "OFF":           # v1.9.1: it does nothing during a ride
+                dim = frame.copy()
+                dim.putalpha(frame.getchannel("A").point(lambda v: round(v * .42)))
+                images[ids["TAXI_IMG_BTN_DISCOUNT_DIM"]] = dim
         place("BTN_" + key, X(x), Y(y), bw, bh)
 
     # pictures at one scale
@@ -330,7 +334,7 @@ def wide(h, comps, zin, shift, need):
                     t, c = "할증 없음 (서울•경기 기본 요율 1.00x)", normal_none
                 texts[ids["TAXI_IMG_SURCH_SPORT" if sport else "TAXI_IMG_SURCH_NORMAL"] + tier * 2 + o] = [(t, c, 1)]
                 texts[ids["TAXI_IMG_SURCH_DISC_SPORT" if sport else "TAXI_IMG_SURCH_DISC_NORMAL"] + tier * 2 + o] = \
-                    ([(" · ".join(tags) + " · ", c, 1)] if tags else []) + [("특별할인 -50%", DISCOUNT, 1)]
+                    ([(" · ".join(tags) + " · ", c, 1)] if tags else []) + [("할인 -50%", DISCOUNT, 1)]
     sw = max(text_size(parts, TEXT_PX) for parts in texts.values()) + 10
     for i, parts in texts.items():
         images[i] = text_image(sw, 30, parts, TEXT_PX, "right")

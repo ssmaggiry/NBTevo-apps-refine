@@ -8,16 +8,18 @@ extern "C" {
 #endif
 
 /* raAction ids sent by the on-screen buttons (see TaxiMeter.xml). v1.8.0: the reset button (67) next to the ride
- * button; v1.9.0: 특별할인 (41) where 야간 was, 리셋 후 시작. */
+ * button; v1.9.0: 할인 (41) where 야간 was, 리셋 후 시작. */
 enum { TAXI_ACT_DISCOUNT = 41, TAXI_ACT_LATE = 42, TAXI_ACT_OUT = 43, TAXI_ACT_SPORT = 44, TAXI_ACT_RIDE = 45,
        TAXI_ACT_RESET = 67 };
 
-/* Settings page (OPTIONS > 설정): hmiAction 46 opens state 101; its checkboxes raise 47, 48 and 49.
+/* Settings page (OPTIONS > 설정): hmiAction 46 opens state 101; its checkboxes raise 48 and 49 (v1.9.1: 47 and 69,
+ * the drive mode link and the automatic surcharges, are gone: both are always on).
  * Checkboxes follow CarPlay Advanced's menu (raAction + raBoolModel, the plugin sets the tick itself). */
-enum { TAXI_ACT_SETTINGS = 46, TAXI_ACT_SPORT_LINK = 47, TAXI_ACT_COPY_LOGS = 48, TAXI_ACT_UPDATE = 49, TAXI_ACT_AUTO = 69,   /* 69: v1.9.0 할증 자동 */
+enum { TAXI_ACT_SETTINGS = 46, TAXI_ACT_COPY_LOGS = 48, TAXI_ACT_UPDATE = 49,
        TAXI_STATE_SETTINGS = 101,
        TAXI_ACT_NOTICE = 68, TAXI_STATE_NOTICE = 111 };   /* v1.8.1: 유상 운송 금지 안내, a page with one picture */
-enum { TAXI_BOOL_SPORT_LINK = 91, TAXI_BOOL_COPY_LOGS = 92, TAXI_TEXT_STATUS = 93, TAXI_BOOL_UPDATE = 94, TAXI_BOOL_AUTO = 113,
+enum { TAXI_TEXT_BLANK = 91,       /* v1.9.1: an empty row under the message line */
+       TAXI_BOOL_COPY_LOGS = 92, TAXI_TEXT_STATUS = 93, TAXI_BOOL_UPDATE = 94,
        TAXI_TEXT_VERSION = 99,     /* the last line of the settings page */
        TAXI_MODEL_NOTICE = 111 };  /* the picture of the notice page (v1.8.1; 110 was the hint line, gone) */
 
@@ -46,6 +48,7 @@ enum {
     TAXI_IMG_BTN_LATE_OFF = TAXI_IMG_BASE + 12, TAXI_IMG_BTN_LATE_ON = TAXI_IMG_BASE + 13,
     TAXI_IMG_BTN_OUT_OFF = TAXI_IMG_BASE + 14, TAXI_IMG_BTN_OUT_ON = TAXI_IMG_BASE + 15,
     TAXI_IMG_BTN_SPORT_OFF = TAXI_IMG_BASE + 16, TAXI_IMG_BTN_SPORT_ON = TAXI_IMG_BASE + 17,
+    TAXI_IMG_BTN_DISCOUNT_DIM = TAXI_IMG_BASE + 18,   /* v1.9.1: during a ride; drawn by the layout tool */
     TAXI_IMG_BTN_RIDE_STOP = TAXI_IMG_BASE + 20, TAXI_IMG_BTN_RIDE_START = TAXI_IMG_BASE + 21,
     TAXI_IMG_BTN_RESET = TAXI_IMG_BASE + 22, TAXI_IMG_BTN_RESET_DIM = TAXI_IMG_BASE + 23,   /* v1.8.0: drawn by the layout tool, not in the art */
     TAXI_IMG_LBL_WON_NORMAL = TAXI_IMG_BASE + 30, TAXI_IMG_LBL_WON_SPORT = TAXI_IMG_BASE + 31,
@@ -59,7 +62,7 @@ enum {
     TAXI_IMG_FX = TAXI_IMG_BASE + 420,                                                         /* +0..TAXI_FX_STAGES-1 */
     TAXI_IMG_FXREST = TAXI_IMG_BASE + 430,                                                     /* same transformation, lying down (ride ended) */
     TAXI_IMG_SURCH_NORMAL = TAXI_IMG_BASE + 500, TAXI_IMG_SURCH_SPORT = TAXI_IMG_BASE + 510,   /* +0..5: tier*2 + out, tier 0 none / 1 late 20 % / 2 late 40 % */
-    TAXI_IMG_SURCH_DISC_NORMAL = TAXI_IMG_BASE + 590, TAXI_IMG_SURCH_DISC_SPORT = TAXI_IMG_BASE + 600,   /* v1.9.0: the same with 특별할인 */
+    TAXI_IMG_SURCH_DISC_NORMAL = TAXI_IMG_BASE + 590, TAXI_IMG_SURCH_DISC_SPORT = TAXI_IMG_BASE + 600,   /* v1.9.0: the same with 할인 */
     TAXI_IMG_NEXTLBL_NORMAL = TAXI_IMG_BASE + 520, TAXI_IMG_NEXTLBL_SPORT = TAXI_IMG_BASE + 522, /* +0 base distance, +1 blank (the "next 100 won" readout was dropped) */
     TAXI_IMG_NEXTDIG_NORMAL = TAXI_IMG_BASE + 530, TAXI_IMG_NEXTDIG_SPORT = TAXI_IMG_BASE + 545, /* +0..9, +10 blank */
     TAXI_IMG_NEXTUNIT_NORMAL = TAXI_IMG_BASE + 560, TAXI_IMG_NEXTUNIT_SPORT = TAXI_IMG_BASE + 561,
@@ -83,12 +86,12 @@ enum {
 #define TAXI_READOUT_STEP_M 10      /* the "next ... m" readout counts in 10 m steps (rounded up) */
 #define TAXI_READOUT_PERIOD_S 0.25  /* and is redrawn at most 4 times a second */
 
-#define TAXI_DISCOUNT_STEP_WON 1000 /* 특별할인: half the fare, nothing under 1,000 won (the owner, 2027-01-01) */
+#define TAXI_DISCOUNT_STEP_WON 1000 /* 할인: half the fare, nothing under 1,000 won (the owner, 2027-01-01) */
 
 typedef struct {
     int running, late, out, sport;
     int late_pct;           /* v1.9.0: 심야 is 20 or 40 %, by the clock (taxi_late_pct) */
-    int discount;           /* v1.9.0: 특별할인: only what is shown, fare_won stays the full fare */
+    int discount;           /* v1.9.0: 할인: only what is shown, fare_won stays the full fare; v1.9.1: never while running */
     int home;               /* v1.9.0: the city the ride began in (taxi_city_at), 0 not known */
     int fare_won;
     double dist_m, drive_s, low_s;
@@ -181,12 +184,13 @@ const char *taxi_mode_name(int mode);
 void taxi_init(taxi_meter *m);
 void taxi_reset_ride(taxi_meter *m);
 /* 1 if the id is one of the screen buttons (41..45, 67). v1.8.0: 운행 시작 continues the fare on screen (it no longer
- * starts from 4,800 won). v1.9.0: 리셋 후 시작 sets the base fare again and starts; only while the ride is ended. */
+ * starts from 4,800 won). v1.9.0: 리셋 후 시작 sets the base fare again and starts; only while the ride is ended.
+ * v1.9.1: 할인 settles an ended ride: nothing happens during a ride, and both ways of starting take it off. */
 int taxi_action(taxi_meter *m, unsigned action_id);
 void taxi_set_sport(taxi_meter *m, int on);
 int taxi_shown_fare(const taxi_meter *m);
 
-/* v1.9.0 할증 자동. 심야 by Seoul's tariff: 22-23 and 02-04 h 20 %, 23-02 h 40 %, else 0. */
+/* v1.9.0: the automatic surcharges. 심야 by Seoul's tariff: 22-23 and 02-04 h 20 %, 23-02 h 40 %, else 0. */
 int taxi_late_pct(int hour);
 #define TAXI_CITY_HOLD_S 10.0        /* over the border this long before 시외 changes: no flicker along it */
 typedef struct {
@@ -227,7 +231,7 @@ void taxi_session_init(taxi_session *s);                  /* opens with the ride
 enum { TAXI_RIDE_TEXT_MAX = 256 };
 int taxi_ride_format(const taxi_meter *m, char *buf, unsigned size);   /* length, or -1 if it does not fit */
 int taxi_ride_parse(taxi_meter *m, const char *text);                  /* 1 restored; 0 unreadable, m untouched */
-/* v1.8.3: with the drive mode linked, sports+ is not taken over from the last drive: the car may have started in
+/* v1.8.3: sports+ is not taken over from the last drive: the car may have started in
  * another mode, and the unicorn stood there until the first mode came in and turned it into the horse. No effect plays. */
 void taxi_ride_forget_sport(taxi_meter *m);
 /* While a ride runs: whether it should be saved now. TAXI_SAVE_STOP when the car comes to a stop (speed 0 after

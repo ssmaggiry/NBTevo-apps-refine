@@ -72,7 +72,7 @@ class TaxiResourcesTest(unittest.TestCase):
         h = header_values()
         screen = {h[k] for k in ("TAXI_ACT_DISCOUNT", "TAXI_ACT_LATE", "TAXI_ACT_OUT", "TAXI_ACT_SPORT", "TAXI_ACT_RIDE",
                                  "TAXI_ACT_RESET")}
-        settings = {h["TAXI_ACT_SPORT_LINK"], h["TAXI_ACT_AUTO"], h["TAXI_ACT_COPY_LOGS"], h["TAXI_ACT_UPDATE"]}
+        settings = {h["TAXI_ACT_COPY_LOGS"], h["TAXI_ACT_UPDATE"]}
         declared = {int(a.get("id")) for a in self.xml.iter("raAction")}
         pressed = {int(b.get("action")) for b in self.screen_buttons()}
         ticked = {int(c.get("action")) for c in self.xml.iter("checkbox")}
@@ -94,15 +94,16 @@ class TaxiResourcesTest(unittest.TestCase):
         self.assertEqual(len(page), 1)
         self.assertEqual(page[0].get("parentId"), "100")
         bools = {int(m.get("id")) for m in self.xml.iter("raBoolModel")}
-        self.assertEqual(bools, {h["TAXI_BOOL_SPORT_LINK"], h["TAXI_BOOL_COPY_LOGS"], h["TAXI_BOOL_UPDATE"], h["TAXI_BOOL_AUTO"]})
+        self.assertEqual(bools, {h["TAXI_BOOL_COPY_LOGS"], h["TAXI_BOOL_UPDATE"]})
         for c in page[0].iter("checkbox"):
             self.assertIn(int(c.get("model")), bools)
         texts = {int(m.get("id")) for m in self.xml.iter("raDataModel")}
-        self.assertEqual(texts, {h["TAXI_TEXT_STATUS"], h["TAXI_TEXT_VERSION"]})
-        # v1.8.1: a page shows six rows; the owner's order: the checkboxes (v1.9.0: a fourth, so the version is a row further down), the message line (empty at rest), notice, version
+        self.assertEqual(texts, {h["TAXI_TEXT_STATUS"], h["TAXI_TEXT_BLANK"], h["TAXI_TEXT_VERSION"]})
+        # v1.8.1: a page shows six rows; the owner's order: the checkboxes, the message line (empty at rest),
+        # v1.9.1 an empty row, notice, version: the version is the last row of the first screen
         rows = [(c.tag, int(c.get("model") or c.get("action"))) for c in page[0].find("components")]
-        self.assertEqual(rows, [("checkbox", h["TAXI_BOOL_SPORT_LINK"]), ("checkbox", h["TAXI_BOOL_AUTO"]), ("checkbox", h["TAXI_BOOL_COPY_LOGS"]),
-                                ("checkbox", h["TAXI_BOOL_UPDATE"]), ("label", h["TAXI_TEXT_STATUS"]),
+        self.assertEqual(rows, [("checkbox", h["TAXI_BOOL_COPY_LOGS"]),
+                                ("checkbox", h["TAXI_BOOL_UPDATE"]), ("label", h["TAXI_TEXT_STATUS"]), ("label", h["TAXI_TEXT_BLANK"]),
                                 ("button", h["TAXI_ACT_NOTICE"]), ("label", h["TAXI_TEXT_VERSION"])])
         ids = [int(c.get("id")) for c in self.xml.iter() if c.get("id") and c.tag in ("image", "button", "checkbox", "label")]
         self.assertEqual(len(ids), len(set(ids)), "component ids must be unique")
@@ -123,7 +124,7 @@ class TaxiResourcesTest(unittest.TestCase):
     def test_messages_fit_the_settings_line(self):
         # about 36 characters fit; %s: a version such as 10.10.10, %d: up to two digits
         src = read("src", "plugins", "taxi_deck.cpp")
-        texts = re.findall(r'(?:status\(|snprintf\(text, sizeof text, )"([^"]*)"', src[src.index("bool onSportLink"):src.index("public:")])
+        texts = re.findall(r'(?:status\(|snprintf\(text, sizeof text, )"([^"]*)"', src[src.index("bool onUpdate"):src.index("public:")])
         self.assertGreater(len(texts), 12)
         for t in texts:
             if not t.startswith(("TaxiMeter v", "%s (")):
@@ -138,6 +139,9 @@ class TaxiResourcesTest(unittest.TestCase):
         under = {"TAXI_ACT_DISCOUNT": "TAXI_MODEL_BTN_DISCOUNT", "TAXI_ACT_LATE": "TAXI_MODEL_BTN_LATE", "TAXI_ACT_OUT": "TAXI_MODEL_BTN_OUT",
                  "TAXI_ACT_SPORT": "TAXI_MODEL_BTN_SPORT", "TAXI_ACT_RIDE": "TAXI_MODEL_BTN_RIDE",
                  "TAXI_ACT_RESET": "TAXI_MODEL_BTN_RESET"}
+        row = sorted((pictures[h["TAXI_MODEL_BTN_" + n]][0], n) for n in ("LATE", "OUT", "DISCOUNT", "SPORT"))
+        self.assertEqual([n for _, n in row], ["LATE", "OUT", "DISCOUNT", "SPORT"])       # the owner, 2027-01-01
+        self.assertEqual([int(b.get("action")) for b in self.screen_buttons()][:4], [h["TAXI_ACT_" + n] for _, n in row])
         for button in self.screen_buttons():
             action = int(button.get("action"))
             name = next(n for n in under if h[n] == action)

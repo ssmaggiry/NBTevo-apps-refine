@@ -59,13 +59,13 @@ void taxi_set_sport(taxi_meter *m, int on) {
 
 int taxi_action(taxi_meter *m, unsigned id) {
     switch (id) {
-    case TAXI_ACT_DISCOUNT: m->discount = !m->discount; return 1;
+    case TAXI_ACT_DISCOUNT: if (!m->running) m->discount = !m->discount; return 1;
     case TAXI_ACT_LATE:  m->late = !m->late; return 1;
     case TAXI_ACT_OUT:   m->out = !m->out; return 1;
     case TAXI_ACT_SPORT: taxi_set_sport(m, !m->sport); return 1;
     case TAXI_ACT_RIDE:
         if (m->running) { m->running = 0; m->frame_index = 0; m->frame_accum_s = 0.0; }
-        else m->running = 1;             /* v1.8.0: continues the fare on screen; 리셋 후 시작 starts over */
+        else { m->running = 1; m->discount = 0; }   /* v1.8.0: continues the (full) fare; 리셋 후 시작 starts over */
         return 1;
     case TAXI_ACT_RESET:
         if (!m->running) { taxi_reset_ride(m); m->running = 1; }   /* ignored during a ride (drawn dimmed then) */
@@ -225,7 +225,7 @@ void taxi_snapshot_build(const taxi_meter *m, taxi_snapshot *s) {
     unsigned *img = s->image;
 
     img[0] = sp ? TAXI_IMG_BG_SPORT : TAXI_IMG_BG_NORMAL;
-    img[1] = m->discount ? TAXI_IMG_BTN_DISCOUNT_ON : TAXI_IMG_BTN_DISCOUNT_OFF;
+    img[1] = m->running ? TAXI_IMG_BTN_DISCOUNT_DIM : m->discount ? TAXI_IMG_BTN_DISCOUNT_ON : TAXI_IMG_BTN_DISCOUNT_OFF;
     img[2] = m->late ? TAXI_IMG_BTN_LATE_ON : TAXI_IMG_BTN_LATE_OFF;
     img[3] = m->out ? TAXI_IMG_BTN_OUT_ON : TAXI_IMG_BTN_OUT_OFF;
     img[4] = sp ? TAXI_IMG_BTN_SPORT_ON : TAXI_IMG_BTN_SPORT_OFF;
