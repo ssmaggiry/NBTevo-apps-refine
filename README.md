@@ -8,7 +8,7 @@ BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
 | 택시 미터기 (TaxiMeter) | [`source/taxi-meter/`](source/taxi-meter/) | [v1.8.7](../../releases/tag/taxi-meter-v1.8.7) · 테스트 중: [v1.9.1](../../releases/tag/taxi-meter-v1.9.1) |
 | MHD+ Suite Refine (MhdMaps) | [`source/mhd-suite-refine/`](source/mhd-suite-refine/) | [v1.7.0](../../releases/tag/mhd-suite-refine-v1.7.0) |
 | HUD Advanced (CarPlay 길 안내·단속카메라·RPM 게이지 → HUD, **G30 전용**) | 배포본만 ([`releases/hud-advanced/`](releases/hud-advanced/)) | [v1.3.3](../../releases/tag/hud-advanced-v1.3.3) · [지도정보 2026-12-28](../../releases/tag/hud-map-v2026.12.28) |
-| DDU (Driver Display Unit, 레이싱 대시 화면) | 배포본만 ([`releases/ddu/`](releases/ddu/)) | [v1.1.2](../../releases/tag/ddu-v1.1.2) |
+| DDU (Driver Display Unit, 레이싱 대시 화면) | 배포본만 ([`releases/ddu/`](releases/ddu/)) | [v1.1.2](../../releases/tag/ddu-v1.1.2) · 테스트 중: [v1.1.3](../../releases/tag/ddu-v1.1.3) |
 
 ## 설치는 Windows 인스톨러로
 [Releases](../../releases/tag/installer-v1.8.3)의 **`NBTevo-Installer-v1.8.3.zip`** 을 받아 압축을 풀고 `NBTevo-Installer.exe`를 실행하면, 이 파일 하나로 앱 설치·업데이트·제거·헤드유닛 재시작, 원하는 버전을 PC·USB에 저장(USB 업데이트용)까지 할 수 있습니다.
@@ -157,6 +157,9 @@ HUD 위젯은 처음에 모두 꺼져 있습니다. 메뉴의 "경로안내 HUD 
 - **안전 모드**: 시동 뒤나 화면을 연 뒤 1분 안에 헤드유닛이 다시 시작되는 일이 두 번 이어지면 전체 화면을 켜지 않습니다.
 - 메뉴에서 USB 업데이트, 로그 복사(USB의 `logs/DDU Log`), 이전 버전으로 되돌리기를 할 수 있습니다.
 
+v1.1.3(테스트 중)에서 바뀐 점:
+- HUD Advanced나 MHD+ Suite Refine이 없으면 설정의 "HUD와 동기화", "MHD Suite 동기화" 줄이 흐리게 나오도록 고쳤습니다.
+
 v1.1.2에서 바뀐 점(1.0.5~1.1.1 시험판의 변경 포함):
 - 변속 레버 위치(P R N D S M)를 기어 숫자 옆에 작게 보여 줍니다. 큰 숫자는 1~8단만 나옵니다.
 - 타이어 온도 색은 25도 미만 파랑, 80도까지 초록, 넘으면 주황입니다. 공기압 숫자는 1.8 bar 미만이면 노랑, 3.2 bar 초과면 빨강입니다.
@@ -211,6 +214,12 @@ PC 시험만 했고 이 버전은 실제 차에서 아직 확인하지 못했습
 - 카카오내비로 안내받는 중에 시동을 껐다 켜면, CarPlay가 다시 연결된 뒤 경로가 나오지 않을 수 있습니다. 목적지를 다시 설정하세요.
 - 카카오내비의 회전교차로는 그림만 나오고 나가는 방향은 표시되지 않습니다(카카오내비가 출구 각도를 보내지 않음).
 
+
+### DDU 1.1.3 (테스트 중)
+PC 시험만 했고 이 버전은 실제 차에서 아직 확인하지 못했습니다. 정식판은 1.1.2입니다. 바뀐 것은 [릴리즈 안내](../../releases/tag/ddu-v1.1.3)에 있습니다.
+
+**아직 테스트하지 못한 것**
+- 다른 앱이 없을 때 동기화 줄이 차에서 흐리게 나오는지
 
 ### DDU 1.1.2
 시험판 1.0.6_Test로 주행했고, 1.1.1_Test를 주차 상태에서 썼습니다. 비정상 종료는 없었습니다.
