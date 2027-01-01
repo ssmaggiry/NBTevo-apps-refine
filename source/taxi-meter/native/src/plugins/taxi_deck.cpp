@@ -4,14 +4,16 @@
 // diagnostic link until then is gone (git history, 1.8.5_Test), nothing is asked of the car any more. The six buttons (late
 // night / out of city / sports+ / discount / ride / reset and start) are selectable screen buttons that raise raActions 41..45 and 67. All
 // fare logic lives in taxi_meter.c, which has host tests.
-// OPTIONS > 설정 (state 101): "드라이브 모드 연동" (v1.8.5: the drive mode from the HMI itself, driving.mode35up of its
-// Car Data Service, see cdsSubscribe; v1.7.0 asked MOST for it; the SPORT family switches sports+ on, other modes off, see applySportLink; while linked the sports+ button
-// only marks the log, see markTap), "로그를 USB에 복사" (taxi_log.c: the last 3 starts' logs) and
+// The drive mode (v1.8.5: from the HMI itself, driving.mode35up of its Car Data Service, see cdsSubscribe): the SPORT family
+// switches sports+ on, other modes off, see applySportLink; while the car gives it the sports+ button only marks the log, see
+// markTap. v1.9.1: always, no checkbox any more.
+// OPTIONS > 설정 (state 101): "로그를 USB에 복사" (taxi_log.c: the last 3 starts' logs) and
 // "USB에서 업데이트 설치" (taxi_update.c, on a thread of its own; the user restarts iDrive afterwards).
 // "유상 운송 금지 안내" (v1.8.1) opens state 111, one picture; the HMI does that by itself (hmiAction 68).
 // v1.8.0: the ride is kept in TAXI_DATA_DIR/ride (saveRide) and comes back, ended, at the next start; 운행 시작 goes on
 // from it and the 리셋 후 시작 button (raAction 67, only while the ride is ended; v1.9.0: it starts, too) starts over at 4,800 won.
-// v1.9.0 "할증 자동" (on unless unticked): 심야 by the clock, 시외 by the city the car is in (navigation.GPSPosition of the
+// v1.9.1: 할인 (raAction 41) settles an ended ride: ignored while one runs, taken off by both start buttons.
+// v1.9.0, always on since v1.9.1: 심야 by the clock, 시외 by the city the car is in (navigation.GPSPosition of the
 // CDS and the map in taxi_city.c) against the one the ride began in. See taxi_auto_step. No position is ever logged.
 #include "plugin_factory.h"
 #include "taxi_meter.h"
@@ -34,8 +36,6 @@ const char kPluginDirRo[] = "/opt/hmi/ID5/data/ro/Plugins/TaxiMeter";
 #define TAXI_VERSION "?"
 #endif
 static const char kReleaseLabel[] = "_build by burrow";   // after the version on the settings page
-const char kPrefSportLink[] = "sport_link";
-const char kPrefAutoOff[] = "surcharge_auto_off";           // v1.9.0: there only when 할증 자동 is unticked
 const time_t kClockSet = 1767225600;                         // 2026-01-01: an earlier clock has not been set yet
 const char kRideFile[] = "ride";                              // v1.8.0: the saved ride (taxi_ride_format)
 const uint64_t kStatusHoldMs = 10000;                        // a message on the settings page stays this long
@@ -109,7 +109,7 @@ bool cdsSignal(void* obj, const bmw::BasicString<unsigned short>& value) {     /
     c->count = c->count + 1;
     return true;
 }
-// v1.9.0: the position, the same way, while 할증 자동 is on.
+// v1.9.0: the position, the same way.
 const char kCdsPosition[] = "navigation.GPSPosition";
 volatile int g_lat, g_lon, g_pos_ok;
 volatile unsigned g_pos_seq;              // odd while the call below writes
@@ -154,8 +154,6 @@ class TaxiDeck : public bmw::PluginApp {
     int applied_mode_;                   // the driving mode last applied to sports+ (TAXI_MODE_UNKNOWN: the button decides)
     taxi_session session_;
     taxi_log log_;
-    bool sport_link_;
-    bool auto_on_;                       // v1.9.0: 할증 자동
     taxi_auto auto_;
     unsigned pos_seen_;                  // the g_pos_seq that city_ is from
     int city_;                           // 0: no position
@@ -196,10 +194,10 @@ class TaxiDeck : public bmw::PluginApp {
         status_until_ = text[0] && !keep ? taxi_mono_ms() + kStatusHoldMs : 0;
     }
     // 0: the car has not said it yet (right after the start): the button decides until then.
-    bool modeKnown() const { return sport_link_ && g_cds_mode > 0; }
-    // Once per instance, from the poll (the plugin's own thread), and only while the drive mode is linked.
+    bool modeKnown() const { return g_cds_mode > 0; }
+    // Once per instance, from the poll (the plugin's own thread).
     void cdsSubscribe(uint64_t now) {
-        if (!sport_link_ || g_cds_owner == this || now < cds_from_) return;
+        if (g_cds_owner == this || now < cds_from_) return;
         g_cds_owner = this;
         const CdsAdd add = cdsAdd();
         if (!add) { note("ERROR", "drive mode: this HMI has no CDS subscription; the sports+ button decides"); return; }
@@ -210,7 +208,7 @@ class TaxiDeck : public bmw::PluginApp {
         add(this, name, 0u, call);
         note("INFO", "drive mode: registered (CDS driving.mode35up)");
     }
-    // Whether the drive mode is linked or not: once per instance.
+    // Once per instance.
     void signalSubscribe(uint64_t now) {
         if (g_signal_owner == this || now < cds_from_) return;
         g_signal_owner = this;
@@ -226,7 +224,7 @@ class TaxiDeck : public bmw::PluginApp {
         note("INFO", "speed: registered (CDS driving.speedActual, engine.RPMSpeed)");
     }
     void positionSubscribe(uint64_t now) {
-        if (!auto_on_ || g_pos_owner == this || now < cds_from_) return;
+        if (g_pos_owner == this || now < cds_from_) return;
         g_pos_owner = this;
         const CdsAdd add = cdsAdd();
         if (!add) { note("ERROR", "position: this HMI has no CDS subscription; the out-of-city button decides"); return; }
@@ -254,7 +252,7 @@ class TaxiDeck : public bmw::PluginApp {
         struct tm kst;
         const int pct = clock >= kClockSet && taxi_kst(clock, &kst) ? taxi_late_pct(kst.tm_hour) : -1;
         const int home = session_.meter.home;
-        const int did = taxi_auto_step(&auto_, &session_.meter, static_cast<double>(now) / 1000.0, auto_on_ ? 1 : 0, pct, city_);
+        const int did = taxi_auto_step(&auto_, &session_.meter, static_cast<double>(now) / 1000.0, 1, pct, city_);
         if (did & TAXI_AUTO_LATE) {
             char text[64];
             snprintf(text, sizeof text, "auto: late night %s (%d %%)", session_.meter.late ? "on" : "off", pct);
@@ -287,7 +285,7 @@ class TaxiDeck : public bmw::PluginApp {
         else snprintf(text, sizeof text, "drive mode: first value %d", mode);
         note(mode < 0 ? "WARN" : "INFO", text);
     }
-    // v1.7.0: while the drive mode is linked the sports+ button only marks the log. Taps within kMarkGroupMs are
+    // v1.7.0: while the car gives the drive mode the sports+ button only marks the log. Taps within kMarkGroupMs are
     // one mark ("x2" = the plus mode, "x3" = individual, by the user's own convention); each tap flips the button
     // image for kBlinkMs, no text on screen. The mark is written once the taps stop, with the signal values then.
     void markTap(uint64_t now) {
@@ -342,7 +340,7 @@ class TaxiDeck : public bmw::PluginApp {
         char text[TAXI_RIDE_TEXT_MAX];
         const int n = taxi_data_read(&log_, kRideFile, text, sizeof text);
         if (n >= 0 && taxi_ride_parse(&session_.meter, text)) {
-            if (sport_link_) taxi_ride_forget_sport(&session_.meter);   // v1.8.3: the car's mode decides, once it is known
+            taxi_ride_forget_sport(&session_.meter);   // v1.8.3: the car's mode decides, once it is known
             char line[96];
             snprintf(line, sizeof line, "last ride restored: %d won, %.2f km (ride ended)", session_.meter.fare_won,
                      session_.meter.dist_m / 1000.0);
@@ -354,8 +352,8 @@ class TaxiDeck : public bmw::PluginApp {
         ride_ready_ = true;
     }
 
-    // "드라이브 모드 연동": a change of the drive mode sets sports+ (the SPORT family on, every other mode off; a value
-    // never seen on the car counts as off and is logged once). Unchecked, or while there is no signal, the button decides.
+    // A change of the drive mode sets sports+ (the SPORT family on, every other mode off; a value
+    // never seen on the car counts as off and is logged once). While there is no signal the button decides.
     void applySportLink() {
         const int value = g_cds_mode;
         const int mode = modeKnown() ? taxi_mode_from_cf0(value) : TAXI_MODE_UNKNOWN;
@@ -532,41 +530,15 @@ class TaxiDeck : public bmw::PluginApp {
             note("INFO", "reset ignored: end the ride first");
             return true;
         }
+        if (Id == TAXI_ACT_DISCOUNT && session_.meter.running) {
+            note("INFO", "discount ignored: end the ride first");
+            return true;
+        }
         taxi_action(&session_.meter, Id);
-        if (Id == TAXI_ACT_RESET && auto_on_) session_.meter.out = 0;    // the new ride's city is this one
+        if (Id == TAXI_ACT_RESET) session_.meter.out = 0;    // the new ride's city is this one
         redraw(false);
         saveRide(Id == TAXI_ACT_RESET ? "reset, ride on" : Id == TAXI_ACT_RIDE ? (session_.meter.running ? "ride on" : "ride ended")
                                                                                : 0);   // surcharge buttons: saved, not logged
-        return true;
-    }
-
-    bool onSportLink(const bmw::Parcel&) {
-        const bool want = !sport_link_;
-        if (!taxi_pref_set(&log_, kPrefSportLink, want ? 1 : 0)) {
-            note("ERROR", "could not save the sport link setting");
-            status("Settings not saved");
-        } else {
-            sport_link_ = want;
-            note("INFO", want ? "drive mode link on (from the HMI; the sports+ button marks the log)" : "drive mode link off");
-            status("");                   // v1.6: no message for the sport link
-        }
-        updateModel(TAXI_BOOL_SPORT_LINK, sport_link_);
-        applySportLink();
-        return true;
-    }
-
-    bool onAuto(const bmw::Parcel&) {
-        const bool want = !auto_on_;
-        if (!taxi_pref_set(&log_, kPrefAutoOff, want ? 0 : 1)) {
-            note("ERROR", "could not save the automatic surcharge setting");
-            status("Settings not saved");
-        } else {
-            auto_on_ = want;
-            taxi_auto_init(&auto_);
-            note("INFO", want ? "automatic surcharges on (late night, out of city)" : "automatic surcharges off");
-            status("");
-        }
-        updateModel(TAXI_BOOL_AUTO, auto_on_);
         return true;
     }
 
@@ -645,7 +617,7 @@ public:
     TaxiDeck(bmw::IDispatcher& d, bmw::BasicString<char> name, unsigned maj, unsigned min,
              bmw::RHMIInterfaceVersion version, const bmw::Bundle& cfg, const bmw::Bundle& res)
         : PluginApp(d, name, maj, min, version, cfg, res), generation_(0), visible_(false), opened_(0), kph_(-1), rpm_(-1),
-          heard_count_(0), heard_ms_(0), applied_mode_(TAXI_MODE_UNKNOWN), sport_link_(false), auto_on_(true),
+          heard_count_(0), heard_ms_(0), applied_mode_(TAXI_MODE_UNKNOWN),
           pos_seen_(0), city_(0), city_said_(false), was_live_(false), link_logged_up_(false),
           wait_noted_(false), tick_until_(0), hidden_since_(0), background_stopped_(false), status_until_(0), logged_kph_(-2),
           logged_rpm_state_(-2), logged_gate_(-2), mark_no_(0), mark_taps_(0), mark_last_(0), blink_until_(0), noted_mode_(-1),
@@ -671,8 +643,6 @@ public:
             snprintf(text, sizeof text, "TaxiMeter v%s started", version_);
             note("INFO", text);
         }
-        sport_link_ = taxi_pref_get(&log_, kPrefSportLink) != 0;
-        auto_on_ = !taxi_pref_get(&log_, kPrefAutoOff);
         taxi_auto_init(&auto_);
         city_said_ = false;
         restoreRide();
@@ -698,16 +668,10 @@ public:
         addHandler(static_cast<unsigned>(TAXI_ACT_RIDE), action);
         action.m_exec = &Action::execImpl<TaxiDeck, &TaxiDeck::onButton<TAXI_ACT_RESET> >;
         addHandler(static_cast<unsigned>(TAXI_ACT_RESET), action);
-        action.m_exec = &Action::execImpl<TaxiDeck, &TaxiDeck::onSportLink>;
-        addHandler(static_cast<unsigned>(TAXI_ACT_SPORT_LINK), action);
-        action.m_exec = &Action::execImpl<TaxiDeck, &TaxiDeck::onAuto>;
-        addHandler(static_cast<unsigned>(TAXI_ACT_AUTO), action);
         action.m_exec = &Action::execImpl<TaxiDeck, &TaxiDeck::onCopyLogs>;
         addHandler(static_cast<unsigned>(TAXI_ACT_COPY_LOGS), action);
         action.m_exec = &Action::execImpl<TaxiDeck, &TaxiDeck::onUpdate>;
         addHandler(static_cast<unsigned>(TAXI_ACT_UPDATE), action);
-        updateModel(TAXI_BOOL_SPORT_LINK, sport_link_);
-        updateModel(TAXI_BOOL_AUTO, auto_on_);
         updateModel(TAXI_BOOL_COPY_LOGS, false);
         updateModel(TAXI_BOOL_UPDATE, false);
         {
@@ -715,6 +679,7 @@ public:
             // Shown only: VERSION, tags and the update check keep the plain number. A test build shows "_Test" alone.
             snprintf(text, sizeof text, "TaxiMeter v%s%s", version_, strstr(version_, "_Test") ? "" : kReleaseLabel);
             updateModel(TAXI_TEXT_VERSION, bmw::BasicString<char>(text));
+            setText(TAXI_TEXT_BLANK, "");
             status("");
         }
         applied_mode_ = TAXI_MODE_UNKNOWN;

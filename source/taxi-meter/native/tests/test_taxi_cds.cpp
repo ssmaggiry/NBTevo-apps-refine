@@ -3,6 +3,7 @@
 #include "bmw_list.h"
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 namespace bmw {                            // before their first use in the plugin
 template <> BasicString<char>::BasicString(const char* s) : m_data(strdup(s)) {}
 template <> BasicString<char>::BasicString(const BasicString& o) : m_data(strdup(o.m_data)) {}
@@ -169,6 +170,8 @@ bool meter_pictures(bool blank) {
 int main() {
     CHECK(tenths("{\"RPMSpeed\":662}") == 6620 && tenths("{\"speedActual\": 63.27}") == 632 && tenths("{\"error\":401}") == -1);
     CHECK(tenths("") == -1 && tenths("{\"a\":-3}") == -1 && tenths("{\"a\":null}") == -1 && tenths("{\"a\":0}") == 0);
+    mkdir(TAXI_DATA_DIR, 0755);
+    fclose(fopen(TAXI_DATA_DIR "/surcharge_auto_off", "w"));       // unticked in v1.9.0: no longer read
     bmw::IDispatcher d;
     bmw::Bundle b;
     bmw::PluginApp* a = create_app<TaxiDeck>(d, "TaxiMeter", b, b);
@@ -256,10 +259,8 @@ int main() {
     drive(a, 100);
     CHECK(live());
     action_exec[TAXI_ACT_RIDE](plugin, p);
-    CHECK(registered == 0);                                       // not linked: nothing is registered
-    action_exec[TAXI_ACT_SPORT_LINK](plugin, p);
     poll(a); poll(a);
-    CHECK(registered == 1);                                       // linked: once
+    CHECK(registered == 1);                                       // v1.9.1: always, once
     CHECK(!sport(a));
     action_exec[TAXI_ACT_SPORT](plugin, p);                       // no value yet: the button decides
     CHECK(sport(a));
@@ -282,12 +283,9 @@ int main() {
     CHECK(!sport(a));
     value("{\"mode\":1}");
     CHECK(sport(a));
-    action_exec[TAXI_ACT_SPORT_LINK](plugin, p);                  // link off: the car's mode does nothing
     value("{\"mode\":4}");
-    CHECK(sport(a));
-    action_exec[TAXI_ACT_SPORT_LINK](plugin, p);                  // on again: the mode of now, no second registration
     CHECK(!sport(a) && registered == 1);
-    // v1.9.0: 할증 자동 (on from the start); the time of day is whatever it is here, so only 시외 is looked at
+    // v1.9.0: 시외 by itself; the time of day is whatever it is here, so only 시외 is looked at
     CHECK(positions == 1 && logged("position: registered"));
     poll(a);
     value("{\"GPSPosition\":{\"latitude\":37.5663,\"longitude\":126.9779}}", position);
@@ -301,16 +299,16 @@ int main() {
     drive(a, 1500);
     CHECK(image_of[TAXI_MODEL_BTN_OUT] == TAXI_IMG_BTN_OUT_ON && logged("auto: out of the city the ride began in: on"));
     CHECK(!strstr(all, "37.2") && !strstr(all, "37.5") && !strstr(all, "127.0"));   // never a position in the log
+    action_exec[TAXI_ACT_DISCOUNT](plugin, p);                    // v1.9.1: not during a ride
+    CHECK(image_of[TAXI_MODEL_BTN_DISCOUNT] == TAXI_IMG_BTN_DISCOUNT_DIM && logged("discount ignored: end the ride first"));
+    action_exec[TAXI_ACT_RIDE](plugin, p);
     action_exec[TAXI_ACT_DISCOUNT](plugin, p);
     CHECK(image_of[TAXI_MODEL_BTN_DISCOUNT] == TAXI_IMG_BTN_DISCOUNT_ON && image_of[TAXI_MODEL_FARE0 + 1] == TAXI_IMG_FARE_NORMAL + 2);
-    action_exec[TAXI_ACT_AUTO](plugin, p);                        // off, kept in the settings folder
-    CHECK(!access(TAXI_DATA_DIR "/surcharge_auto_off", F_OK) && logged("automatic surcharges off"));
+    action_exec[TAXI_ACT_RIDE](plugin, p);
+    CHECK(image_of[TAXI_MODEL_BTN_DISCOUNT] == TAXI_IMG_BTN_DISCOUNT_DIM && image_of[TAXI_MODEL_FARE0 + 1] == TAXI_IMG_FARE_NORMAL + 4);
     value("{\"GPSPosition\":{\"latitude\":37.5663,\"longitude\":126.9779}}", position);
-    drive(a, 200);
-    CHECK(image_of[TAXI_MODEL_BTN_OUT] == TAXI_IMG_BTN_OUT_ON);
-    action_exec[TAXI_ACT_AUTO](plugin, p);                        // on again: decided anew at once
-    drive(a, 200);
-    CHECK(image_of[TAXI_MODEL_BTN_OUT] == TAXI_IMG_BTN_OUT_OFF && positions == 1 && access(TAXI_DATA_DIR "/surcharge_auto_off", F_OK));
+    drive(a, 10500);
+    CHECK(image_of[TAXI_MODEL_BTN_OUT] == TAXI_IMG_BTN_OUT_OFF && positions == 1);
     destroy_app(a);
     value("{\"mode\":4}");                                        // the HMI may still call after the plugin's end
     if (fails) return 1;

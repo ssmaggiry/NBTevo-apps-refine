@@ -6,7 +6,7 @@
 /* TaxiMeter settings and error log. Plain C99 + POSIX, no head-unit dependency, host-tested.
  *
  * Files live outside the plugin folder (an update replaces Plugins/TaxiMeter), next to the other apps' prefs:
- *   <dir>/sport_link        present = "스포츠할증 실차연동" checked
+ *   <dir>/sport_link, surcharge_auto_off   the checkboxes up to v1.9.0: not read any more
  *   <dir>/ride              v1.8.0: the last ride (fare, distance, times), restored at start (taxi_ride_parse)
  *   <dir>/logs/taxi.log     this start's log; taxi.log.1 and .2 the two starts before (3 kept in all; v1.8.0: 5)
  * "로그를 USB에 복사" copies them to TAXI_USB_LOG_DIR of the first writable stick as

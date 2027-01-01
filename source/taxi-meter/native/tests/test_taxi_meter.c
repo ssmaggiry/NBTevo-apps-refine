@@ -37,7 +37,7 @@ static void test_multiplier_combinations(void) {
     CHECK(fabs(taxi_multiplier(&m) - 2.1) < 1e-9);
     m.late_pct = 20;
     CHECK(fabs(taxi_multiplier(&m) - 1.9) < 1e-9);
-    taxi_action(&m, TAXI_ACT_DISCOUNT);                /* what the ride costs is not touched */
+    taxi_action(&m, TAXI_ACT_RIDE); taxi_action(&m, TAXI_ACT_DISCOUNT);                /* what the ride costs is not touched */
     CHECK(m.discount && fabs(taxi_multiplier(&m) - 1.9) < 1e-9);
     CHECK(!taxi_action(&m, 46) && !taxi_action(&m, 0));
 }
@@ -523,6 +523,11 @@ static void test_discount(void) {
     taxi_meter m; taxi_snapshot s;
     taxi_init(&m);
     m.fare_won = 19600;
+    taxi_action(&m, TAXI_ACT_DISCOUNT);                                /* v1.9.1: nothing during a ride */
+    snap(&m, &s);
+    CHECK(!m.discount && s.fare_won == 19600 && s.image[1] == TAXI_IMG_BTN_DISCOUNT_DIM && s.image[30] == TAXI_IMG_SURCH_NORMAL);
+    taxi_action(&m, TAXI_ACT_RIDE); snap(&m, &s);
+    CHECK(s.image[1] == TAXI_IMG_BTN_DISCOUNT_OFF);
     taxi_action(&m, TAXI_ACT_DISCOUNT);
     snap(&m, &s);
     CHECK(s.fare_won == 9000 && m.fare_won == 19600);
@@ -535,7 +540,11 @@ static void test_discount(void) {
     CHECK(s.image[30] == TAXI_IMG_SURCH_DISC_SPORT + 5);
     taxi_action(&m, TAXI_ACT_DISCOUNT);
     CHECK(taxi_shown_fare(&m) == 20000);
-    taxi_action(&m, TAXI_ACT_DISCOUNT); taxi_action(&m, TAXI_ACT_RIDE); taxi_action(&m, TAXI_ACT_RESET);
+    taxi_action(&m, TAXI_ACT_DISCOUNT); taxi_action(&m, TAXI_ACT_RIDE);      /* goes on: from the full fare */
+    CHECK(!m.discount && m.running && taxi_shown_fare(&m) == 20000);
+    taxi_action(&m, TAXI_ACT_RIDE); taxi_action(&m, TAXI_ACT_DISCOUNT);
+    CHECK(m.discount && taxi_shown_fare(&m) == 10000);
+    taxi_action(&m, TAXI_ACT_RESET);
     CHECK(!m.discount && m.running && taxi_shown_fare(&m) == 4800);
 }
 
