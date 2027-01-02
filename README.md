@@ -8,7 +8,7 @@ BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
 | 택시 미터기 (TaxiMeter) | [`source/taxi-meter/`](source/taxi-meter/) | [v1.8.7](../../releases/tag/taxi-meter-v1.8.7) · 테스트 중: [v1.9.1](../../releases/tag/taxi-meter-v1.9.1) |
 | MHD+ Suite Refine (MhdMaps) | [`source/mhd-suite-refine/`](source/mhd-suite-refine/) | [v1.7.0](../../releases/tag/mhd-suite-refine-v1.7.0) |
 | HUD Advanced (CarPlay 길 안내·단속카메라·RPM 게이지 → HUD, **G30 전용**) | 배포본만 ([`releases/hud-advanced/`](releases/hud-advanced/)) | [v1.3.3](../../releases/tag/hud-advanced-v1.3.3) · 테스트 중: [v1.3.4](../../releases/tag/hud-advanced-v1.3.4) · [지도정보 2026-12-28](../../releases/tag/hud-map-v2026.12.28) |
-| DDU (Driver Display Unit, 레이싱 대시 화면) | 배포본만 ([`releases/ddu/`](releases/ddu/)) | [v1.1.2](../../releases/tag/ddu-v1.1.2) · 테스트 중: [v1.1.4](../../releases/tag/ddu-v1.1.4) |
+| DDU (Driver Display Unit, 레이싱 대시 화면) | 배포본만 ([`releases/ddu/`](releases/ddu/)) | [v1.1.4](../../releases/tag/ddu-v1.1.4) |
 
 ## 설치는 Windows 인스톨러로
 [Releases](../../releases/tag/installer-v1.8.3)의 **`NBTevo-Installer-v1.8.3.zip`** 을 받아 압축을 풀고 `NBTevo-Installer.exe`를 실행하면, 이 파일 하나로 앱 설치·업데이트·제거·헤드유닛 재시작, 원하는 버전을 PC·USB에 저장(USB 업데이트용)까지 할 수 있습니다.
@@ -157,7 +157,8 @@ HUD 위젯은 처음에 모두 꺼져 있습니다. 메뉴의 "경로안내 HUD 
 - **안전 모드**: 시동 뒤나 화면을 연 뒤 1분 안에 헤드유닛이 다시 시작되는 일이 두 번 이어지면 전체 화면을 켜지 않습니다.
 - 메뉴에서 USB 업데이트, 로그 복사(USB의 `logs/DDU Log`), 이전 버전으로 되돌리기를 할 수 있습니다.
 
-v1.1.3(테스트 중)에서 바뀐 점:
+v1.1.4에서 바뀐 점(1.1.3 시험판의 변경 포함):
+- 전체 화면이 서서히 밝아지고, 닫을 때도 서서히 어두워진 뒤 걷힙니다. 그 앞뒤로 보이는 "--" 화면은 어둡게 했고, 그 위에 뜨던 빨간 선택 테두리를 없앴습니다.
 - HUD Advanced나 MHD+ Suite Refine이 없으면 설정의 "HUD와 동기화", "MHD Suite 동기화" 줄이 흐리게 나오도록 고쳤습니다.
 - "HUD와 동기화"를 켜면 HUD Advanced(1.3.4부터)가 지금 쓰는 rpm에서 시프트 라이트가 켜지고 깜빡입니다. 오일이 차가우면 더 낮은 rpm입니다.
 
@@ -226,11 +227,10 @@ PC 시험만 했고 실제 차에서는 아직 확인하지 못했습니다. 정
 - 카카오내비의 회전교차로는 그림만 나오고 나가는 방향은 표시되지 않습니다(카카오내비가 출구 각도를 보내지 않음).
 
 
-### DDU 1.1.4 (테스트 중)
-PC 시험만 했고 이 버전은 실제 차에서 아직 확인하지 못했습니다. 정식판은 1.1.2입니다. 바뀐 것은 [릴리즈 안내](../../releases/tag/ddu-v1.1.4)에 있습니다.
+### DDU 1.1.4
+실제 차에서 테스트했습니다(2027년 1월 2일): 빨간 선택 테두리 없이 전체 화면이 서서히 켜지고 걷히는 것, OPTIONS를 누를 때와 후진할 때 넘어가는 것.
 
 **아직 테스트하지 못한 것**
-- 빨간 선택 테두리가 사라지고 전체 화면이 서서히 켜지고 걷히는지, OPTIONS와 후진 때 바로 넘어가는지
 - 다른 앱이 없을 때 동기화 줄이 차에서 흐리게 나오는지
 - 시프트 라이트가 HUD와 같은 rpm에서 켜지는지 (HUD Advanced 1.3.4부터 필요)
 
