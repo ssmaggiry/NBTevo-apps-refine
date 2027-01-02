@@ -213,7 +213,7 @@ func (p *otherPackage) addPlugin(d string, files map[string][]byte, sums map[str
 			manifests++
 			mf = b
 		}
-		p.Files = append(p.Files, PkgFile{Rel: rel, Data: b, Exec: program})
+		p.Files = append(p.Files, PkgFile{Rel: rel, Data: b, Exec: program || isScript(bn)})
 	}
 	if manifests != 1 {
 		return fmt.Errorf("%s/ 안에 manifest가 %d개 있음 (하나여야 함)", d, manifests)

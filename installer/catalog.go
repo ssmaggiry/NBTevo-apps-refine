@@ -267,6 +267,11 @@ type Package struct {
 	Root    []PkgFile // ssh_install apps: every file of the release folder (plugin/ included), each checked against SHA256SUMS
 }
 
+// isScript: a shell script in a package (the car's own installer app carries hu-backup.ksh); it gets mode 755 as programs do.
+func isScript(name string) bool {
+	return strings.HasSuffix(name, ".ksh") || strings.HasSuffix(name, ".sh")
+}
+
 func isELF(b []byte) bool { return len(b) > 4 && string(b[:4]) == "\x7fELF" }
 
 // openPackage reads <plugin>/... at the top of the zip (an old "<plugin>_update/" copy is ignored) and checks every
@@ -363,7 +368,7 @@ func openPackage(a App, zb []byte) (*Package, error) {
 			if (strings.HasSuffix(name, ".so") || !strings.Contains(path.Base(name), ".")) && path.Base(name) != "VERSION" && !isELF(b) {
 				return nil, fmt.Errorf("ARM 실행 파일이 아님: %s", name)
 			}
-			p.Files = append(p.Files, PkgFile{Rel: name, Data: b, Exec: isELF(b)})
+			p.Files = append(p.Files, PkgFile{Rel: name, Data: b, Exec: isELF(b) || isScript(name)})
 		}
 		if !hasManifest {
 			return nil, fmt.Errorf("%s/ 안에 manifest가 없음", pl)
@@ -395,7 +400,7 @@ func openPackage(a App, zb []byte) (*Package, error) {
 					return nil, fmt.Errorf("SHA-256이 맞지 않음: %s (파일이 손상됨)", name)
 				}
 			}
-			p.Root = append(p.Root, PkgFile{Rel: name, Data: b, Exec: isELF(b)})
+			p.Root = append(p.Root, PkgFile{Rel: name, Data: b, Exec: isELF(b) || isScript(name)})
 		}
 		sort.Slice(p.Root, func(i, j int) bool { return p.Root[i].Rel < p.Root[j].Rel })
 	}

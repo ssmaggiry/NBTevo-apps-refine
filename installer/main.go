@@ -1,6 +1,6 @@
 package main
 
-// NBTevo Apps Installer: a local web page (http://127.0.0.1:<port>) opened in the browser, this program does the work.
+// NBTevo Installer for Windows: a local web page (http://127.0.0.1:<port>) opened in the browser, this program does the work.
 
 import (
 	"embed"
@@ -20,7 +20,7 @@ import (
 	"time"
 )
 
-var Version = "1.8.3" // the installer's own version (release tag installer-v<version>)
+var Version = "1.8.4" // the installer's own version (release tag installer-v<version>)
 
 // Label follows the version on the screen only ("1.4.1_Test"); tags, file names and every version comparison use Version alone.
 // "sh build.sh release" sets the release label.
@@ -1006,7 +1006,7 @@ func main() {
 	noBrowser := flag.Bool("no-browser", false, "do not open the browser")
 	flag.Parse()
 
-	fmt.Printf("NBTevo Apps Installer v%s%s\n", Version, Label)
+	fmt.Printf("NBTevo Installer for Windows v%s%s\n", Version, Label)
 	s := &server{}
 	go cleanOldExe()
 	s.loadCfg()
