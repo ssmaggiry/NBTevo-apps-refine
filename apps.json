@@ -90,7 +90,7 @@
     },
     {
       "id": "app-installer",
-      "name": "USB Apps Installer (차량용)",
+      "name": "Custom Apps Manager (차량용)",
       "tag_prefix": "app-installer-v",
       "plugins_dir": "/var/opt/hmi/data/ID5/Plugins",
       "plugins": [
@@ -100,9 +100,9 @@
       "usb_root": false,
       "note": "차에서 USB로 앱 설치·업데이트·되돌리기·삭제, USB 백업",
       "about": [
-        "차의 ConnectedDrive 메뉴에 \"Custom Apps Installer\"로 나옴",
+        "차의 ConnectedDrive 메뉴에 \"Custom Apps Manager\"로 나옴 (1.0.2는 \"Custom Apps Installer\")",
         "USB에 넣은 앱 폴더를 골라 설치·업데이트 (파일 검사 뒤에만 교체, 이전 버전 보관)",
-        "설치된 앱 되돌리기·삭제, 앱과 설정을 USB로 백업",
+        "설치된 앱 되돌리기·삭제, 앱과 설정을 USB로 백업, 모든 앱 로그를 한 번에 USB로 복사(1.0.4부터)",
         "처음 한 번만 PC로 설치, 그 뒤에는 USB만으로 자체 업데이트"
       ],
       "footnote": "* 재시작 줄과 HUD Advanced 업데이트는 HUD Advanced가 설치된 차에서만 동작합니다.",

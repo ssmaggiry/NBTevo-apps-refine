@@ -10,10 +10,10 @@ BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
 | HUD Advanced (CarPlay 길 안내·단속카메라·RPM 게이지 → HUD, **G30 전용**) | 배포본만 ([`releases/hud-advanced/`](releases/hud-advanced/)) | [v1.3.3](../../releases/tag/hud-advanced-v1.3.3) · 테스트 중: [v1.4.2](../../releases/tag/hud-advanced-v1.4.2) · [지도정보 2026-12-28](../../releases/tag/hud-map-v2026.12.28) |
 | DDU (Driver Display Unit, 레이싱 대시 화면) | 배포본만 ([`releases/ddu/`](releases/ddu/)) | [v1.1.4](../../releases/tag/ddu-v1.1.4) |
 | Easy Access (문을 열면 운전석 시트를 뒤로, 타면 운전 위치로, **G30 메모리 시트 전용**) | 배포본만 ([`releases/easy-access/`](releases/easy-access/)) | [v1.0.0](../../releases/tag/easy-access-v1.0.0) |
-| USB Apps Installer (차량용, 차 메뉴 이름은 Custom Apps Installer: 차에서 USB로 앱 설치·백업) | 배포본만 ([`releases/app-installer/`](releases/app-installer/)) | [v1.0.2](../../releases/tag/app-installer-v1.0.2) |
+| Custom Apps Manager (차량용, 1.0.2까지 이름은 USB Apps Installer: 차에서 USB로 앱 설치·백업·로그 복사) | 배포본만 ([`releases/app-installer/`](releases/app-installer/)) | [v1.0.2](../../releases/tag/app-installer-v1.0.2) · 테스트 중: [v1.0.4](../../releases/tag/app-installer-v1.0.4) |
 
 ## 설치는 NBTevo Installer for Windows로
-Windows PC에서 쓰는 인스톨러입니다(차에서 USB로 설치하는 USB Apps Installer와 다른 프로그램). [Releases](../../releases/tag/installer-v1.8.4)의 **`NBTevo-Installer-v1.8.4.zip`** 을 받아 압축을 풀고 `NBTevo-Installer.exe`를 실행하면, 이 파일 하나로 앱 설치·업데이트·제거·헤드유닛 재시작, 원하는 버전을 PC·USB에 저장(USB 업데이트용)까지 할 수 있습니다.
+Windows PC에서 쓰는 인스톨러입니다(차에서 USB로 설치하는 Custom Apps Manager와 다른 프로그램). [Releases](../../releases/tag/installer-v1.8.4)의 **`NBTevo-Installer-v1.8.4.zip`** 을 받아 압축을 풀고 `NBTevo-Installer.exe`를 실행하면, 이 파일 하나로 앱 설치·업데이트·제거·헤드유닛 재시작, 원하는 버전을 PC·USB에 저장(USB 업데이트용)까지 할 수 있습니다.
 ENET 케이블을 연결하고 Bavarian SSH로 SSH를 연 뒤 실행하세요. 루트 비밀번호는 자동으로 입력하고, 새로 릴리즈된 버전은 자동으로 목록에 나옵니다.
 → 사용법: [`installer/README_ko.md`](installer/README_ko.md)
 
@@ -278,6 +278,15 @@ PC 시험만 했고 실제 차에서는 아직 확인하지 못했습니다. 정
 
 **알려진 점**
 - 옆구리 쿠션(볼스터)이 움직이는 동안에는 차가 시트 명령을 받지 않아, 문을 연 뒤 4초쯤 늦게 갈 수 있습니다.
+
+### Custom Apps Manager 1.0.4 (차량용, 테스트 중)
+PC 시험만 했고 실제 차에서는 아직 확인하지 못했습니다. 정식판은 1.0.2(이름 USB Apps Installer)입니다. 바뀐 것과 설치 방법은 [릴리즈 안내](../../releases/tag/app-installer-v1.0.4)에 있습니다.
+
+**아직 테스트하지 못한 것**
+- 이름을 Custom Apps Manager로 바꾼 것, ConnectedDrive 메뉴 줄 앞의 아이콘 (줄이 안 보이면 PC 인스톨러로 1.0.2를 다시 설치하면 돌아옵니다)
+- OPTIONS > Log & Update의 "모든 앱 로그를 USB에 복사" (다른 앱의 로그 폴더 읽기, HUD Advanced에 로그 복사 맡기기)
+- 재부팅 안전장치 (켜진 지 1분 안에 두 번 연속 꺼지면 안전 모드, 또 꺼지면 앱을 끔)
+- 짧게 줄인 한글 안내 줄
 
 ### USB Apps Installer 1.0.2 (차량용)
 1.0.0과 1.0.1로 실차에서 메뉴 열기, USB에서 앱 업데이트(DDU), 자체 업데이트, 전체 백업, 재시작, 로그 복사를 확인했습니다.
