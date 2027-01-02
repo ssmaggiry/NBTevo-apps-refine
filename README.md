@@ -9,6 +9,7 @@ BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
 | MHD+ Suite Refine (MhdMaps) | [`source/mhd-suite-refine/`](source/mhd-suite-refine/) | [v1.7.0](../../releases/tag/mhd-suite-refine-v1.7.0) |
 | HUD Advanced (CarPlay 길 안내·단속카메라·RPM 게이지 → HUD, **G30 전용**) | 배포본만 ([`releases/hud-advanced/`](releases/hud-advanced/)) | [v1.3.3](../../releases/tag/hud-advanced-v1.3.3) · 테스트 중: [v1.4.1](../../releases/tag/hud-advanced-v1.4.1) · [지도정보 2026-12-28](../../releases/tag/hud-map-v2026.12.28) |
 | DDU (Driver Display Unit, 레이싱 대시 화면) | 배포본만 ([`releases/ddu/`](releases/ddu/)) | [v1.1.4](../../releases/tag/ddu-v1.1.4) |
+| Easy Access (문을 열면 운전석 시트를 뒤로, 타면 운전 위치로, **G30 메모리 시트 전용**) | 배포본만 ([`releases/easy-access/`](releases/easy-access/)) | [v1.0.0](../../releases/tag/easy-access-v1.0.0) |
 | USB Apps Installer (차량용, 차 메뉴 이름은 Custom Apps Installer: 차에서 USB로 앱 설치·백업) | 배포본만 ([`releases/app-installer/`](releases/app-installer/)) | [v1.0.2](../../releases/tag/app-installer-v1.0.2) |
 
 ## 설치는 NBTevo Installer for Windows로
@@ -171,6 +172,23 @@ v1.1.2에서 바뀐 점(1.0.5~1.1.1 시험판의 변경 포함):
 
 내려받기: [Releases](../../releases)의 `ddu-v<버전>.zip`(같은 파일이 [`releases/ddu/`](releases/ddu/)에도 있음). 설치·업데이트는 [위 공통 안내](#설치업데이트삭제-모든-앱-공통)를 따릅니다. 참고한 코드와 글꼴의 라이선스는 zip 안의 `LICENSES/`에 있고, PolyForm Noncommercial 부분이 있어 상업적으로 쓸 수 없습니다.
 
+## Easy Access
+> **시트를 실제로 움직이는 앱입니다. 전동 시트 작동 시 손·발 끼임 주의.** 메모리 시트가 있는 BMW G30 540i 한 대에서만 확인했습니다. 다른 차에는 설치하지 마세요. 뒷좌석에 사람이나 짐이 있으면 끄세요. 앱은 뒷좌석을 확인하지 못합니다.
+
+![Easy Access 화면](previews/easy-access.png)
+
+P에서 운전석 문을 열면 시트를 뒤로 밀어 내리기 쉽게 하고, 다시 타면 운전 위치로 돌려놓습니다. 메뉴는 차량 설정(Vehicle settings)의 좌석(Seat comfort) 바로 아래에 있고, 처음에는 꺼져 있습니다.
+
+- **뒤로**: P에서 운전석 문을 열 때. 벨트를 매고 있으면 가지 않고, 문이 열린 채 벨트를 풀면 그때 갑니다.
+- **앞으로**: 시동이 켜진 채 문을 닫을 때. 시동이 꺼져 있었으면 다음에 시동을 걸 때.
+- **바로 멈춤**: 시트 앞뒤 버튼이나 메모리 버튼을 누를 때, 3 km/h 이상일 때, 시동을 거는 중, 앱을 끌 때, 시트가 답하지 않을 때.
+- **안전 모드**: 켜진 지 1분 안에 헤드유닛이 다시 시작되는 일이 두 번 이어지면 시트 기능이 멈춥니다.
+- OPTIONS > Log & Update에서 로그 복사(USB의 `logs/Easy Access Log`)와 USB 업데이트를 할 수 있습니다.
+
+처음 쓸 때: 주차하고 뒷좌석을 비운 뒤 [앞으로], [뒤로]를 한 번씩 눌러 1 cm쯤 가고 스스로 멈추는지 먼저 확인하세요. 운전 자리에서 **운전위치 저장**, 뒤로 4~7 cm 간 자리에서 **하차위치 저장**을 체크하고 **Easy Access**를 켭니다.
+
+내려받기: [Releases](../../releases)의 `easy-access-v<버전>.zip`(같은 파일이 [`releases/easy-access/`](releases/easy-access/)에도 있음). 설치·업데이트는 [위 공통 안내](#설치업데이트삭제-모든-앱-공통)를 따릅니다(실행 파일 `easy-access-qnx`에 chmod 755). 비상업용이며 출처는 zip 안의 `LICENSES/`에 있습니다. 화면의 시트 그림에 대한 권리는 BMW에 있습니다.
+
 ## 아직 테스트하지 못한 것과 알려진 문제
 2026-12-30까지의 실차(BMW G30 540i) 테스트 기준입니다.
 
@@ -249,6 +267,18 @@ PC 시험만 했고 실제 차에서는 아직 확인하지 못했습니다. 정
 **알려진 문제 (아직 고치지 않음)**
 - 헤드유닛 내부 통로가 바쁠 때 RPM을 뺀 값이 몇 초 끊겼다가 스스로 돌아옵니다(가장 길게 3.1초). 왜 바쁜지는 아직 모릅니다.
 
+### Easy Access 1.0.0
+시험판 0.2.1~0.2.3으로 실제 차에서 썼습니다(2027년 1월 2일, 주차 상태): 문과 시동에 따른 자동 이동, 벨트 규칙, 위치 저장, 화살표, 메모리 버튼을 누르면 멈추는 것, 로그 복사, USB 업데이트. 마지막 로그에서는 약 8 cm를 끊기지 않고 오갔고, 저장한 위치와의 차이는 2~3 mm 이내였습니다(1칸을 0.5 mm로 본 어림값).
+
+**아직 테스트하지 못한 것**
+- 1.0.0에서 바뀐 것 (PC 시험만 했습니다): 화면을 열면 커서가 "Easy Access" 체크박스에서 시작하는 것, 줄 이름
+- 안전 모드, 3 km/h 이상에서 멈추는 것
+- PC 인스톨러로 차에 설치하기
+- G30 540i가 아닌 차
+
+**알려진 점**
+- 옆구리 쿠션(볼스터)이 움직이는 동안에는 차가 시트 명령을 받지 않아, 문을 연 뒤 4초쯤 늦게 갈 수 있습니다.
+
 ### USB Apps Installer 1.0.2 (차량용)
 1.0.0과 1.0.1로 실차에서 메뉴 열기, USB에서 앱 업데이트(DDU), 자체 업데이트, 전체 백업, 재시작, 로그 복사를 확인했습니다.
 
@@ -285,13 +315,14 @@ PC 시험만 했고 실제 차에서는 아직 확인하지 못했습니다. 정
 | MHD+ Suite Refine | [iDriveDeck](https://github.com/inotbarnacle/iDriveDeck): MHD+ Suite(`MhdMaps`), Engine Fault Codes, 차에 명령을 보내는 프로그램 | MIT ([전문](source/mhd-suite-refine/LICENSE)) |
 | HUD Advanced | [nbtevo-carplay-advanced](https://github.com/st1ng/nbtevo-carplay-advanced) (st1ng) → [CPA_own v2.0](https://github.com/PirouetteFlip/bmw-evo-id6-carplay-advanced-6wb) (PirouetteFlip, G 시리즈 부분은 대구ll오사방) | PolyForm Noncommercial 1.0.0 ([전문](source/cpa-refine/LICENSE), [NOTICE](source/cpa-refine/NOTICE)) |
 | DDU | [iDriveDeck](https://github.com/inotbarnacle/iDriveDeck): 차와 통신하는 코드, 화면 표시 코드. 워커와 화면은 BoostDeck·ShiftDeck을 참고해 새로 작성 | MIT (zip 안의 `LICENSES/`) |
+| Easy Access | [iDriveDeck](https://github.com/inotbarnacle/iDriveDeck): 차와 통신하는 코드. 시트 프로그램과 메뉴는 새로 작성 | MIT (zip 안의 `LICENSES/`) |
 
 HUD Advanced의 바탕이 된 이전 소스는 [`source/cpa-refine/`](source/cpa-refine/)에 있습니다. 인스톨러의 헤드유닛 재시작 파일(`libcpreboot.so`)도 이 소스에서 빌드한 것이고 같은 라이선스입니다.
 
 ### 함께 쓴 코드와 자료
 | 저장소 | 쓴 곳 | 라이선스 |
 |---|---|---|
-| [NBT-AAD](https://github.com/Sq00ky/Supra-iDrive6-Android-Auto) (nanaisu) | HUD: 이더넷 계기판 통신, HUD 그림 전송. DDU: 화면 표시용 헤더 | PolyForm Noncommercial 1.0.0 |
+| [NBT-AAD](https://github.com/Sq00ky/Supra-iDrive6-Android-Auto) (nanaisu) | HUD: 이더넷 계기판 통신, HUD 그림 전송. DDU: 화면 표시용 헤더. Easy Access: 플러그인 헤더 | PolyForm Noncommercial 1.0.0 |
 | [NEXTHUD](https://github.com/G30-ID6/NEXTHUD) (G30-ID6) | HUD: 그림 전송 코드, 위젯 동작 방식, RPM 막대 움직임. HUD·DDU: 헤드유닛에서 차량 값(CDS)을 받는 방법 | PolyForm Noncommercial 1.0.0 |
 | [NBT_NEXT_Custom](https://github.com/jisu6862-cyber/NBT_NEXT_Custom) (jisu6862-cyber) | HUD: 단속카메라·구간단속 자료와 그 형식, 도로에 맞는 카메라를 찾는 방법 | PolyForm Noncommercial 1.0.0 |
 | [stb](https://github.com/nothings/stb) (Sean Barrett) | HUD·DDU: 그림 파일 읽기(`stb_image.h`) | 퍼블릭 도메인 / MIT |
@@ -317,6 +348,9 @@ HUD Advanced의 바탕이 된 이전 소스는 [`source/cpa-refine/`](source/cpa
 - [m550-analyzer](https://github.com/strulock/m550-analyzer) (strulock, MIT): 엔진 토크, 타이어 값의 주소
 - [ediabasx-docs-sgbd](https://github.com/emdzej/ediabasx-docs-sgbd) (emdzej): 부스트 액추에이터 값의 주소
 - [B58 DME 주소 모음](https://thesecretingredient.neocities.org/bmw/dme/b58) (GitHub이 아닌 웹 페이지)
+
+**Easy Access**
+- [idrive-apps](https://github.com/pllanaio/idrive-apps) (pllanaio, 문서 CC BY-NC, 코드 PolyForm Noncommercial 1.0.0): 시트 명령과 주소, 움직일 때의 안전 규칙
 
 **HUD Advanced의 원작이 밝힌 참고 저장소와 기여자**
 - [ghackt/Carplay-advanced-installer](https://github.com/ghackt/Carplay-advanced-installer), [bugfinderx/Carplay-advanced-installer](https://github.com/bugfinderx/Carplay-advanced-installer): 원작의 이후 버전과 수정

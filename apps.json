@@ -67,6 +67,28 @@
       ]
     },
     {
+      "id": "easy-access",
+      "name": "Easy Access (시트 자동 이동)",
+      "tag_prefix": "easy-access-v",
+      "plugins_dir": "/var/opt/hmi/data/ID5/Plugins",
+      "plugins": [
+        "EasyAccess"
+      ],
+      "keep_extra": false,
+      "usb_root": false,
+      "note": "문을 열면 운전석 시트를 뒤로, 다시 타면 운전 위치로",
+      "about": [
+        "P에서 운전석 문을 열면 시트가 뒤로 가서 내리기 쉽게",
+        "문을 닫거나(시동 켜짐) 다시 시동을 걸면 저장한 운전 위치로",
+        "벨트를 매고 있으면 뒤로 안 감, 시트 앞뒤 버튼·메모리 버튼을 누르면 바로 정지",
+        "처음에는 꺼져 있음. 차량 설정의 좌석 메뉴 아래에서 두 위치를 저장하고 켜기"
+      ],
+      "footnote": "* 시트를 실제로 움직입니다. 메모리 시트가 있는 BMW G30 540i 한 대에서만 확인했습니다. 다른 차에는 설치하지 마세요. 뒷좌석에 사람이나 짐이 있으면 끄세요.",
+      "previews": [
+        "previews/easy-access.png"
+      ]
+    },
+    {
       "id": "app-installer",
       "name": "USB Apps Installer (차량용)",
       "tag_prefix": "app-installer-v",
