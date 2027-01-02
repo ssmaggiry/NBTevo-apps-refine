@@ -1,4 +1,4 @@
-# NBTevo Apps Installer (Windows)
+# NBTevo Installer for Windows
 
 이 저장소의 앱을 Windows PC에서 헤드유닛에 설치·업데이트·롤백·제거하고, 헤드유닛을 재시작하는 프로그램입니다.
 exe 파일 하나라 설치 과정 없이 실행하면 됩니다. 화면은 브라우저에 열립니다(`http://127.0.0.1:…`, PC 안에서만 열림).
