@@ -68,7 +68,7 @@
     },
     {
       "id": "easy-access",
-      "name": "Easy Access (시트 자동 이동)",
+      "name": "Easy Access (편리한 탑승)",
       "tag_prefix": "easy-access-v",
       "plugins_dir": "/var/opt/hmi/data/ID5/Plugins",
       "plugins": [
