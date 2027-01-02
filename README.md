@@ -7,7 +7,7 @@ BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
 |---|---|---|
 | 택시 미터기 (TaxiMeter) | [`source/taxi-meter/`](source/taxi-meter/) | [v1.8.7](../../releases/tag/taxi-meter-v1.8.7) · 테스트 중: [v1.9.1](../../releases/tag/taxi-meter-v1.9.1) |
 | MHD+ Suite Refine (MhdMaps) | [`source/mhd-suite-refine/`](source/mhd-suite-refine/) | [v1.7.0](../../releases/tag/mhd-suite-refine-v1.7.0) |
-| HUD Advanced (CarPlay 길 안내·단속카메라·RPM 게이지 → HUD, **G30 전용**) | 배포본만 ([`releases/hud-advanced/`](releases/hud-advanced/)) | [v1.3.3](../../releases/tag/hud-advanced-v1.3.3) · 테스트 중: [v1.3.4](../../releases/tag/hud-advanced-v1.3.4) · [지도정보 2026-12-28](../../releases/tag/hud-map-v2026.12.28) |
+| HUD Advanced (CarPlay 길 안내·단속카메라·RPM 게이지 → HUD, **G30 전용**) | 배포본만 ([`releases/hud-advanced/`](releases/hud-advanced/)) | [v1.3.3](../../releases/tag/hud-advanced-v1.3.3) · 테스트 중: [v1.4.1](../../releases/tag/hud-advanced-v1.4.1) · [지도정보 2026-12-28](../../releases/tag/hud-map-v2026.12.28) |
 | DDU (Driver Display Unit, 레이싱 대시 화면) | 배포본만 ([`releases/ddu/`](releases/ddu/)) | [v1.1.4](../../releases/tag/ddu-v1.1.4) |
 | USB Apps Installer (차량용, 차 메뉴 이름은 Custom Apps Installer: 차에서 USB로 앱 설치·백업) | 배포본만 ([`releases/app-installer/`](releases/app-installer/)) | [v1.0.2](../../releases/tag/app-installer-v1.0.2) |
 
@@ -196,10 +196,12 @@ PC 시험만 했고 이 버전은 실제 차에서 아직 확인하지 못했습
 - **폴트코드 지우기가 되지 않습니다.** 실차(G30 540i)에서 [코드 지우기]를 누르면 DME가 지우기 명령을 모두 거부합니다(NRC 22). 엔진을 켰을 때도 껐을 때도 같았고, 원인은 확인 중입니다. 코드 읽기는 됩니다. **코드를 지울 때는 전용 진단기를 이용하세요.**
 - 폴트코드 설명은 340i에서 모은 영어 표라, 표에 없는 코드는 `Description unavailable`로 나옵니다.
 
-### HUD Advanced 1.3.4 (테스트 중)
-PC 시험만 했고 실제 차에서는 아직 확인하지 못했습니다. 정식판은 1.3.3입니다. 바뀐 것과 설치 방법은 [릴리즈 안내](../../releases/tag/hud-advanced-v1.3.4)에 있습니다.
+### HUD Advanced 1.4.1 (테스트 중)
+PC 시험만 했고 실제 차에서는 아직 확인하지 못했습니다. 정식판은 1.3.3입니다. 바뀐 것과 설치 방법은 [릴리즈 안내](../../releases/tag/hud-advanced-v1.4.1)에 있습니다.
 
 **아직 테스트하지 못한 것**
+- 띄어쓰기 없는 긴 영어 곡 제목이 두 줄로 나오는 것
+- HUD가 켜진 직후 메뉴로 재시작해도 HUD 설정이 그대로 남는 것, 업데이트 뒤 "이전 버전으로 되돌리기"
 - 유온 게이지(오일이 차가울 때 낮아지는 노란 구간과 시프트 라이트), 레드존 500 아래부터의 노란 구간
 - OEM Style에서 단속카메라가 그림으로 나왔다가 순정 화면으로 돌아가는 것, Custom 길 안내의 다음 회전
 - 길 안내 중 첫 줄의 새 자리, Tacho Meter 줄, 윗줄이 비었을 때의 시프트 라이트
