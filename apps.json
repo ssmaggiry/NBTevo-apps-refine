@@ -83,7 +83,10 @@
         "설치된 앱 되돌리기·삭제, 앱과 설정을 USB로 백업",
         "처음 한 번만 PC로 설치, 그 뒤에는 USB만으로 자체 업데이트"
       ],
-      "footnote": "* 재시작 줄과 HUD Advanced 업데이트는 HUD Advanced가 설치된 차에서만 동작합니다."
+      "footnote": "* 재시작 줄과 HUD Advanced 업데이트는 HUD Advanced가 설치된 차에서만 동작합니다.",
+      "previews": [
+        "previews/app-installer.png"
+      ]
     }
   ],
   "more_apps": [
