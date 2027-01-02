@@ -9,9 +9,10 @@ BMW NBT EVO (iDrive 6, ID6) 헤드유닛용 커스텀 앱 모음입니다.
 | MHD+ Suite Refine (MhdMaps) | [`source/mhd-suite-refine/`](source/mhd-suite-refine/) | [v1.7.0](../../releases/tag/mhd-suite-refine-v1.7.0) |
 | HUD Advanced (CarPlay 길 안내·단속카메라·RPM 게이지 → HUD, **G30 전용**) | 배포본만 ([`releases/hud-advanced/`](releases/hud-advanced/)) | [v1.3.3](../../releases/tag/hud-advanced-v1.3.3) · 테스트 중: [v1.3.4](../../releases/tag/hud-advanced-v1.3.4) · [지도정보 2026-12-28](../../releases/tag/hud-map-v2026.12.28) |
 | DDU (Driver Display Unit, 레이싱 대시 화면) | 배포본만 ([`releases/ddu/`](releases/ddu/)) | [v1.1.4](../../releases/tag/ddu-v1.1.4) |
+| USB Apps Installer (차량용, 차 메뉴 이름은 Custom Apps Installer: 차에서 USB로 앱 설치·백업) | 배포본만 ([`releases/app-installer/`](releases/app-installer/)) | [v1.0.2](../../releases/tag/app-installer-v1.0.2) |
 
 ## 설치는 NBTevo Installer for Windows로
-Windows PC에서 쓰는 인스톨러입니다. [Releases](../../releases/tag/installer-v1.8.3)의 **`NBTevo-Installer-v1.8.3.zip`** 을 받아 압축을 풀고 `NBTevo-Installer.exe`를 실행하면, 이 파일 하나로 앱 설치·업데이트·제거·헤드유닛 재시작, 원하는 버전을 PC·USB에 저장(USB 업데이트용)까지 할 수 있습니다.
+Windows PC에서 쓰는 인스톨러입니다(차에서 USB로 설치하는 USB Apps Installer와 다른 프로그램). [Releases](../../releases/tag/installer-v1.8.4)의 **`NBTevo-Installer-v1.8.4.zip`** 을 받아 압축을 풀고 `NBTevo-Installer.exe`를 실행하면, 이 파일 하나로 앱 설치·업데이트·제거·헤드유닛 재시작, 원하는 버전을 PC·USB에 저장(USB 업데이트용)까지 할 수 있습니다.
 ENET 케이블을 연결하고 Bavarian SSH로 SSH를 연 뒤 실행하세요. 루트 비밀번호는 자동으로 입력하고, 새로 릴리즈된 버전은 자동으로 목록에 나옵니다.
 → 사용법: [`installer/README_ko.md`](installer/README_ko.md)
 
@@ -246,10 +247,11 @@ PC 시험만 했고 실제 차에서는 아직 확인하지 못했습니다. 정
 **알려진 문제 (아직 고치지 않음)**
 - 헤드유닛 내부 통로가 바쁠 때 RPM을 뺀 값이 몇 초 끊겼다가 스스로 돌아옵니다(가장 길게 3.1초). 왜 바쁜지는 아직 모릅니다.
 
-### NBTevo Installer for Windows 1.8.3
+### NBTevo Installer for Windows 1.8.4
 1.4.2로 실차에서 앱 제거, 이전 앱 폴더의 USB 백업, [헤드유닛 재시작]을 확인했습니다.
 
 **아직 테스트하지 못한 것**
+- 1.8.4에서 바뀐 것 (PC 시험만 했습니다): 창 이름을 NBTevo Installer for Windows로 바꿈, 앱 목록에 차량용 USB Apps Installer 추가, 앱에 들어 있는 스크립트(`.ksh`)도 실행 권한을 붙여 설치
 - 1.8.3에서 바뀐 것 (PC 시험만 했습니다): HUD Advanced 지도정보를 [다운로드] 탭에서 [설치] 탭의 HUD Advanced 칸 안으로 옮김, 남아 있던 `CPA Refine` 이름을 HUD Advanced로 바꿈
 - 1.8.2에서 바뀐 것 (PC 시험만 했습니다): 버전 목록에서 `공개 릴리즈` 같은 출처를 빼고 번호만 나옴
 - 1.8.1에서 바뀐 것 (PC 시험만 했습니다): 시험판은 목록에서 번호 뒤에 `_Test`가 붙고 정식판은 번호만 나옴, [빌드(미검증) 보기] 칸을 뺌
